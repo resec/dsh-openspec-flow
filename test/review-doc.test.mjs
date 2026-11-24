@@ -538,6 +538,12 @@ test('the review document and README point a blocked finding-free report at resu
   assert.match(readme, /最新报告为 `blocked` 或 `changes-requested` 且没有 finding 可处置时，下一步是 `openspec_review action=resume review=<kind>`/)
 })
 
+test('the review document states that a closed finding cannot be disposed again', () => {
+  const text = readFileSync(DOC_PATH, 'utf8')
+  assert.match(text, /`verified` 与 `waived` 是 finding 的终态/)
+  assert.match(text, /错误报出 finding 的当前状态并说明它已关闭，不再指向下一步处置/)
+})
+
 test('the README states the review kind and the draft freeze', () => {
   const readme = readFileSync(join(ROOT, 'README.md'), 'utf8')
   assert.match(readme, /`dispose` 与 finding 的 `waive` 必须显式传 `review`/)
