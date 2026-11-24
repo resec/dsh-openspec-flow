@@ -1616,6 +1616,9 @@ export function cleanupClosedPullRequests({ root = process.cwd(), gh = ghRead } 
   const states = readPullRequestStates({ root, numbers, gh })
   const cleaned = []
   for (const [key, entry] of Object.entries(state.prs)) {
+    // A recorded ownerReview head means the advisory label is still on the pull
+    // request; keep the entry so the next reconcile retries a failed removal.
+    if (entry.ownerReview !== undefined) continue
     const prState = states.get(Number(key))
     if (prState === undefined) throw new Error(`gh pr view ${key} failed`)
     if (prState === 'OPEN') continue
