@@ -101,8 +101,12 @@ function addPullRequest(root, remote, change = 'widget', line = 'feature') {
     },
   }
   saveState(root, state)
+  prBaseRefOid = git(root, ['rev-parse', 'refs/remotes/origin/main'])
   return { head, worktree }
 }
+
+/** The base tip GitHub reports for the fixture repository's pull request. */
+let prBaseRefOid = 'b'.repeat(40)
 
 function prJson(head, baseRefName = 'main', overrides = {}) {
   return JSON.stringify({
@@ -110,7 +114,7 @@ function prJson(head, baseRefName = 'main', overrides = {}) {
     state: 'OPEN',
     isDraft: false,
     headRefOid: head,
-    baseRefOid: 'b'.repeat(40),
+    baseRefOid: prBaseRefOid,
     baseRefName,
     headRefName: 'pr-branch',
     statusCheckRollup: [{ conclusion: 'SUCCESS' }],
@@ -146,6 +150,11 @@ function fakeGh({ pr = {}, list = [], onMerge } = {}) {
 /** The recorded `gh pr merge` invocations, as argument lists. */
 function mergeCalls(runner) {
   return runner.calls.filter((args) => args[0] === 'pr' && args[1] === 'merge')
+}
+
+/** A PR view that reports `base` as the base branch tip GitHub holds. */
+function prAtBase(head, base, overrides = {}) {
+  return JSON.parse(prJson(head, 'main', { baseRefOid: base, ...overrides }))
 }
 
 function reviewRecord(root, tree, state = 'passed') {
@@ -223,6 +232,8 @@ test('landing documentation names the label, candidates, resume and recovery', (
   const doc = readFileSync(new URL('../docs/pr-review.md', import.meta.url), 'utf8')
   assert.match(doc, /`mergeable`/)
   assert.match(doc, /gh pr merge <n> --rebase/)
+  assert.match(doc, /--match-head-commit <head>/)
+  assert.match(doc, /`baseRefOid`/)
   assert.match(doc, /openspec_archive/)
   assert.match(doc, /tree-mismatch/)
   assert.match(doc, /pr-review-land\.mjs candidates/)
@@ -575,29 +586,6 @@ test('merge refuses a prepared landing and a review record that does not match',
   }
 })
 
-test('merge calls gh pr merge with exactly --rebase', () => {
-  const { root, remote } = makeRepo()
-  try {
-    const { head } = addPullRequest(root, remote)
-    const prepared = prepareLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: JSON.parse(prJson(head)) }) })
-    reviewRecord(root, git(prepared.worktree, ['rev-parse', 'HEAD^{tree}']))
-    reviewedLanding({ root, number: 12, apply: true })
-    const runner = fakeGh({
-      pr: JSON.parse(prJson(head)),
-      onMerge: () => { git(root, ['push', '-q', 'origin', `${prepared.landingHead}:refs/heads/main`]) },
-    })
-    mergeLanding({ root, number: 12, apply: true, gh: runner })
-    const merges = mergeCalls(runner)
-    assert.equal(merges.length, 1)
-    assert.deepEqual(merges[0], ['pr', 'merge', '12', '--rebase'])
-    for (const forbidden of ['--admin', '--squash', '--merge', '--force']) {
-      assert.equal(merges[0].includes(forbidden), false, `gh pr merge must not pass ${forbidden}`)
-    }
-  } finally {
-    cleanup(root, remote)
-  }
-})
-
 test('merge records failed on a gh merge failure', () => {
   const { root, remote } = makeRepo()
   const { head } = addPullRequest(root, remote)
@@ -610,7 +598,7 @@ test('merge records failed on a gh merge failure', () => {
     root,
     number: 12,
     apply: true,
-    gh: fakeGh({ pr: JSON.parse(prJson(head)), onMerge: () => { throw new Error('merge refused') } }),
+    gh: fakeGh({ pr: prAtBase(head, prepared.preMergeMain), onMerge: () => { throw new Error('merge refused') } }),
   }), /gh pr merge failed/)
   assert.equal(loadLandings(root).lands['12'].phase, 'failed')
 })
@@ -627,9 +615,13 @@ test('merge refuses when origin/main moved after prepare', () => {
   writeFileSync(join(root, 'README.md'), 'main moved after prepare\n')
   git(root, ['add', 'README.md'])
   git(root, ['commit', '-qm', 'main moved after prepare'])
-  git(root, ['push', '-q', 'origin', 'main'])
-  git(root, ['fetch', 'origin', 'main'])
-  assert.throws(() => mergeLanding({ root, number: 12, apply: true, gh: fake }), /origin\/main moved/)
+  // Pushing by URL leaves refs/remotes/origin/main untouched, like a merge
+  // made elsewhere: only GitHub knows that main moved.
+  git(root, ['push', '-q', remote, 'main'])
+  assert.equal(git(root, ['rev-parse', 'refs/remotes/origin/main']), prepared.preMergeMain)
+  const moved = fakeGh({ pr: prAtBase(head, git(root, ['rev-parse', 'HEAD'])) })
+  assert.throws(() => mergeLanding({ root, number: 12, apply: true, gh: moved }), /origin\/main moved.*prepare and review again/)
+  assert.equal(mergeCalls(moved).length, 0)
   assert.equal(loadLandings(root).lands['12'].phase, 'failed')
 })
 
@@ -687,6 +679,25 @@ test('merge records a head that no longer contains the recorded main', () => {
   assert.equal(loadLandings(root).lands['12'].phase, 'failed')
 })
 
+test('merge passes --match-head-commit with the reviewed pull request head', () => {
+  const { root, remote } = makeRepo()
+  const { head } = addPullRequest(root, remote)
+  const prepared = prepareLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: JSON.parse(prJson(head)) }) })
+  const tree = git(prepared.worktree, ['rev-parse', 'HEAD^{tree}'])
+  reviewRecord(root, tree)
+  reviewedLanding({ root, number: 12, apply: true })
+  const onMerge = () => {
+    git(root, ['push', '-q', 'origin', `${prepared.landingHead}:refs/heads/main`])
+  }
+  const gh = fakeGh({ pr: prAtBase(head, prepared.preMergeMain), onMerge })
+  mergeLanding({ root, number: 12, apply: true, gh })
+  const merges = mergeCalls(gh)
+  assert.deepEqual(merges, [['pr', 'merge', '12', '--rebase', '--match-head-commit', head]])
+  for (const forbidden of ['--admin', '--squash', '--merge', '--force']) {
+    assert.equal(merges[0].includes(forbidden), false, `gh pr merge must not pass ${forbidden}`)
+  }
+})
+
 test('abandon clears a pre-merge landing without touching the watch entry', () => {
   const { root, remote } = makeRepo()
   const { head } = addPullRequest(root, remote)
@@ -712,7 +723,7 @@ test('abandon refuses a post-merge landing and keeps its checkout', () => {
   const onMerge = () => {
     git(root, ['push', '-q', 'origin', `${prepared.landingHead}:refs/heads/main`])
   }
-  mergeLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: JSON.parse(prJson(head)), onMerge }) })
+  mergeLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: prAtBase(head, prepared.preMergeMain), onMerge }) })
   assert.throws(() => abandonLanding({ root, number: 12, apply: true }), /already merged|pre-merge|archive-pending/)
   assert.equal(loadLandings(root).lands['12'].phase, 'archive-pending')
   assert.equal(existsSync(prepared.worktree), true)
@@ -729,7 +740,7 @@ test('archive and push failures keep retryable phases', () => {
   const onMerge = () => {
     git(root, ['push', '-q', 'origin', `${prepared.landingHead}:refs/heads/main`])
   }
-  mergeLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: JSON.parse(prJson(head)), onMerge }) })
+  mergeLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: prAtBase(head, prepared.preMergeMain), onMerge }) })
   assert.throws(() => archiveLanding({ root, number: 12, apply: true }), /archive failed/)
   assert.equal(loadLandings(root).lands['12'].phase, 'archive-failed')
   renameSync(join(root, 'openspec/changes/widget'), join(root, 'openspec/changes/archive/2026-01-01-widget'))
@@ -762,7 +773,7 @@ test('a diverged local main keeps the merged landing retryable without a second 
     root,
     number: 12,
     apply: true,
-    gh: fakeGh({ pr: JSON.parse(prJson(head)), onMerge }),
+    gh: fakeGh({ pr: prAtBase(head, prepared.preMergeMain), onMerge }),
   }), /fast-forward|not possible/)
   const entry = loadLandings(root).lands['12']
   assert.equal(entry.phase, 'archive-pending')
@@ -785,7 +796,7 @@ test('a tree-mismatch landing rethrows without a second merge', () => {
   const tree = git(prepared.worktree, ['rev-parse', 'HEAD^{tree}'])
   reviewRecord(root, tree)
   reviewedLanding({ root, number: 12, apply: true })
-  assert.throws(() => mergeLanding({ root, number: 12, apply: true, gh: fake }), /tree|differs/)
+  assert.throws(() => mergeLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: prAtBase(head, prepared.preMergeMain) }) }), /tree|differs/)
   assert.throws(() => mergeLanding({
     root,
     number: 12,
@@ -806,7 +817,7 @@ test('merge verifies the merged tree and archive/push/finish complete the landin
   const onMerge = () => {
     git(root, ['push', '-q', 'origin', `${prepared.landingHead}:refs/heads/main`])
   }
-  const merged = mergeLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: JSON.parse(prJson(head)), onMerge }) })
+  const merged = mergeLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: prAtBase(head, prepared.preMergeMain), onMerge }) })
   assert.equal(merged.phase, 'archive-pending')
   assert.equal(merged.reviewedTree, tree)
   assert.equal(mergeLanding({ root, number: 12, apply: true, gh: () => { throw new Error('must not merge twice') } }).phase, 'archive-pending')
@@ -973,7 +984,7 @@ test('merge refuses a tree mismatch after the PR is merged', () => {
   const tree = git(prepared.worktree, ['rev-parse', 'HEAD^{tree}'])
   reviewRecord(root, tree)
   reviewedLanding({ root, number: 12, apply: true })
-  assert.throws(() => mergeLanding({ root, number: 12, apply: true, gh: fake }), /tree|differs/)
+  assert.throws(() => mergeLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: prAtBase(head, prepared.preMergeMain) }) }), /tree|differs/)
   assert.equal(loadLandings(root).lands['12'].phase, 'tree-mismatch')
 })
 
