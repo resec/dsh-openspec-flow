@@ -23,5 +23,5 @@ None. The doctor requirement and its scenarios already specify the missing-prere
 
 ## Impact
 
-- `test/lab-doctor.test.mjs`, `test/lab-web-helpers.test.mjs`, `test/lab-env.test.mjs`, `test/lab-discovery.test.mjs`: test assertions only.
+- `test/lab-doctor.test.mjs`, `test/lab-env.test.mjs`, `test/lab-discovery.test.mjs`: test assertions only. The `browserPresent` case in `test/lab-web-helpers.test.mjs` is left alone: the archived `fix-browser-present-assertion` change already renamed it to the executable contract.
 - No implementation, spec, documentation, dependency, workflow, hook, coverage-baseline or `dist/` change.
