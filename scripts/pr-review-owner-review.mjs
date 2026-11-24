@@ -30,6 +30,8 @@ import {
 export const OWNER_REVIEW_LABEL = 'owner-review'
 /** Maintainer authorization label, never written by this command. */
 export const MERGEABLE_LABEL = 'mergeable'
+/** Maximum open labeled pull requests one listing returns. */
+export const PR_LIST_LIMIT = 200
 /** Fields read from one pull request. */
 const PR_FIELDS = [
   'number',
@@ -373,6 +375,24 @@ export function reconcileOwnerReview({ root = process.cwd(), apply = false, gh =
     known.set(number, row)
     if (row?.state === undefined || String(row.state) === 'OPEN') open.set(number, row)
   }
+  const labelText = gh([
+    'pr', 'list',
+    '--state', 'open',
+    '--label', OWNER_REVIEW_LABEL,
+    '--limit', String(PR_LIST_LIMIT),
+    '--json', RECONCILE_LIST_FIELDS,
+  ], { cwd: root })
+  if (labelText === undefined) throw new Error('gh pr list failed')
+  const labeled = Array.isArray(JSON.parse(labelText)) ? JSON.parse(labelText) : []
+  const truncated = labeled.length >= PR_LIST_LIMIT ? truncationNote(labeled.length) : undefined
+  for (const row of labeled) {
+    const number = Number(row?.number)
+    if (!Number.isInteger(number) || number < 1) continue
+    if (local.has(String(number))) continue
+    if (!hasLabel(row, OWNER_REVIEW_LABEL)) continue
+    known.set(number, row)
+    open.set(number, row)
+  }
 
   const numbers = new Set()
   for (const key of Object.keys(state.prs)) {
@@ -541,7 +561,12 @@ export function reconcileOwnerReview({ root = process.cwd(), apply = false, gh =
   }
   results.sort((left, right) => left.number - right.number)
   errors.sort((left, right) => left.number - right.number)
-  return { dryRun: !apply, results, errors }
+  return { dryRun: !apply, results, errors, ...(truncated === undefined ? {} : { truncated }) }
+}
+
+/** Report a listing that may have hidden older labeled pull requests. */
+function truncationNote(count) {
+  return `gh pr list returned ${count} open pull requests labeled ${OWNER_REVIEW_LABEL}, the ${PR_LIST_LIMIT}-entry limit; older labeled pull requests may be missing`
 }
 
 /** Render usage. */
@@ -609,6 +634,7 @@ export function main(argv = process.argv.slice(2), write = (text) => process.std
         `PR #${entry.number}: ${actionText(entry.action, result.dryRun)} owner-review (${entry.reason})`
       ))
       for (const failure of result.errors) lines.push(`PR #${failure.number}: error: ${failure.error}`)
+      if (result.truncated !== undefined) lines.push(`warning: ${result.truncated}`)
       write(`${lines.length === 0 ? 'no tracked or labeled pull requests\n' : `${lines.join('\n')}\n`}`)
       return 0
     }
