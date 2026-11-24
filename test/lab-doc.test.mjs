@@ -20,6 +20,8 @@ test('the lab document states the commands, POC location and browser install', (
   assert.match(doc, /COVERAGE_SKIP=1/)
   assert.match(doc, /records the run's `exitStatus` and `finalReason`/)
   assert.match(doc, /every failed result that threw after the run directory was created, a provisioning failure included, carries the kept `runDir`/)
+  assert.match(doc, /`COVERAGE_SKIP=1` skips the whole `npm run verify` run, tests and coverage alike/)
+  assert.doesNotMatch(doc, /skips only coverage/)
 })
 
 test('AGENTS and the README point at the lab gate and documentation', () => {
