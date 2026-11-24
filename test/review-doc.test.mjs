@@ -475,7 +475,7 @@ test('the review document explains the cards and the model rule', () => {
     '其他入口 → `<entry>-review.json`',
     '缺失 `review` 时按 `draft` 比较',
     '升级前写入的同类卡同样不投递',
-    '汇报类型 · change 名 · 评审入口名',
+    '汇报类型 · change 名 · 评审入口名 · 轮次 · 结论 · 四档计数',
     '入口名缺失时显示 `draft`',
     'change 名缺失时省略',
     '问题、证据、类别、影响、规则、失败路径、建议',
