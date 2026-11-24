@@ -7,8 +7,8 @@
  * or writes plugin worktree state, review records, locks or landed manifests.
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { findBrowserExecutable } from './lab/core/doctor.mjs'
@@ -384,14 +384,84 @@ export function installChromium({ browsersPath, host, cwd = process.cwd(), spawn
   if (result.status !== 0) throw new Error(`playwright install chromium exited ${String(result.status ?? 'unknown')}`)
 }
 
+/** The directory, relative to a repository root, that a reset may delete below. */
+const CACHE_DIRECTORY = '.cache'
+
+/**
+ * Canonicalize a path whose tail may not exist yet.
+ *
+ * The nearest existing ancestor is resolved with `realpathSync`, so a symlinked
+ * parent cannot smuggle a target outside the cache the guard accepts, and the
+ * missing tail is appended unchanged.
+ * @param path - the path to canonicalize.
+ * @returns the canonical absolute path.
+ */
+function canonicalPath(path) {
+  const missing = []
+  let current = resolve(path)
+  while (!existsSync(current)) {
+    const parent = dirname(current)
+    if (parent === current) return current
+    missing.unshift(basename(current))
+    current = parent
+  }
+  return join(realpathSync(current), ...missing)
+}
+
+/**
+ * Report whether a canonical path lies strictly below one root's cache.
+ * @param target - the canonical target.
+ * @param root - the canonical repository root.
+ * @returns whether the target is inside `<root>/.cache`.
+ */
+function isBelowCache(target, root) {
+  const cache = canonicalPath(join(root, CACHE_DIRECTORY))
+  const relativePath = relative(cache, target)
+  return relativePath !== '' && relativePath !== '..' && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath)
+}
+
+/**
+ * Refuse a browser directory that a reset must not remove.
+ *
+ * `--reset-browsers` deletes the directory recursively, so it may only touch a
+ * browser cache this repository owns: a directory below `.cache` in the
+ * checkout, such as the default `.cache/lab/pw-browsers` or the shared
+ * `browsers` bucket. `PLAYWRIGHT_BROWSERS_PATH` can name a cache shared with
+ * other projects or with the host, and removing that would delete browsers this
+ * repository does not own. Both the target and the cache are canonicalized, so
+ * a symlinked parent cannot redirect the deletion, and a tracked directory such
+ * as `docs` is refused even though it is inside the repository.
+ * @param options - browser path and the repository root that bounds it.
+ * @returns the resolved browser path when a reset may remove it.
+ * @throws when the path is the repository root, a non-cache directory or outside the repository.
+ */
+export function assertResettableBrowsersPath({ browsersPath, root }) {
+  const target = canonicalPath(browsersPath)
+  const repository = canonicalPath(root)
+  if (isBelowCache(target, repository)) return target
+  const relativePath = relative(repository, target)
+  const cache = join(repository, CACHE_DIRECTORY)
+  const where = relativePath === ''
+    ? 'is the repository root itself'
+    : relativePath === CACHE_DIRECTORY || relativePath.startsWith(`${CACHE_DIRECTORY}${sep}`)
+      ? `is repository content but not a browser cache below ${cache}`
+      : relativePath === '..' || relativePath.startsWith(`..${sep}`)
+        ? `is outside the repository at ${repository}`
+        : `is repository content but not a browser cache below ${cache}`
+  throw new Error(
+    `refusing to remove ${target}: --reset-browsers only removes a browser cache below ${cache}, and ${target} ${where}. Remove that directory yourself, or run --reset-browsers with PLAYWRIGHT_BROWSERS_PATH unset to reset the repository's own browser bucket.`,
+  )
+}
+
 /**
  * Prepare Chromium under the shared lock.
- * @param options - browser path, reset flag, host, install seam and lock options.
+ * @param options - browser path, reset flag, repository root, host, install seam and lock options.
  * @returns `{ installed, reused }`.
  */
 export function prepareChromium({
   browsersPath,
   reset = false,
+  root = process.cwd(),
   host,
   install = installChromium,
   cwd = process.cwd(),
@@ -401,6 +471,7 @@ export function prepareChromium({
   timeoutMs,
   pollMs,
 } = {}) {
+  if (reset) assertResettableBrowsersPath({ browsersPath, root })
   const lockPath = installLockPath(browsersPath)
   const markerPath = join(browsersPath, '.complete.json')
   return withInstallLockSync(lockPath, 'chromium', () => {
