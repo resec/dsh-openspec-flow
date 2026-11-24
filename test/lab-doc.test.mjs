@@ -25,6 +25,9 @@ test('the lab document states the commands, POC location and browser install', (
   assert.match(doc, /`--offline`, `--fresh-dsh`, `--mock-only`, `--include-real-model`, `--cleanup` and `--keep` are boolean/)
   assert.match(doc, /and so is `inspect --all`/)
   assert.match(doc, /There is no `--all` flag for `test:lab`/)
+  assert.match(doc, /uncaught error fails the run/)
+  assert.match(doc, /`screenshots`/)
+  assert.match(doc, /`chooseWorkspace` throws/)
 })
 
 test('the documents say COVERAGE_SKIP skips the whole verification run', () => {
