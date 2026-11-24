@@ -488,7 +488,7 @@ export function prepareLanding({ root = mainWorktree(), number, gh: ghRunner = g
   }
   const branch = `${LANDING_BRANCH_PREFIX}${n}`
   git(worktree, ['switch', '-C', branch, plan.head])
-  const preMergeMain = git(root, ['rev-parse', 'origin/main'])
+  const preMergeMain = git(root, ['rev-parse', 'refs/remotes/origin/main'])
   const landingHead = gitMaybe(worktree, ['rev-parse', 'HEAD'])
   if (landingHead === undefined) throw new Error(`PR #${n} landing branch has no head`)
   const entry = {
@@ -761,7 +761,7 @@ export function reviewedLanding({ root = mainWorktree(), number, apply = false, 
 function completeMergedLanding(root, lands, entry) {
   try {
     git(root, ['fetch', 'origin', 'main'])
-    git(root, ['merge', '--ff-only', 'origin/main'])
+    git(root, ['merge', '--ff-only', 'refs/remotes/origin/main'])
     const mergedHead = git(root, ['rev-parse', 'HEAD'])
     const mergedTree = git(root, ['rev-parse', 'HEAD^{tree}'])
     entry.mergedHead = mergedHead
@@ -817,7 +817,7 @@ export function mergeLanding({ root = mainWorktree(), number, gh: ghRunner = gh,
   git(root, ['fetch', 'origin', `+pull/${n}/head:refs/pr-review/pr-${n}`])
   const fetched = git(root, ['rev-parse', `refs/pr-review/pr-${n}`])
   if (fetched !== entry.prHead) failMergeGate(`PR #${n} head moved; prepare and review again`)
-  const originMain = git(root, ['rev-parse', 'origin/main'])
+  const originMain = git(root, ['rev-parse', 'refs/remotes/origin/main'])
   if (originMain !== entry.preMergeMain) {
     failMergeGate(sameRepository ? 'origin/main moved; sync and review again' : 'origin/main moved; the author must update the branch')
   }
@@ -1007,7 +1007,7 @@ export function pushLanding({ root = mainWorktree(), number, apply = false, sess
   try {
     git(root, ['fetch', 'origin', 'main'])
     const head = git(root, ['rev-parse', 'HEAD'])
-    const origin = git(root, ['rev-parse', 'origin/main'])
+    const origin = git(root, ['rev-parse', 'refs/remotes/origin/main'])
     if (head !== origin) throw new Error(`main ${head} is not pushed; origin/main is ${origin}`)
     entry.pushedHead = head
     entry.phase = 'pushed'
