@@ -4,12 +4,27 @@
 
 ### Requirement: Landing candidate discovery
 
-`scripts/pr-review-land.mjs candidates` SHALL be read-only and list open pull requests that carry the `mergeable` label, whose watch entry records the current head as `commented`, that satisfy every landing gate, for which no other landing is unfinished, and whose own landing is not in a stopped phase, which SHALL be refused with its phase, error and recovery. It SHALL report the first refusal reason for a pull request that fails a gate, and a dirty main worktree once for the whole listing.
+`candidates` SHALL be read-only and list open pull requests that carry `mergeable`, whose watch entry records the current head as `commented`, that satisfy every landing gate other than the latest-main preparation gate, with no other unfinished landing and no own landing in a stopped phase, refused with its phase, error and recovery. It SHALL mark a behind same-repository entry syncable, refuse a behind fork entry for author update, and report the first refusal and a dirty worktree once.
 
 #### Scenario: Eligible labeled pull request
 
-- **WHEN** an open pull request carries `mergeable`, its watch entry records the current head as `commented`, every landing gate passes, no other landing is unfinished and its own landing is not in a stopped phase
-- **THEN** `candidates` lists it with its number, head, change and base
+- **WHEN** an open pull request carries `mergeable`, its watch entry records the current head as `commented`, every candidate gate passes, no other landing is unfinished and its own landing is not in the `review-failed` phase
+- **THEN** `candidates` lists it with its number, head, change, base, behind-main state and same-repository flag
+
+#### Scenario: Behind same-repository candidate
+
+- **WHEN** an eligible pull request is same-repository and GitHub reports its branch behind `main`
+- **THEN** `candidates` lists it with `syncable: true` so the run can update the branch
+
+#### Scenario: Behind fork candidate
+
+- **WHEN** an eligible pull request is cross-repository and GitHub reports its branch behind `main`
+- **THEN** `candidates` refuses it with an author-update reason and lists no syncable entry
+
+#### Scenario: The latest-main gate does not exclude the entry
+
+- **WHEN** a same-repository pull request satisfies the candidate gates but its head does not contain `main`
+- **THEN** `candidates` lists it with `syncable: true` instead of refusing it for the latest-main preparation gate
 
 #### Scenario: Refused pull request
 
@@ -23,28 +38,26 @@
 
 #### Scenario: Own landing recorded review-failed
 
-- **WHEN** a pull request's own landing is in the `review-failed` phase
-- **THEN** `candidates` does not list it and reports the recorded failure
-
 #### Scenario: Own landing blocked by a rebase conflict
 
 - **WHEN** a pull request's own landing is in the `blocked` phase
 - **THEN** `candidates` does not list it and reports the recorded rebase conflict with the recovery of rerunning `prepare` after resolving it or removing the label
-
 #### Scenario: Own landing stopped before the merge
 
 - **WHEN** a pull request's own landing is in the `failed` or `tree-mismatch` phase
 - **THEN** `candidates` does not list it and reports that phase with its recorded error
-
 #### Scenario: Unnamed stopped phase
 
 - **WHEN** a pull request's own landing records a phase the listing does not know as open
 - **THEN** `candidates` does not list it and reports the recorded phase
 
+- **WHEN** a pull request's own landing is in the `review-failed` phase
+- **THEN** `candidates` does not list it and reports the recorded failure
+
 #### Scenario: Dirty main worktree
 
-- **WHEN** the main worktree is not clean
-- **THEN** `candidates` reports the dirty worktree once and lists no pull request
+- **WHEN** a path outside every `openspec/changes/` directory is uncommitted in the main worktree
+- **THEN** `candidates` reports the blocked worktree once and lists no pull request
 
 #### Scenario: Listing writes nothing
 
