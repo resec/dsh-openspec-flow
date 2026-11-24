@@ -306,6 +306,7 @@ function evaluateLanding({ root, number, gh: ghRunner = gh, state = loadState(ro
     change: change[0],
     head: pr.headRefOid,
     baseRefName: pr.baseRefName,
+    baseRefOid: pr.baseRefOid,
     behind: String(pr.mergeStateStatus) === 'BEHIND',
     sameRepository: pr.isCrossRepository !== true,
   }
@@ -835,8 +836,13 @@ export function mergeLanding({ root = mainWorktree(), number, gh: ghRunner = gh,
   const plan = planLandingChecked({ root, number: n, gh: ghRunner, checkAhead: false, session, token })
   if (plan.head !== entry.prHead) failMergeGate(`PR #${n} head moved; prepare and review again`)
   if (plan.change !== entry.change) throw new Error(`PR #${n} change changed from ${entry.change} to ${plan.change}`)
+  // GitHub reports the base tip it will merge onto; a base it names that differs from the
+  // recorded pre-merge main means main advanced elsewhere after the review.
+  if (pr.baseRefOid !== entry.preMergeMain) {
+    failMergeGate(`origin/main moved from ${entry.preMergeMain} to ${String(pr.baseRefOid)} on GitHub; prepare and review again`)
+  }
   try {
-    ghRunner(['pr', 'merge', String(n), '--rebase'], root)
+    ghRunner(['pr', 'merge', String(n), '--rebase', '--match-head-commit', plan.head], root)
   } catch (error) {
     entry.phase = 'failed'
     entry.error = `gh pr merge failed: ${error instanceof Error ? error.message : String(error)}`
