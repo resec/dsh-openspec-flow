@@ -16,6 +16,7 @@ import {
 } from '../scripts/pr-review-owner-review.mjs'
 import { cleanupClosedPullRequests, loadState, saveState, saveLocalState } from '../scripts/pr-review-watch.mjs'
 import { cleanupTempDirs, tempDir } from './temp.mjs'
+import { initFixtureRepo } from './git-fixture.mjs'
 
 test.after(cleanupTempDirs)
 
@@ -25,8 +26,7 @@ const LOGIN = 'tester'
 
 function makeRoot() {
   const root = tempDir('dsh-owner-review-')
-  const init = spawnSync('git', ['init', '-q', root], { encoding: 'utf8' })
-  assert.equal(init.status, 0, init.stderr)
+  initFixtureRepo(root, ['-q'])
   const remote = spawnSync('git', ['-C', root, 'remote', 'add', 'origin', 'https://github.com/owner/repo.git'], { encoding: 'utf8' })
   assert.equal(remote.status, 0, remote.stderr)
   mkdirSync(join(root, '.cache', 'pr-review'), { recursive: true })

@@ -46,6 +46,7 @@ import {
 import { acquireLock } from '../scripts/pr-review-lock.mjs'
 import { ghRead } from '../scripts/gh-exec.mjs'
 import { cleanupTempDirs, tempDir } from './temp.mjs'
+import { initFixtureRepo } from './git-fixture.mjs'
 
 test.after(cleanupTempDirs)
 
@@ -76,7 +77,7 @@ function git(cwd, args) {
 
 function makeRepository() {
   const directory = tempDir('dsh-pr-review-watch-')
-  git(directory, ['init', '-q', '-b', 'main'])
+  initFixtureRepo(directory, ['-q', '-b', 'main'])
   git(directory, ['config', 'user.email', 'test@example.com'])
   git(directory, ['config', 'user.name', 'Test'])
   const change = join(directory, 'openspec', 'changes', 'widget')
@@ -99,7 +100,7 @@ function makeRepository() {
 
 function makeOrigin(root) {
   const remote = tempDir('dsh-pr-review-remote-')
-  git(remote, ['init', '--bare', '-q'])
+  initFixtureRepo(remote, ['--bare', '-q'])
   git(root, ['remote', 'add', 'origin', remote])
   git(root, ['push', '-q', '-u', 'origin', 'main'])
   return remote

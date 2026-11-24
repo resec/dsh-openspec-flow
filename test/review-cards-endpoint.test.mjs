@@ -8,6 +8,7 @@ import { sessionKeyOf } from '../lib/review/cards.js'
 import { reviewFile } from '../lib/review/record.js'
 import { reviewDirectory, reviewRoot, writeJsonAtomic } from '../lib/review/store.js'
 import { cleanupTempDirs, tempDir } from './temp.mjs'
+import { initFixtureRepo } from './git-fixture.mjs'
 
 test.after(cleanupTempDirs)
 
@@ -472,7 +473,7 @@ test('legacy cards remain readable until migration and are suppressed after remo
   const root = tempDir('dsh-cards-legacy-')
   const legacy = join(root, 'openspec', '.review', 'local#demo')
   mkdirSync(join(legacy, 'cards'), { recursive: true })
-  execFileSync('git', ['-C', root, 'init', '-q'])
+  initFixtureRepo(root, ['-q'])
   const channel = createReviewChannel({
     ctx: {
       get(name) {
@@ -628,7 +629,7 @@ test('a legacy changer review card is withheld for an independent review', async
   const root = tempDir('dsh-cards-legacy-withhold-')
   const legacy = join(root, 'openspec', '.review', 'local#demo')
   mkdirSync(join(legacy, 'cards'), { recursive: true })
-  execFileSync('git', ['-C', root, 'init', '-q'])
+  initFixtureRepo(root, ['-q'])
   reviewRecord(legacy)
   const path = cardFile(legacy)
   const channel = createReviewChannel({
@@ -654,7 +655,7 @@ test('a legacy changer review card is withheld for an independent review', async
 test('two project roots sharing a review root return each card once', async () => {
   const root = tempDir('dsh-cards-shared-')
   try {
-    execFileSync('git', ['-C', root, 'init', '-q'])
+    initFixtureRepo(root, ['-q'])
     mkdirSync(join(root, 'openspec'), { recursive: true })
     mkdirSync(join(root, 'nested', 'openspec'), { recursive: true })
     const directory = reviewDirectory(root, undefined, 'demo')

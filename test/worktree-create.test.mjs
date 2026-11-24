@@ -16,6 +16,7 @@ import { applyStatePath, readApplyState, writeApplyState } from '../lib/worktree
 import { gitCommonDir } from '../lib/review/store.js'
 import { inspectLock, lockPath } from '../lib/worktree/lock.js'
 import { PNPM_VERSION, buildRecord, pnpmBucket, writeRecord } from '../scripts/toolchain.mjs'
+import { initFixtureRepo } from './git-fixture.mjs'
 
 const roots = []
 
@@ -31,7 +32,7 @@ function scratch() {
 
 function repository(change = 'demo') {
   const root = scratch()
-  git(root, ['init', '-q'])
+  initFixtureRepo(root, ['-q'])
   git(root, ['config', 'user.email', 'test@example.com'])
   git(root, ['config', 'user.name', 'Test'])
   mkdirSync(join(root, 'openspec', 'changes', change), { recursive: true })
