@@ -22,6 +22,7 @@ test('the lab document states the commands, POC location and browser install', (
   assert.match(doc, /every failed result that threw after the run directory was created, a provisioning failure included, carries the kept `runDir`/)
   assert.match(doc, /`COVERAGE_SKIP=1` skips the whole `npm run verify` run, tests and coverage alike/)
   assert.doesNotMatch(doc, /skips only coverage/)
+  assert.match(doc, /`--offline`, `--fresh-dsh`, `--mock-only`, `--include-real-model`, `--cleanup` and `--keep` are boolean/)
 })
 
 test('the documents say COVERAGE_SKIP skips the whole verification run', () => {
