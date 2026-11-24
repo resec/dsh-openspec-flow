@@ -38,6 +38,7 @@ import { OWNER_REVIEW_LABEL } from '../scripts/pr-review-owner-review.mjs'
 import { loadState, resolvePaths, saveLocalState, saveState } from '../scripts/pr-review-watch.mjs'
 import { acquireLock, forceRelease } from '../scripts/pr-review-lock.mjs'
 import { cleanupTempDirs, tempDir } from './temp.mjs'
+import { initFixtureRepo } from './git-fixture.mjs'
 
 test.after(cleanupTempDirs)
 
@@ -52,7 +53,7 @@ function git(cwd, args) {
 
 function makeRepo() {
   const root = tempDir('dsh-pr-review-land-')
-  git(root, ['init', '-q', '-b', 'main'])
+  initFixtureRepo(root, ['-q', '-b', 'main'])
   git(root, ['config', 'user.email', 'test@example.com'])
   git(root, ['config', 'user.name', 'Test'])
   const change = join(root, 'openspec', 'changes', 'widget')
@@ -65,7 +66,7 @@ function makeRepo() {
   git(root, ['add', '.'])
   git(root, ['commit', '-qm', 'initial'])
   const remote = tempDir('dsh-pr-review-land-remote-')
-  git(remote, ['init', '--bare', '-q'])
+  initFixtureRepo(remote, ['--bare', '-q'])
   git(root, ['remote', 'add', 'origin', remote])
   git(root, ['push', '-q', '-u', 'origin', 'main'])
   return { root, remote }
