@@ -9,6 +9,7 @@ import { ghRead } from '../scripts/gh-exec.mjs'
 
 import {
   LANDING_LABEL,
+  PR_LIST_LIMIT,
   REVIEW_FAILED_PHASE,
   abandonLanding,
   assertLandingLockFree,
@@ -815,6 +816,39 @@ test('candidates lists a labeled, commented pull request without writing state',
   assert.equal(existsSync(join(resolvePaths(root).cache, 'landings.json')), false)
 })
 
+test('candidates asks gh for mergeable-labeled pull requests within one cap', () => {
+  const { root, remote } = makeRepo()
+  const { head } = addPullRequest(root, remote)
+  const inner = fakeGh({
+    pr: JSON.parse(prJson(head)),
+    list: [{ number: 12, labels: [{ name: LANDING_LABEL }] }],
+  })
+  const calls = []
+  const fake = (args, cwd) => {
+    calls.push(args)
+    return inner(args, cwd)
+  }
+  const result = listLandingCandidates({ root, gh: fake })
+  const listing = calls.find((args) => args[0] === 'pr' && args[1] === 'list')
+  assert.deepEqual(listing, [
+    'pr', 'list', '--state', 'open', '--label', LANDING_LABEL, '--limit', String(PR_LIST_LIMIT), '--json', 'number,labels',
+  ])
+  assert.equal(listing.includes('--search'), false)
+  assert.equal(result.candidates.length, 1)
+  assert.equal(result.truncated, undefined)
+})
+
+test('candidates reports the listing cap instead of dropping older pull requests', () => {
+  const { root, remote } = makeRepo()
+  const { head } = addPullRequest(root, remote)
+  const list = Array.from({ length: PR_LIST_LIMIT }, (_, index) => ({ number: 100 + index, labels: [{ name: 'other' }] }))
+  const result = listLandingCandidates({ root, gh: fakeGh({ pr: JSON.parse(prJson(head)), list }) })
+  assert.deepEqual(result.candidates, [])
+  assert.equal(result.refused.length, PR_LIST_LIMIT)
+  assert.match(result.truncated, new RegExp(`returned ${PR_LIST_LIMIT} open pull requests labeled ${LANDING_LABEL}`))
+  assert.match(result.truncated, /older labeled pull requests may be missing/)
+})
+
 test('candidates refuses a behind fork entry for author update', () => {
   const { root, remote } = makeRepo()
   const { head } = addPullRequest(root, remote)
@@ -1546,7 +1580,7 @@ test('sync-batch argument parsing rejects a number and command options', () => {
   assert.equal(parseArgs(['sync-batch']).apply, false)
 })
 
-test('candidates reads the full open list and evaluates a labeled tail', () => {
+test('candidates finds a labeled entry behind a long unlabeled prefix', () => {
   const { root, remote } = makeRepo()
   const { head } = addPullRequest(root, remote)
   const rows = []
@@ -1555,9 +1589,11 @@ test('candidates reads the full open list and evaluates a labeled tail', () => {
   const limits = []
   const fake = (args) => {
     if (args[0] === 'pr' && args[1] === 'list') {
+      assert.equal(args[args.indexOf('--label') + 1], LANDING_LABEL)
       const limit = Number(args[args.indexOf('--limit') + 1])
       limits.push(limit)
-      return JSON.stringify(rows.slice(0, limit))
+      const labeled = rows.filter((row) => row.labels.some((label) => label.name === LANDING_LABEL))
+      return JSON.stringify(labeled.slice(0, limit))
     }
     if (args[0] === 'pr' && args[1] === 'view') return prJson(head)
     if (args[0] === 'api') return LOGIN
@@ -1565,7 +1601,7 @@ test('candidates reads the full open list and evaluates a labeled tail', () => {
   }
   const result = listLandingCandidates({ root, gh: fake })
   assert.deepEqual(result.candidates.map((candidate) => candidate.number), [12])
-  assert.deepEqual(limits, [1000])
+  assert.deepEqual(limits, [PR_LIST_LIMIT])
 })
 
 test('sync-batch reports an empty and an all-refused batch without stopping', () => {
