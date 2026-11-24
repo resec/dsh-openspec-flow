@@ -9,6 +9,7 @@ import { ghRead } from '../scripts/gh-exec.mjs'
 
 import {
   LANDING_LABEL,
+  OPEN_PHASES,
   PR_LIST_LIMIT,
   REVIEW_FAILED_PHASE,
   abandonLanding,
@@ -228,7 +229,7 @@ test('help and argument parsing are strict', () => {
   assert.match(help, /candidates/)
 })
 
-test('landing documentation names the label, candidates, resume and recovery', () => {
+test('landing documentation names the label, candidates, resume and every phase', () => {
   const doc = readFileSync(new URL('../docs/pr-review.md', import.meta.url), 'utf8')
   assert.match(doc, /`mergeable`/)
   assert.match(doc, /gh pr merge <n> --rebase/)
@@ -264,6 +265,18 @@ test('landing documentation names the label, candidates, resume and recovery', (
   const agents = readFileSync(new URL('../AGENTS.md', import.meta.url), 'utf8')
   assert.match(agents, /tolerates other changes' uncommitted planning files/)
   assert.match(agents, /subject-only commit/)
+
+  const start = doc.indexOf('Run the PR review watch for this repository')
+  assert.notEqual(start, -1)
+  const prompt = doc.slice(start, doc.indexOf('\n```', start))
+  const documented = [...prompt.matchAll(/^ {3}- ([a-z-]+):/gm)].map((match) => match[1])
+  assert.deepEqual(new Set(documented), OPEN_PHASES)
+  for (const phase of OPEN_PHASES) {
+    const at = prompt.indexOf(`   - ${phase}:`)
+    const next = prompt.indexOf('\n   - ', at + 1)
+    const instruction = prompt.slice(at, next === -1 ? undefined : next)
+    assert.match(instruction, /then stop/, `the ${phase} phase must stop the run`)
+  }
 })
 
 test('the prerequisites name the main-worktree landing and the advisory label', () => {
