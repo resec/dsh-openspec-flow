@@ -889,12 +889,43 @@ export function checksGreen(rollup) {
 }
 
 /**
+ * Whether an apply review round already covers one prepared head.
+ *
+ * The plugin keeps the apply record in the shared review store, and every
+ * round names the tree it reviewed. A prepared head therefore has a record
+ * only when a round reviewed the tree that head commits.
+ *
+ * @param root - main worktree.
+ * @param change - active change name.
+ * @param head - prepared head SHA.
+ * @returns true when a recorded round reviewed the head's tree.
+ */
+export function hasReviewRound(root, change, head) {
+  const commonDir = gitText(root, ['rev-parse', '--path-format=absolute', '--git-common-dir'], true)
+  if (commonDir === undefined) return false
+  const directory = join(commonDir, 'openspec-flow', 'review')
+  if (!existsSync(directory)) return false
+  const names = readdirSync(directory)
+  const local = `local#${change}`
+  const name = names.includes(local) ? local : names.find((entry) => entry.split('@')[0].endsWith(`#${change}`))
+  if (name === undefined) return false
+  const record = readJson(join(directory, name, 'apply-review.json'))
+  const rounds = [
+    ...(Array.isArray(record?.rounds) ? record.rounds : []),
+    ...(Array.isArray(record?.extraRounds) ? record.extraRounds : []),
+  ]
+  const tree = gitText(root, ['rev-parse', `${head}^{tree}`], true)
+  return tree !== undefined && rounds.some((round) => round?.treeSha === tree || round?.objectHash === tree)
+}
+
+/**
  * Filter open PRs to review candidates.
  * @param prs - `gh pr list` result.
  * @param state - current state.
+ * @param hasRound - whether a review round covers a change and head.
  * @returns candidate records.
  */
-export function filterCandidates(prs, state, localNumbers = new Set()) {
+export function filterCandidates(prs, state, localNumbers = new Set(), hasRound = () => false) {
   const candidates = []
   const listed = Array.isArray(prs) ? prs : []
   for (const pr of listed) {
@@ -910,15 +941,16 @@ export function filterCandidates(prs, state, localNumbers = new Set()) {
     const recorded = state?.prs?.[String(number)]
     if (recorded !== undefined && recorded.head === head) {
       if (recorded.status === 'commented' && recorded.commentFormat === CURRENT_COMMENT_FORMAT) continue
+      const change = recorded.change ?? changes[0]
       candidates.push({
         number,
         head,
         baseRefOid: String(pr.baseRefOid ?? ''),
         baseRefName: String(pr.baseRefName ?? ''),
-        change: recorded.change ?? changes[0],
+        change,
         worktree: recorded.worktree ?? null,
         status: recorded.status,
-        resume: true,
+        resume: hasRound(change, head),
       })
       continue
     }
@@ -984,7 +1016,7 @@ export function pollPullRequests({
       return { ...row, ...readDetail(number) }
     })
   }
-  const candidates = filterCandidates(prs, state, local)
+  const candidates = filterCandidates(prs, state, local, (change, head) => hasReviewRound(root, change, head))
   const ownerManaged = [...new Set((Array.isArray(prs) ? prs : [])
     .map((pr) => Number(pr?.number))
     .filter((number) => Number.isInteger(number) && number > 0 && local.has(String(number))))]
@@ -1005,8 +1037,7 @@ export function pollText({ candidates, ownerManaged }) {
     `PR #${candidate.number} ${candidate.head.slice(0, 12)} ${candidate.change}${candidate.resume ? ' (resume)' : ''}`
   )))
   if (lines.length === 0) return 'no review candidates\n'
-  return `${lines.join('\n')}\n`
-}
+  return `${lines.join('\n')}\n`}
 
 /** Run the gh JSON helper and parse the result. */
 function ghJson(gh, args) {
