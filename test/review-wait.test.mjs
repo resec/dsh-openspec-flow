@@ -755,7 +755,7 @@ test('the wait deadline wakes the changer for a round opened after a waiver', as
   await call(fake, 'openspec_review', { action: 'resume', change: CHANGE })
   const file = join(reviewDir(root), 'review.json')
   const record = JSON.parse(readFileSync(file, 'utf8'))
-  record.rounds[1].startedAt = new Date(Date.now() - (10 * 60_000 - 2000)).toISOString()
+  record.rounds.at(-1).startedAt = new Date(Date.now() - (10 * 60_000 - 2000)).toISOString()
   record.limits.waitMinutes = 10
   writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`)
   const waited = await call(fake, 'openspec_review', { action: 'wait', change: CHANGE, review: 'draft' })

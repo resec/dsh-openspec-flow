@@ -163,6 +163,8 @@ test('a round opened after a waiver arms its own watch', async () => {
     action: 'waive-reviewer', change: CHANGE, review: 'draft', waiver: 'accepted', approvedBy: 'user',
   })
   editTasks(root)
+  watchers[0].listener()
+  await settle()
   await call(fake, 'openspec_review', { action: 'resume', change: CHANGE })
   assert.equal(watchers.length, 2)
   assert.equal(watchers[0].closed, true)
@@ -170,8 +172,9 @@ test('a round opened after a waiver arms its own watch', async () => {
   watchers[1].listener()
   await settle()
   const record = JSON.parse(readFileSync(join(reviewDir(root), 'review.json'), 'utf8'))
-  assert.equal(record.staleNotice.round, 2)
-  assert.match(noticeText(messages.at(-1)), /round 2/)
+  assert.equal(record.rounds.length, 1)
+  assert.equal(record.staleNotice.round, 1)
+  assert.match(noticeText(messages.at(-1)), /round 1/)
 })
 
 test('a watch without a live changer logs and skips the message', async () => {
