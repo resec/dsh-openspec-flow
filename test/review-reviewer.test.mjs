@@ -966,6 +966,10 @@ test('an abandoned apply review refuses the reviewer submit and a replace', asyn
   )
   assert.equal(readFileSync(file, 'utf8'), before)
   await assert.rejects(
+    call(external.fake, 'openspec_review', { action: 'retry', change: CHANGE, review: 'apply' }),
+    refusal,
+  )
+  await assert.rejects(
     call(external.fake, 'openspec_review', {
       action: 'replace', change: CHANGE, review: 'apply', reason: 'stuck',
     }),
