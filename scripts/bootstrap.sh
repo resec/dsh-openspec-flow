@@ -130,8 +130,23 @@ node_version() {
 # Whether the candidate runtime meets the primary major and engines.node range
 # declared in package.json. bootstrap-lib.mjs owns that comparison so this shell
 # and the bootstrap.mjs preflight cannot drift; the candidate runs the check.
+# Status 1 means this candidate misses the requirement, so the caller tries the
+# next one. Any other status means the requirement itself could not be evaluated
+# (unusable engines.node or coverage.config.json), which no candidate can fix:
+# the probe's own diagnostic is surfaced and bootstrap stops with that status
+# instead of downloading the pinned tarball only to fail in the preflight.
 qualifies() {
-  "$1" "$ROOT/scripts/bootstrap-lib.mjs" qualifies "$2" >/dev/null 2>&1
+  qualifies_stderr=$("$1" "$ROOT/scripts/bootstrap-lib.mjs" qualifies "$2" 2>&1 >/dev/null)
+  qualifies_status=$?
+  case "$qualifies_status" in
+    0) return 0 ;;
+    1) return 1 ;;
+    *)
+      echo "bootstrap: cannot evaluate package.json engines.node" >&2
+      [ -z "$qualifies_stderr" ] || printf '%s\n' "$qualifies_stderr" >&2
+      exit "$qualifies_status"
+      ;;
+  esac
 }
 
 version_gt() {
