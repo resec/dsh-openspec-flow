@@ -323,6 +323,23 @@ test('the shell forwards an argument with spaces as one word', () => {
   }
 })
 
+test('the shell refuses --node-mirror without a value before it resolves a runtime', () => {
+  const result = spawnSync('sh', [join(ROOT, 'scripts', 'bootstrap.sh'), '--node-mirror'], {
+    encoding: 'utf8',
+  })
+  assert.equal(result.status, 2, result.stderr)
+  assert.match(result.stderr, /--node-mirror needs a value/)
+  assert.doesNotMatch(result.stdout, /downloading Node/)
+
+  const paired = spawnSync(
+    'sh',
+    [join(ROOT, 'scripts', 'bootstrap.sh'), '--node-mirror', 'https://mirror.example', '--bogus'],
+    { encoding: 'utf8' },
+  )
+  assert.equal(paired.status, 1, paired.stderr)
+  assert.match(paired.stderr, /unknown bootstrap option: --bogus/)
+})
+
 test('the shell forwards a pre-separator option value without splitting it', () => {
   const result = spawnSync(
     'sh',
