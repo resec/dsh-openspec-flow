@@ -6,8 +6,8 @@ The `pr-review-pipeline` spec already requires the next scheduled run to resume 
 
 ## What Changes
 
-- Give every open phase its own step-3 bullet with the entry condition, the single action, and `then stop`: `prepared`, `reviewed`, `archive-pending`, `archive-failed`, `archived`, `push-pending`, `pushed` and `review-failed`.
-- Split `archive-pending` from push and finish: it records the archive commit and stops; `archived` records the pushed head; `pushed` finishes the landing.
+- Give every open phase its own landing-phase bullet with the entry condition, the action, and `then stop`: `prepared`, `reviewed`, `archive-pending`, `archive-failed`, `archived`, `push-pending`, `pushed` and `review-failed`.
+- Keep the archive, push and finish steps that `archive-pending` runs in one pass, and end that phase by stopping; the new `archive-failed`, `archived`, `push-pending` and `pushed` bullets cover a run that was interrupted part-way through those steps.
 - Tell the run to report `tree-mismatch`, `failed` or `blocked` and stop instead of restarting the landing.
 - Export `OPEN_PHASES` from the script and assert in `test/pr-review-land.test.mjs` that the prompt names exactly those phases and that each phase instruction stops the run.
 
