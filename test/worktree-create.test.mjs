@@ -268,6 +268,8 @@ test('a failed session move keeps a seal-created branch and its ref', async () =
   assert.equal(git(root, ['rev-parse', `refs/heads/${branch}`]), head)
   assert.equal(git(root, ['rev-parse', 'refs/openspec-flow/seal/demo']), head)
   assert.equal(existsSync(applyWorktreePath(root, null, 'demo')), false)
+  assert.equal(readApplyState(root, null, 'demo'), undefined)
+  assert.equal(inspectLock(lockPath(gitCommonDir(root), 'change', { change: 'demo' })).state, 'missing')
   assert.deepEqual(attempts, [applyWorktreePath(root, null, 'demo')])
 })
 
@@ -287,6 +289,7 @@ test('a failed session move deletes a branch the call created itself', async () 
   assert.equal(git(root, ['branch', '--list', branch]), '')
   assert.equal(existsSync(applyWorktreePath(root, null, 'demo')), false)
   assert.equal(readApplyState(root, null, 'demo'), undefined)
+  assert.equal(inspectLock(lockPath(gitCommonDir(root), 'change', { change: 'demo' })).state, 'missing')
   assert.deepEqual(attempts, [applyWorktreePath(root, null, 'demo')])
 })
 
@@ -303,6 +306,9 @@ test('a retry after a failed creation reuses the same branch commit', async () =
     /EACCES|EPERM/,
   )
   assert.deepEqual(failed.attempts, [applyWorktreePath(root, null, 'demo')])
+  assert.equal(existsSync(applyWorktreePath(root, null, 'demo')), false)
+  assert.equal(readApplyState(root, null, 'demo'), undefined)
+  assert.equal(inspectLock(lockPath(gitCommonDir(root), 'change', { change: 'demo' })).state, 'missing')
   const state = await createOrReuseApplyWorktree(context(root), {
     mainRoot: root, store: null, change: 'demo', sealCommit: head,
     agent: { id: 'retry' }, signal: new AbortController().signal,
