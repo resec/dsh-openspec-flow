@@ -18,7 +18,7 @@ Land SHALL verify the state `lockPid` is its own process and `lockToken` matches
 
 #### Scenario: A dead owner uses recover
 
-- **WHEN** the recorded owner pid is dead
+- **WHEN** the live change lock is held by a dead process
 - **THEN** land reports `openspec_apply_worktree action=recover` and refuses, and the user recovers the lock before retrying land
 
 #### Scenario: A failed handover restores active

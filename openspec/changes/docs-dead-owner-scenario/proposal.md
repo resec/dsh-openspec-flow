@@ -6,7 +6,7 @@ The requirement "Land takes over the apply lock" says a dead owner SHALL use `re
 
 ## What Changes
 
-- Rewrite the THEN of the "A dead owner uses recover" scenario: land reports `recover` and refuses, and the user recovers the lock before retrying land.
+- Rewrite the WHEN and the THEN of the "A dead owner uses recover" scenario: the refusal covers only the live change lock held by a dead process, land reports `recover` and refuses, and the user recovers the lock before retrying land.
 - Keep the requirement title, description and every other scenario exactly as they are.
 
 ## Capabilities
