@@ -18,7 +18,7 @@ None.
 
 ### Modified Capabilities
 
-- `change-review`: the requirement description growth requirement names UTF-16 code units as its counting unit. The gate, the limit and every existing scenario stay unchanged.
+- `change-review`: the requirement description growth requirement names UTF-16 code units as its counting unit. The MODIFIED delta copies the current main-spec description and all seven scenarios verbatim, so the gate, the limit and every existing scenario stay unchanged, and the unit is carried by one added scenario.
 
 ## Impact
 
