@@ -17,4 +17,4 @@
 ## 3. Verify
 
 - [x] 3.1 Run `node --test test/worktree-lock.test.mjs test/worktree-create.test.mjs`.
-- [x] 3.2 Run `/tmp/b3/gates.sh fix-apply-dead-lock-recovery`.
+- [x] 3.2 Run `npm run verify -- --base refs/remotes/origin/main`.
