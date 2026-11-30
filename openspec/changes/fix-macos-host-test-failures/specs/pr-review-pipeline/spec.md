@@ -4,7 +4,7 @@
 
 ### Requirement: Run lock recovery
 
-The run lock SHALL record the owner PID and its process start time on macOS and Linux. A command SHALL reclaim the lock when the owner PID is gone or its start time no longer matches, SHALL reclaim a corrupt owner file only after ten minutes, and SHALL refuse and report the owner when a live process with the matching start time holds it. A host without a process start time SHALL fall back to the ten-minute age rule. A reclaim SHALL be reported as `stale-lock-reclaimed`.
+The run lock SHALL record the owner PID and its process start time on macOS and Linux. A command SHALL reclaim the lock when the owner PID is gone or its recorded start time no longer matches, SHALL reclaim a corrupt owner file only when the lock is older than ten minutes, and SHALL refuse and report the owner when a live process with the matching start time holds it. A host without a start time SHALL fall back to the ten-minute age rule. A reclaim SHALL be reported as `stale-lock-reclaimed`.
 
 #### Scenario: A killed run no longer blocks the next one
 
