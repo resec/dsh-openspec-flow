@@ -12,7 +12,7 @@
 
 ## 3. Guard the behavior
 
-- [x] 3.1 Add a same-named local branch to the push-landed, coverage stamp, pr-review-land and apply review fixtures and assert the tracking ref wins.
+- [x] 3.1 Add a same-named local branch to the push-landed, coverage stamp, pr-review-land and apply review fixtures, and to the coverage gate's default-base case, and assert the tracking ref wins.
 - [x] 3.2 Confirm the new assertions fail with the implementation reverted.
 
 ## 4. Verify
