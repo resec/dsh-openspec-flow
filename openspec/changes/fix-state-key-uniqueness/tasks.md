@@ -19,4 +19,4 @@
 ## 4. Verify
 
 - [x] 4.1 Run `node --test test/review-unit.test.mjs test/worktree-state.test.mjs`.
-- [x] 4.2 Run `/tmp/b3/gates.sh fix-state-key-uniqueness`.
+- [x] 4.2 Run `npm run verify` on Node 24 and `npm run openspec:check` on the committed tree, and record both results.
