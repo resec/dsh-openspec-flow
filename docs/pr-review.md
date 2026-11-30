@@ -145,6 +145,8 @@ The scheduled session processes candidates one at a time:
 7a. Re-emitted unchanged head: a candidate with `resume: true` and the same head names a head that a review round already covers, so it is a retry, not a new round. Read `pr` review status and report. If a report already exists for the current round, skip start/resume, write that report to the handoff file and publish it. If no report exists, record the failure with `state --fail <n> --error <text>` and then follow the stalled-review recovery below. Do not dispose findings or resume an unchanged head.
 7b. Prepared but not started: a candidate whose `resume` is false and whose status is `prepared` or `failed` has no review round for the prepared head. Read `pr` review status. When it reports `state=not-started`, start the first round as in steps 5 and 6; this head must not go to `state --fail`. When it reports a round for an earlier head, the author pushed a new head: dispose the findings and resume as in step 7.
 
+8. Read `openspec_review action=report` and write the complete result (`report`, `ready`, `reasons`) to:
+
    ```text
    .cache/pr-review/reports/pr-<n>-<head>.json
    ```
