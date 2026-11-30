@@ -1116,6 +1116,7 @@ test('apply status reports a removed plan artifact instead of throwing', async (
   const reasons = status.reasons.join('; ')
   assert.match(reasons, /the changed plan files could not be read/)
   assert.match(reasons, /tasks\.md/)
+  assert.equal(status.nextAction, 'openspec_review action=status review=apply')
 })
 
 test('apply status without a draft baseline does not gate on plan drift', async () => {
