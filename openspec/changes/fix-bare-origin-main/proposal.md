@@ -28,5 +28,5 @@ None.
 
 - `scripts/coverage-gate.mjs`, `scripts/coverage.mjs`, `scripts/coverage-stamp.mjs`, `scripts/push-landed.mjs`, `scripts/pr-review-land.mjs`, `lib/tools/review.js`: the ref name passed to git.
 - `lib/review/brief.js`, `CONTRIBUTING.md`: the quoted command.
-- Tests: shadowing fixtures for push-landed, the coverage stamp, pr-review-land and the apply review; the two fixtures that used a local `origin/main` branch as the remote now write the tracking ref.
+- Tests: shadowing fixtures for push-landed, the coverage stamp, pr-review-land and the apply review, plus the coverage gate's default-base case, which asserts `parseArgs([]).base` and a run without `--base` that measures against the tracking ref while a local branch of that name points elsewhere; the two fixtures that used a local `origin/main` branch as the remote now write the tracking ref.
 - No decision logic, dependency, workflow, hook, coverage baseline or `dist/` change.
