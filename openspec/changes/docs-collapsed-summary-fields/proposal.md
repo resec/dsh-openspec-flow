@@ -25,3 +25,4 @@ None.
 - `openspec/specs/review-cards/spec.md`: through the delta.
 - No code change: `client.js` `cardSummary` already renders these fields and `docs/review.md` already documents the same order.
 - `test/review-doc.test.mjs`: the card-shape assertion pins the whole summary order so a dropped field fails the test.
+- `test/review-client.test.mjs`: the summary case covers the round-token scenario the delta adds.
