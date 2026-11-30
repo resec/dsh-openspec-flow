@@ -407,6 +407,26 @@ test('remove deletes an archived checkout that still exists and keeps the branch
   assert.notEqual(spawnSync('git', ['-C', root, 'rev-parse', '--verify', '--quiet', sealRefName(null, CHANGE)]).status, 0)
 })
 
+test('remove keeps the state and the checkout when the archived branch is gone', async () => {
+  const { root, run, fake, state } = await readyLand()
+  await call(fake, 'openspec_apply_worktree', { action: 'land', change: CHANGE, approvedBy: 'user' })
+  const archived = readApplyState(root, null, CHANGE)
+  delete archived.cleanup
+  writeApplyState(root, null, CHANGE, archived)
+  run(['branch', state.branch, archived.baseCommit])
+  run(['worktree', 'add', state.worktree, state.branch])
+  run(['update-ref', sealRefName(null, CHANGE), archived.baseCommit])
+  run(['update-ref', '-d', `refs/heads/${state.branch}`])
+  fake.ctx.workingDirectory.set({ id: 'review-test' }, root)
+  const removed = await call(fake, 'openspec_apply_worktree', { action: 'remove', change: CHANGE })
+  assert.equal(removed.removed, false)
+  assert.equal(existsSync(state.worktree), true)
+  assert.equal(readApplyState(root, null, CHANGE).status, 'archived')
+  const view = await call(fake, 'openspec_inspect', { action: 'worktree', change: CHANGE })
+  assert.equal(view.status, 'repair-required')
+  assert.equal(view.repair.action, 'cleanup')
+})
+
 test('remove keeps the state and the cleanup record when worktreeRemoved is false', async () => {
   const { root, fake, state } = await readyLand()
   await call(fake, 'openspec_apply_worktree', { action: 'land', change: CHANGE, approvedBy: 'user' })
