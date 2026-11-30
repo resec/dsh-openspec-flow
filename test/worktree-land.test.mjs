@@ -246,6 +246,41 @@ test('remove without an OpenSpec root keeps absolute paths and carries no root',
   }
 })
 
+test('a failing root resolution still removes the checkout', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-land-cli-failure-'))
+  try {
+    spawnSync('git', ['-C', root, 'init', '-q'])
+    const worktree = join(root, '.cache', 'openspec-flow', 'worktrees', `local#${CHANGE}`)
+    writeApplyState(root, null, CHANGE, {
+      schemaVersion: 1,
+      change: CHANGE,
+      store: null,
+      mainRoot: root,
+      worktree,
+      branch: `openspec/apply/${CHANGE}`,
+      baseCommit: 'a'.repeat(40),
+      sealedCommit: null,
+      status: 'archived',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      lastUsedAt: '2026-01-01T00:00:00.000Z',
+      lockToken: null,
+      lockPid: null,
+    })
+    const fake = setup(root)
+    // An aborted CLI call stands in for an unhealthy one: the removal needs
+    // only fs and git, so it must still run and report absolute paths.
+    const removed = await fake.tools.get('openspec_apply_worktree').execute(
+      { action: 'remove', change: CHANGE },
+      { agent: { id: 'review-test' }, signal: AbortSignal.abort(new Error('OpenSpec CLI is unavailable')) },
+    )
+    assert.equal(removed.removed, true, 'a failed resolution does not block the removal')
+    assert.equal('root' in removed, false)
+    assert.equal(removed.path, worktree)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('land works when apply review is disabled', async () => {
   const { root, run } = gitFixture()
   run(['branch', '-M', 'main'])

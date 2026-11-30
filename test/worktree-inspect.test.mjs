@@ -90,6 +90,26 @@ test('worktree inspection is read-only and reports ready state', async () => {
   assert.equal(readFileSync(applyStatePath(root, null, 'demo'), 'utf8'), before)
 })
 
+test('a failing root resolution keeps the inspection ready and absolute', async () => {
+  const root = repository()
+  mkdirSync(join(root, 'openspec', 'changes'), { recursive: true })
+  mkdirSync(join(root, 'worktree'))
+  writeApplyState(root, null, 'demo', state(root))
+  const fake = setup(root)
+  // An aborted CLI call stands in for an unhealthy one: the resolver sees the
+  // failure, the inspection must still report the state it can read.
+  const result = await fake.tools.get('openspec_inspect').execute(
+    { action: 'worktree', change: 'demo' },
+    { agent: { id: 'worktree-test' }, signal: AbortSignal.abort(new Error('OpenSpec CLI is unavailable')) },
+  )
+  assert.equal(result.status, 'ready', 'the diagnosis still runs when the CLI fails')
+  assert.equal(result.state.valid, true)
+  assert.equal('root' in result, false, 'a failed resolution reports no path base')
+  assert.equal(existsSync(result.state.path), true, 'the state path stays absolute')
+  assert.equal(result.repair.action, 'none')
+  assert.match(result.repair.message, /did not resolve a project root: OpenSpec CLI is unavailable/)
+})
+
 test('inspection resolves the root above the session directory', async () => {
   const root = repository()
   mkdirSync(join(root, 'openspec', 'changes'), { recursive: true })
