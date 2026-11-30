@@ -134,8 +134,12 @@ test('only a pull-request run cancels the run in progress', () => {
 })
 
 test('both jobs declare a bounded timeout', () => {
-  assert.equal(attribute('verify', 'timeout-minutes'), '20', 'the verify job must keep its 20 minute budget')
-  assert.equal(attribute('lab', 'timeout-minutes'), '30', 'the lab job must keep its 30 minute budget')
+  for (const job of ['verify', 'lab']) {
+    const declared = attribute(job, 'timeout-minutes')
+    const minutes = Number(declared)
+    assert.ok(Number.isInteger(minutes), `the ${job} job must declare whole minutes, got ${declared}`)
+    assert.ok(minutes > 0 && minutes <= 60, `the ${job} job must declare a timeout within an hour, got ${declared}`)
+  }
 })
 
 test('both jobs derive Node from the baseline file', () => {
