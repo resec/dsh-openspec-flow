@@ -1119,6 +1119,20 @@ test('the brief verification example offers only statuses the report accepts', (
   assert.doesNotThrow(() => assertReport(legalReport(fixed), {
     round: 2, findings: [{ id: 'R1-01', status: 'fixed', severity: 'minor' }], kind: 'apply',
   }))
+  const deferred = example(buildApplyBrief({
+    ...base, round: 2, findings: [{ id: 'R1-01', status: 'deferred', severity: 'minor' }],
+  }))
+  assert.match(deferred.text, /"id": "R1-01", "status": "verified-deferred \| still-open \| regressed"/)
+  assert.doesNotThrow(() => assertReport(legalReport(deferred), {
+    round: 2, findings: [{ id: 'R1-01', status: 'deferred', severity: 'minor' }], kind: 'apply',
+  }))
+  const rejected = example(buildApplyBrief({
+    ...base, round: 2, findings: [{ id: 'R1-01', status: 'rejected', severity: 'minor' }],
+  }))
+  assert.match(rejected.text, /"id": "R1-01", "status": "verified-rejected \| still-open \| regressed"/)
+  assert.doesNotThrow(() => assertReport(legalReport(rejected), {
+    round: 2, findings: [{ id: 'R1-01', status: 'rejected', severity: 'minor' }], kind: 'apply',
+  }))
 })
 
 test('the reviewer preset tool names match the declaration', () => {
