@@ -23,4 +23,4 @@
 ## 5. Verify
 
 - [x] 5.1 Run `node --test test/pr-review-land.test.mjs` and `node --test test/pr-review-owner-review.test.mjs`.
-- [x] 5.2 Run `/tmp/b3/gates.sh fix-label-scoped-lists` on Node 24 and record the summary.
+- [x] 5.2 Run `npm run test:affected -- scripts/pr-review-land.mjs scripts/pr-review-owner-review.mjs` and `npm run verify` on Node 24, and record the summary.
