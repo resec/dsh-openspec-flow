@@ -26,4 +26,4 @@
 ## 5. Verify
 
 - [x] 5.1 Run `node --test test/worktree-env.test.mjs` and confirm the new assertion fails with the previous acquisition code.
-- [x] 5.2 Run `/tmp/b3/gates.sh fix-chromium-install-lock`.
+- [x] 5.2 Run `npm run verify` on Node 24 and confirm the test summary and coverage verdict pass, then run `openspec validate --strict fix-chromium-install-lock`.
