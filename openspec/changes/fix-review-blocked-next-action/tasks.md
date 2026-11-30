@@ -17,4 +17,4 @@
 ## 4. Verify
 
 - [x] 4.1 Run `node --test test/review-unit.test.mjs test/review-draft.test.mjs test/review-wait.test.mjs test/review-reviewer.test.mjs test/review-doc.test.mjs test/skills.test.mjs`: 244 passed, 0 failed.
-- [x] 4.2 Run `/tmp/b3/gates.sh fix-review-blocked-next-action`: strict validate, `openspec:check` (117 passed), length gate, generated skills, `check:pr` and `npm run verify` (1345 passed; plugin lines 98.63%, branches 93.59%, functions 99.21%; new code 100.00% / 100.00%) all pass.
+- [x] 4.2 Run `openspec validate fix-review-blocked-next-action --strict`, `npm run openspec:check` (117 passed), `npm run check:requirement-length`, `npm run check:skills`, `node scripts/check-pr.mjs --base refs/remotes/origin/main` and `npm run verify` (1345 passed; plugin lines 98.63%, branches 93.59%, functions 99.21%; new code 100.00% / 100.00%).
