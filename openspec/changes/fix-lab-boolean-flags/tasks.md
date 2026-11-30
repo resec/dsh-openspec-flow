@@ -9,6 +9,7 @@
 - [x] 2.1 Assert that a switch followed by a scenario path keeps the path positional, for every switch and for an unknown flag.
 - [x] 2.2 Assert that value flags and `cache prune --keep` still consume the next token.
 - [x] 2.3 Confirm the switch assertion fails against the previous parser.
+- [x] 2.4 Assert that `cache --keep a,b prune` names `prune` as the subcommand, so a flag that precedes the subcommand keeps its value.
 
 ## 3. Document the rule
 

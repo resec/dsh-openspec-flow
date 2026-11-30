@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { instanceState, keepIsValueFor, main, parseCommand, parseOptions } from '../scripts/lab/cli.mjs'
+import { firstPositional, instanceState, keepIsValueFor, main, parseCommand, parseOptions } from '../scripts/lab/cli.mjs'
 import { redactState } from '../scripts/lab/core/redact.mjs'
 
 const labContext = {
@@ -83,6 +83,12 @@ test('only cache prune reads --keep as a value', () => {
   const defaulted = parseOptions(['run', '--keep', 'a'])
   assert.equal(defaulted.flags.keep, true)
   assert.deepEqual(defaulted.positional, ['run', 'a'])
+  const reordered = parseCommand(['cache', '--keep', 'a,b', 'prune'])
+  assert.equal(reordered.flags.keep, 'a,b')
+  assert.deepEqual(reordered.positional, ['prune'])
+  assert.equal(firstPositional(['--name', 'poc', '--offline', 'x']), 'x')
+  assert.equal(firstPositional(['--keep', 'a,b', 'prune'], { keepIsValue: true }), 'prune')
+  assert.equal(firstPositional(['--keep', 'a,b', 'prune']), 'a,b')
 })
 
 test('the CLI help exits successfully', async () => {
