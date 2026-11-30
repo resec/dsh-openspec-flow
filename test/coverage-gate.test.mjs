@@ -529,6 +529,17 @@ test('report mode does not pass without a usable baseline', async () => {
       'an unusable baseline fails the report mode',
     )
 
+    // An unparsable baseline is not a tolerated failure: it aborts both modes,
+    // including the run that would rewrite it.
+    writeFileSync(join(root, 'coverage.baseline.json'), '{ not json')
+    await assert.rejects(runGate({ root, mode: 'report', base: 'main' }), SyntaxError, 'an unparsable baseline aborts the report mode')
+    await assert.rejects(runGate({ root, mode: 'enforce', base: 'main' }), SyntaxError, 'an unparsable baseline aborts the enforce mode')
+    await assert.rejects(
+      runGate({ root, mode: 'report', base: 'main', updateBaseline: true }),
+      SyntaxError,
+      'an unparsable baseline aborts the run that updates it',
+    )
+
     // Updating the baseline is the one path that tolerates both failures.
     rmSync(join(root, 'coverage.baseline.json'))
     assert.equal(await runGate({ root, mode: 'report', base: 'main', updateBaseline: true }), 0)
