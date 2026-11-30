@@ -14,7 +14,7 @@
 ## 3. Assert the workflow invariants
 
 - [x] 3.1 Assert both jobs' `timeout-minutes` and the workflow `concurrency` group with `cancel-in-progress: true`.
-- [x] 3.2 Assert that `permissions` grants `contents: read` and no other scope.
+- [x] 3.2 Assert that `permissions` grants `contents: read` and no other scope, that no job declares its own `permissions:` block, and that the `write-all`/`read-all` shorthand is absent.
 - [x] 3.3 Keep the Node pin, change-check environment, maintainer exemption, pnpm pin, lab cache and Node 24 action assertions, scoped to their job.
 
 ## 4. Verify
