@@ -18,7 +18,7 @@ None.
 
 ### Modified Capabilities
 
-None. `change-review` already requires a location naming the reviewed change to be accepted and any location carrying an `openspec/changes/` segment to be treated as a change location; only the comparison missed the case folding, so this change sets `skip_specs: true`.
+`change-review`: a new requirement states that the `changes` segment and the change-name segment are compared without regard to case, so the accept/refuse boundary survives archive instead of living only in the implementation and its test.
 
 ## Impact
 
