@@ -306,7 +306,8 @@ const ARCHIVE_PREFIX = 'openspec/changes/archive/'
 function isArchivedChangePath(path, change) {
   if (!path.startsWith(ARCHIVE_PREFIX)) return false
   const [directory] = path.slice(ARCHIVE_PREFIX.length).split('/')
-  return /^\d{4}-\d{2}-\d{2}-/u.test(directory) && directory.slice(11) === change
+  const match = /^\d{4}-\d{2}-\d{2}-(.*)$/u.exec(directory)
+  return match !== null && match[1] === change
 }
 
 /**
