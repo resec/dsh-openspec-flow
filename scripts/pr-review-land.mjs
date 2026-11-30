@@ -102,6 +102,11 @@ function gitMaybe(cwd, args) {
   return result.stdout.trim()
 }
 
+/** Whether `ancestor` is reachable from `descendant`. */
+function isAncestor(root, ancestor, descendant) {
+  return gitMaybe(root, ['merge-base', '--is-ancestor', ancestor, descendant]) !== undefined
+}
+
 /** Whether one `gh` invocation mutates GitHub. */
 export function isGhWrite(args) {
   if (args[0] === 'pr' && args[1] === 'merge') return true
@@ -1008,7 +1013,14 @@ export function finishLanding({ root = mainWorktree(), number, apply = false, se
   if (entry === undefined) throw new Error(`PR #${n} has no landing state`)
   if (entry.phase !== 'pushed') throw new Error(`PR #${n} landing phase is ${entry.phase}, not pushed`)
   if (!apply) return { dryRun: true, entry }
-  if (entry.pushedHead !== git(root, ['rev-parse', 'HEAD'])) throw new Error('the pushed head does not match HEAD')
+  const head = git(root, ['rev-parse', 'HEAD'])
+  if (!isAncestor(root, entry.pushedHead, head)) {
+    throw new Error(`the pushed head ${entry.pushedHead} is not contained in HEAD ${head}; run state --forget ${n} --apply to drop the entry`)
+  }
+  const originMain = gitMaybe(root, ['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main'])
+  if (originMain !== undefined && !isAncestor(root, entry.pushedHead, originMain)) {
+    throw new Error(`the pushed head ${entry.pushedHead} is not contained in origin/main ${originMain}; run state --forget ${n} --apply to drop the entry`)
+  }
   if (existsSync(join(root, 'openspec', 'changes', entry.change))) throw new Error(`the change ${entry.change} is still active`)
   const manifest = {
     number: n,
