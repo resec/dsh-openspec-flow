@@ -24,6 +24,21 @@ test('the lab document states the commands, POC location and browser install', (
   assert.doesNotMatch(doc, /skips only coverage/)
 })
 
+test('the documents say COVERAGE_SKIP skips the whole verification run', () => {
+  const agents = read('AGENTS.md')
+  assert.match(agents, /`COVERAGE_SKIP=1` skips the whole `npm run verify` run, tests and coverage alike/)
+  assert.doesNotMatch(agents, /skips only coverage/)
+  const readme = read('README.md')
+  assert.match(readme, /`COVERAGE_SKIP=1` 跳过整个 `npm run verify`（单测与覆盖率一并跳过）/)
+  assert.doesNotMatch(readme, /只跳过覆盖率/)
+  const installer = read('scripts/install-hooks.mjs')
+  assert.match(installer, /COVERAGE_SKIP=1 skips the whole npm run verify run, tests and coverage alike/)
+  assert.doesNotMatch(installer, /skips only coverage/)
+  const hook = read('.githooks/pre-push')
+  assert.match(hook, /COVERAGE_SKIP=1 skips the whole/)
+  assert.doesNotMatch(hook, /skips only coverage/)
+})
+
 test('AGENTS and the README point at the lab gate and documentation', () => {
   const agents = read('AGENTS.md')
   assert.match(agents, /npm run test:lab -- --mock-only/)
