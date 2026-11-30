@@ -384,6 +384,13 @@ test('publishes a verified pair only after the check passes', () => {
     assert.throws(() => publishVerified(dist, manifest, tarball([['index.js', 'z']]), ['client.js'], 'b'.repeat(40), 'later', tracked), /missing/)
     assert.equal(JSON.parse(readFileSync(metadata, 'utf8')).revision, 'a'.repeat(40))
 
+    assert.throws(
+      () => publishVerified(empty, manifest, tarball([['index.js', 'x']]), ['index.js'], 'c'.repeat(40), 'later'),
+      /needs the tracked file list/,
+      'a missing tracked list is refused instead of marking the whole tarball untracked',
+    )
+    assert.deepEqual(readdirSync(empty), [])
+
     const { record: second } = publishVerified(dist, manifest, tarball([['index.js', 'z']]), ['index.js'], 'b'.repeat(40), 'later', tracked)
     assert.equal(second.revision, 'b'.repeat(40))
     assert.equal(JSON.parse(readFileSync(metadata, 'utf8')).revision, 'b'.repeat(40))
