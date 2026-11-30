@@ -8,7 +8,7 @@ The apply creation flow passed `reclaimDead: true` on both of its change-lock ac
 
 - Remove the `reclaimDead` bypass from `acquireLock`; a dead owner always fails the acquisition and the error names the recover action with the scope and owner token.
 - Drop `reclaimDead: true` from both change-lock acquisitions in `createOrReuseApplyWorktree`, so apply refuses a dead owner lock and points at `openspec_apply_worktree action=recover`.
-- Reword the lock contract in `docs/apply-worktree.md`: apply no longer reclaims a dead free lock, only the explicit `recover` action deletes one.
+- Reword the lock contract in `docs/apply-worktree.md` and the apply-lock paragraph in `docs/review.md`: apply no longer reclaims a dead free lock, only the explicit `recover` action deletes one.
 - Replace the test whose name claimed apply reclaims a dead lock with one that asserts the refusal plus the recover hint, and add apply-level and two-process recovery tests.
 
 ## Capabilities
@@ -25,6 +25,6 @@ None. The apply-worktree spec already states that recovery deletes only a dead o
 
 - `lib/worktree/lock.js`: the dead-owner branch of `acquireLock`.
 - `lib/worktree/create.js`: both change-lock acquisitions.
-- `docs/apply-worktree.md`: the lock contract, which told users apply may reclaim a dead free lock.
+- `docs/apply-worktree.md`, `docs/review.md`: the lock contracts, which told users apply may reclaim a dead free lock.
 - `test/worktree-lock.test.mjs`, `test/worktree-create.test.mjs`: the refusal, recover-then-apply and concurrent-recovery tests.
 - No payload, state, dependency, workflow, hook, coverage-baseline or `dist/` change.
