@@ -647,6 +647,7 @@ test('a failed finish keeps the pushed landing retryable and does not block anot
   assert.throws(() => finishLanding({ root, number: 12, apply: true }), /apply state .* names/)
   assert.equal(loadLandings(root).lands['12'].phase, 'pushed')
 
+
   // A pushed landing only awaits its cleanup, so the next PR is not blocked.
   const state = JSON.parse(readFileSync(join(resolvePaths(root).cache, 'state.json'), 'utf8'))
   git(root, ['checkout', '-q', '-b', 'pr-13', 'main'])
@@ -688,6 +689,50 @@ test('a failed finish keeps the pushed landing retryable and does not block anot
   assert.equal(git(remote, ['rev-parse', 'main']), pushedMain)
   assert.equal(git(root, ['rev-parse', 'origin/main']), pushedMain)
   assert.equal(loadLandings(root).lands['12'], undefined)
+})
+
+/** Land PR 12 through merge, archive and push, returning the pushed main head. */
+function landedAndPushed() {
+  const { root, remote } = makeRepo()
+  const { head } = addPullRequest(root, remote)
+  const prepared = prepareLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: JSON.parse(prJson(head)) }) })
+  const tree = git(prepared.worktree, ['rev-parse', 'HEAD^{tree}'])
+  reviewRecord(root, tree)
+  reviewedLanding({ root, number: 12, apply: true })
+  const onMerge = () => {
+    git(root, ['push', '-q', 'origin', `${prepared.landingHead}:refs/heads/main`])
+  }
+  mergeLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: JSON.parse(prJson(head)), onMerge }) })
+  renameSync(join(root, 'openspec/changes/widget'), join(root, 'openspec/changes/archive/2026-01-01-widget'))
+  archiveLanding({ root, number: 12, apply: true })
+  git(root, ['push', '-q', 'origin', 'main'])
+  pushLanding({ root, number: 12, apply: true })
+  return { root, remote, pushedMain: git(remote, ['rev-parse', 'main']) }
+}
+
+test('finish accepts a main that advanced past the pushed head', () => {
+  const { root } = landedAndPushed()
+  const pushedHead = loadLandings(root).lands['12'].pushedHead
+  // A second landing merges and pushes while the first cleanup is still pending.
+  git(root, ['checkout', '-q', '-b', 'later'])
+  writeFileSync(join(root, 'gadget.txt'), 'gadget\n')
+  git(root, ['add', 'gadget.txt'])
+  git(root, ['commit', '-qm', 'gadget change'])
+  git(root, ['checkout', '-q', 'main'])
+  git(root, ['merge', '-q', '--ff-only', 'later'])
+  git(root, ['push', '-q', 'origin', 'main'])
+  const manifest = finishLanding({ root, number: 12, apply: true })
+  assert.equal(manifest.pushedHead, pushedHead)
+  assert.equal(loadLandings(root).lands['12'], undefined)
+})
+
+test('finish refuses a pushed head that neither HEAD nor origin/main contains', () => {
+  const { root } = landedAndPushed()
+  const pushedHead = loadLandings(root).lands['12'].pushedHead
+  git(root, ['reset', '-q', '--hard', `${pushedHead}~1`])
+  git(root, ['push', '-q', '--force', 'origin', 'HEAD:refs/heads/main'])
+  assert.throws(() => finishLanding({ root, number: 12, apply: true }), /state --forget 12 --apply/)
+  assert.equal(loadLandings(root).lands['12'].phase, 'pushed')
 })
 
 test('merge refuses a tree mismatch after the PR is merged', () => {

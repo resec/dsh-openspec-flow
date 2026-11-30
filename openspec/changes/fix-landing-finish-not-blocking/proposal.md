@@ -9,7 +9,8 @@
 - Drop `pushed` from `OPEN_PHASES`: a landing that already pushed main is not unfinished, so it no longer refuses another landing.
 - Keep `finish` retryable for `pushed` and keep `prepare` for the same pull request refusing a phase past the merge, so a retry cleans up rather than prepares again.
 - Name the retry phase in the scheduled run of `docs/pr-review.md`, so a later run finishes the cleanup.
-- Cover the failure with a test: the first `finish` fails, the entry stays `pushed`, another pull request is still listed and prepared, and a second `finish` succeeds without a second push.
+- Accept a pushed head that main still contains: `finish` requires `HEAD` and `origin/main` to contain the pushed head instead of requiring equality, because a second landing can merge and push another head before the cleanup runs. A head that neither contains any more is refused with `state --forget <n> --apply` as the recovery.
+- Cover the failure with a test: the first `finish` fails, the entry stays `pushed`, another pull request is still listed and prepared, and a second `finish` succeeds without a second push, including after another landing advanced main.
 
 ## Capabilities
 
@@ -23,7 +24,7 @@ None.
 
 ## Impact
 
-- `scripts/pr-review-land.mjs`: the `OPEN_PHASES` set and its comment.
-- `test/pr-review-land.test.mjs`: one new failure-path test and two documentation assertions.
+- `scripts/pr-review-land.mjs`: the `OPEN_PHASES` set and its comment, and the pushed-head gate in `finishLanding`.
+- `test/pr-review-land.test.mjs`: the failure-path test, two pushed-head containment tests and two documentation assertions.
 - `docs/pr-review.md`: the resume phase list, the `finish` step and the landing phase paragraph.
 - No change to the manifest, the push path, the phase names or the landing sequence; no dependency, workflow, hook, coverage-baseline or `dist/` change.

@@ -13,6 +13,7 @@
 
 - [x] 3.1 Make `forgetPullRequest` fail once, then assert the phase stays `pushed`, `candidates` and `prepare` for another pull request still work, and a second `finish` succeeds with `origin/main` unchanged.
 - [x] 3.2 Confirm the new assertions fail against the previous `OPEN_PHASES` set.
+- [x] 3.3 Replace the equality gate in `finishLanding` with a containment gate, and cover it: another landing pushes a later head before the retry and `finish` proceeds; a head that neither `HEAD` nor `origin/main` contains is refused with the `state --forget` recovery.
 
 ## 4. Verify
 
