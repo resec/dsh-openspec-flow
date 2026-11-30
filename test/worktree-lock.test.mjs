@@ -201,8 +201,10 @@ test('a dead owner blocks acquisition until explicit recovery', async () => {
   writeFileSync(join(path, 'owner'), `${JSON.stringify({ schema: 1, token: 'dead', pid: 2147483647 })}\n`)
   await assert.rejects(
     acquireLock(common, 'change', { change: 'demo', timeoutMs: 100 }),
-    /held by dead process 2147483647/,
+    /held by dead process 2147483647 \(token dead\); recover it with openspec_apply_worktree action=recover scope=change expectedOwner=dead/,
   )
+  assert.equal(inspectLock(path).state, 'dead')
+  assert.equal(existsSync(path), true)
   rmSync(path, { recursive: true, force: true })
 })
 
@@ -293,20 +295,6 @@ test('the same owner re-enters with the recorded token', async () => {
   assert.equal(again.reused, true)
   assert.equal(again.owner.token, first.owner.token)
   releaseLock(first)
-})
-
-test('a dead owner lock is refused and names the recover action', async () => {
-  const root = repository()
-  const common = gitCommonDir(root)
-  const path = lockPath(common, 'change', { change: 'demo' })
-  mkdirSync(path, { recursive: true })
-  writeFileSync(join(path, 'owner'), `${JSON.stringify({ schema: 1, token: 'dead', pid: 999999, at: new Date().toISOString(), what: 'dead' })}\n`)
-  await assert.rejects(
-    acquireLock(common, 'change', { change: 'demo', timeoutMs: 100 }),
-    /held by dead process 999999 \(token dead\); recover it with openspec_apply_worktree action=recover scope=change expectedOwner=dead/,
-  )
-  assert.equal(inspectLock(path).state, 'dead')
-  rmSync(path, { recursive: true, force: true })
 })
 
 test('two processes recovering the same change: only one succeeds', async () => {
