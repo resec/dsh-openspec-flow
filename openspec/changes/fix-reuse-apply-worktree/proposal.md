@@ -26,4 +26,5 @@ None. The `apply-worktree` reuse scenario already limits reuse to an active stat
 - `lib/worktree/create.js`: the reuse branch of `createOrReuseApplyWorktree`.
 - `test/worktree-create.test.mjs`: refusal and reuse cases.
 - `docs/apply-worktree.md`: one sentence on the reuse precondition.
-- No state, lock, land, dependency, workflow, hook, coverage-baseline or `dist/` change.
+- `skills/openspec-apply-change/SKILL.md`: the resync note in the loop, which now says to commit the worktree changes.
+- No state, land, dependency, workflow, hook, coverage-baseline or `dist/` change; the change lock is only inspected before the branch and dirt checks, never acquired earlier.
