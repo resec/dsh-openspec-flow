@@ -320,7 +320,10 @@ test('an acquisition sweeps staging and trash directories a killed process left 
   }
 })
 
-test('acquiring the install lock publishes the owner with the lock directory', () => {
+// This checks the published post-state only. Atomicity is guarded by the
+// ownerless test above, which fails when the owner is written after the lock
+// directory is created; a mid-acquisition observer cannot be made reliable.
+test('the published install lock carries its owner and leaves no staging directory behind', () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-lock-atomic-'))
   const lock = join(root, '.install.lock')
   const handle = acquireInstallLockSync(lock, 'atomic', { timeoutMs: 1000 })
