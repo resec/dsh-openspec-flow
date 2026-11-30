@@ -7,7 +7,7 @@
  * or writes plugin worktree state, review records, locks or landed manifests.
  */
 
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -20,6 +20,8 @@ export const SHARED_ROOT_ENV = 'OPENSPEC_FLOW_SHARED_ROOT'
 export const INSTALL_LOCK_NAME = '.install.lock'
 /** Default wait for a Chromium preparation lock. */
 export const INSTALL_LOCK_TIMEOUT_MS = 10 * 60_000
+/** How long an ownerless lock directory may exist before it is reclaimed. */
+const INSTALL_LOCK_GRACE_MS = 5_000
 
 /**
  * Run git with a working directory.
@@ -203,6 +205,65 @@ export function inspectInstallLock(lockPath, isAlive = processAlive) {
 let tokenCounter = 0
 
 /**
+ * Move one lock directory aside and delete it there, so a lock another process
+ * has just created is never removed in place.
+ * @param lockPath - lock directory to move aside.
+ * @returns true when the directory was moved aside and deleted.
+ */
+function discardInstallLock(lockPath) {
+  const trash = `${lockPath}.stale-${String(process.pid)}-${String(++tokenCounter)}`
+  try {
+    renameSync(lockPath, trash)
+  } catch {
+    return false
+  }
+  rmSync(trash, { recursive: true, force: true })
+  return true
+}
+
+/**
+ * Publish a fresh lock directory with its owner record in one rename.
+ * @param lockPath - lock directory.
+ * @param what - operation label.
+ * @param now - clock.
+ * @returns a release handle, or undefined when another process holds the lock.
+ */
+function publishInstallLock(lockPath, what, now) {
+  if (existsSync(lockPath)) return undefined
+  const token = `${String(process.pid)}-${now().toString(36)}-${String(++tokenCounter)}`
+  const staging = `${lockPath}.tmp-${token}`
+  try {
+    mkdirSync(staging)
+    const owner = { schema: 1, token, pid: process.pid, at: new Date(now()).toISOString(), what }
+    writeFileSync(join(staging, 'owner.json'), `${JSON.stringify(owner)}\n`, { flag: 'wx' })
+    renameSync(staging, lockPath)
+    return { lockPath, token }
+  } catch (error) {
+    rmSync(staging, { recursive: true, force: true })
+    if (error?.code !== 'EEXIST' && error?.code !== 'ENOTEMPTY') throw error
+    return undefined
+  }
+}
+
+/** How long an existing lock directory has been in place, or undefined. */
+function lockAge(lockPath, now) {
+  try {
+    return now() - statSync(lockPath).mtimeMs
+  } catch {
+    return undefined
+  }
+}
+
+/** The timeout error for one lock, naming the owner when there is one. */
+function installLockTimeout(lockPath, inspection) {
+  const owner = inspection.owner
+  const holder = owner === undefined || !Number.isInteger(owner.pid)
+    ? ` (no owner; an ownerless lock is reclaimed after ${String(INSTALL_LOCK_GRACE_MS / 1_000)}s)`
+    : ` held by pid ${String(owner.pid)} (${String(owner.what ?? 'unknown')})`
+  return new Error(`timed out waiting for ${lockPath}${holder}`)
+}
+
+/**
  * Acquire the install lock synchronously.
  * @param lockPath - lock directory.
  * @param what - operation label.
@@ -220,44 +281,24 @@ export function acquireInstallLockSync(lockPath, what, options = {}) {
   const deadline = now() + timeoutMs
   mkdirSync(dirname(lockPath), { recursive: true })
   for (;;) {
-    try {
-      mkdirSync(lockPath)
-      const token = `${String(process.pid)}-${now().toString(36)}-${String(++tokenCounter)}`
-      const owner = { schema: 1, token, pid: process.pid, at: new Date(now()).toISOString(), what }
-      writeFileSync(join(lockPath, 'owner.json'), `${JSON.stringify(owner)}\n`, { flag: 'wx' })
-      return { lockPath, token }
-    } catch (error) {
-      if (error?.code !== 'EEXIST') throw error
-    }
+    const published = publishInstallLock(lockPath, what, now)
+    if (published !== undefined) return published
     const text = readOwnerText(lockPath)
     const inspection = inspectInstallLock(lockPath, isAlive)
+    let reclaimed = false
     if (inspection.state === 'dead') {
-      const before = readOwnerText(lockPath)
-      if (before === text) {
-        rmSync(lockPath, { recursive: true, force: true })
-        continue
-      }
-      continue
-    }
-    if (inspection.state === 'unusable') {
-      let age = 0
-      try {
-        age = now() - statSync(lockPath).mtimeMs
-      } catch {
-        continue
-      }
-      if (age > 30 * 60_000) {
-        const before = readOwnerText(lockPath)
-        if (before === text) {
-          rmSync(lockPath, { recursive: true, force: true })
-          continue
-        }
+      if (readOwnerText(lockPath) === text) reclaimed = discardInstallLock(lockPath)
+    } else if (inspection.state === 'unusable') {
+      const age = lockAge(lockPath, now)
+      if (age !== undefined && age > INSTALL_LOCK_GRACE_MS && readOwnerText(lockPath) === text) {
+        reclaimed = discardInstallLock(lockPath)
       }
     }
-    if (now() >= deadline) {
-      const owner = inspection.owner
-      throw new Error(`timed out waiting for ${lockPath}${owner === undefined ? '' : ` held by pid ${String(owner.pid)} (${String(owner.what ?? 'unknown')})`}`)
+    if (reclaimed) {
+      const retried = publishInstallLock(lockPath, what, now)
+      if (retried !== undefined) return retried
     }
+    if (now() >= deadline) throw installLockTimeout(lockPath, inspection)
     sleep(pollMs)
   }
 }
