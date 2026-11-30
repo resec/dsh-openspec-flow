@@ -496,7 +496,9 @@ test('apply review can run with draft review disabled and the merge-base fallbac
   const record = JSON.parse(readFileSync(join(reviewDir(root), 'apply-review.json'), 'utf8'))
   assert.equal(record.baseline, 'none')
   assert.equal(record.baseSource, 'merge-base')
-  assert.equal(record.baseCommit, seal)
+  // main now rewrites the seal in setup, so the recorded tip is not an ancestor;
+  // the merge base against the tracking ref is the discriminating value here.
+  assert.equal(record.baseCommit, run(['merge-base', 'HEAD', 'refs/remotes/origin/main']))
   const resumed = await call(fake, 'openspec_review', {
     action: 'resume', change: CHANGE, review: 'apply',
   })

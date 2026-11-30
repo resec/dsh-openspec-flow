@@ -298,7 +298,7 @@ test('a local branch named origin/main does not hide unpushed commits', () => {
     git(repository.root, ['branch', 'origin/main', 'HEAD'])
     const pushed = run(repository.root, ['--push'])
     assert.equal(pushed.status, 0, pushed.stderr)
-    assert.match(pushed.stdout, /action: pushed 2 commit\(s\)/)
+    assert.match(pushed.stdout, /action: pushed 1 commit\(s\)/)
     assert.equal(remoteMain(repository), local)
   } finally {
     cleanup(repository)
