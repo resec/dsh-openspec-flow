@@ -19,7 +19,7 @@ This is the repository-side loop for reviewing open pull requests with the insta
   ```
 
   Confirm this before enabling the schedule. A `pr` review with `reviewers: 0` is self-review and is not used by this loop. `prepare` copies the baseline file to `.cache/pr-review/reviews.json` and sets `pipeline.beforeArchive` to `pr` in the copy; it leaves `reviews.apply` and the baseline `pipeline.beforeApply` unchanged. The session passes that path as `openspec_review`'s `configPath`, so the PR head's own file never supplies the review parameters.
-- The main worktree is clean apart from other changes' uncommitted planning files under `openspec/changes/`. The watch creates its own checkout under `.cache/pr-review/worktrees/` and never writes the main worktree. Landing is different: it runs in the main worktree, fast-forwards local `main` to `origin/main` and commits the archive there, so keep that checkout clean.
+- The main worktree is clean apart from other changes' uncommitted planning files under `openspec/changes/`. The watch creates its own checkout under `.cache/pr-review/worktrees/` and never writes the main worktree. Landing also reviews on its own checkout, at `.cache/pr-review/worktrees/pr-<n>`; only its merge and archive steps run in the main worktree, where it fast-forwards local `main` to `origin/main` and commits the archive, so keep that checkout clean.
 - The `owner-review` label exists. Verify it with `gh label list --search owner-review`; if it is absent, create it with `gh label create owner-review --description "queue signal only, not a landing authorization; mergeable is the only landing authorization"`.
 
 ## Commands
