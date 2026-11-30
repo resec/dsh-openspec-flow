@@ -252,6 +252,29 @@ test('the watch module reports a hash failure, an unchanged object and a notice 
   f.dispose()
 })
 
+test('disarming clears a pending debounce timer', () => {
+  const f = directFixture()
+  const original = globalThis.clearTimeout
+  let cleared = 0
+  globalThis.clearTimeout = (handle) => {
+    cleared += 1
+    return original(handle)
+  }
+  try {
+    armRoundWatch({
+      directory: f.directory, changeRoot: f.changeRoot, intent: 'intent', round: 1, hash: 'x',
+      watchFactory: f.factory, debounceMs: 60, logger: { warn() {} }, onStale: () => {},
+    })
+    f.listeners.at(-1)()
+    const before = cleared
+    disarmRoundWatch(f.directory)
+    assert.equal(cleared, before + 1, 'disarm clears the scheduled debounce timer')
+  } finally {
+    globalThis.clearTimeout = original
+    f.dispose()
+  }
+})
+
 test('the watch module tolerates a close failure and clears every entry', () => {
   const f = directFixture(true)
   armRoundWatch({
