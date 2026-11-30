@@ -1449,7 +1449,7 @@ Reconcile SHALL read the authenticated login at most once per run, SHALL screen 
 
 ### Requirement: Run lock recovery
 
-The run lock SHALL record the owner PID and its process start time. A command SHALL reclaim the lock when the owner PID is gone or its recorded start time no longer matches, SHALL reclaim a corrupt owner file only when the lock is older than ten minutes, and SHALL refuse and report the owner when a live process with the matching start time holds it. A reclaim SHALL be reported as `stale-lock-reclaimed`.
+The run lock SHALL record the owner PID and its process start time on macOS and Linux. A command SHALL reclaim the lock when the owner PID is gone or its recorded start time no longer matches, SHALL reclaim a corrupt owner file only when the lock is older than ten minutes, and SHALL refuse and report the owner when a live process with the matching start time holds it. A host without a start time SHALL fall back to the ten-minute age rule. A reclaim SHALL be reported as `stale-lock-reclaimed`.
 
 #### Scenario: A killed run no longer blocks the next one
 
@@ -1470,6 +1470,11 @@ The run lock SHALL record the owner PID and its process start time. A command SH
 
 - **WHEN** the owner file predates the identity fields and the lock is older than ten minutes
 - **THEN** the command reclaims the lock and proceeds
+
+#### Scenario: A host without a start time falls back
+
+- **WHEN** the owner record carries no readable process start time and the lock is older than ten minutes
+- **THEN** the command reclaims the lock and proceeds with its work
 
 #### Scenario: Two commands reclaim one stale lock
 
