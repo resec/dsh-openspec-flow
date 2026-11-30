@@ -19,7 +19,7 @@ None.
 
 ### Modified Capabilities
 
-`pr-review-pipeline` gains one requirement for the bounded, label-scoped listing. The two existing requirements that this change repairs are left untouched: `Landing candidate discovery` already says `candidates` lists open pull requests that carry `mergeable`, and `Owner-review reconciliation` already says reconcile inspects open pull requests carrying the label, so only the implementation lagged. Their descriptions are also at the 493 and 287 character marks, and extending the 493 character one would breach the 500 character archive limit. The new requirement carries the part the specs do not state yet: the fixed entry cap and the visible truncation report.
+`pr-review-pipeline` gains one requirement for the bounded, label-scoped listing and modifies `Landing candidate discovery`. That requirement's description stays verbatim (459 characters, inside the 500 character archive limit) because it already says `candidates` lists open pull requests carrying `mergeable`; only its `Refused pull request` scenario is narrowed to the refusals the label-scoped listing can still reach, and a new scenario states that a pull request without `mergeable` is never listed or inspected. The in-memory refusal for an unlabeled entry is therefore intentionally dropped except for the race between the listing and the gate check, and `docs/pr-review.md` and the candidate tests now say so. `Owner-review reconciliation` is untouched: its description already says reconcile inspects open pull requests carrying the label, so only the implementation lagged. The new requirement carries the part the specs do not state yet: the fixed entry cap and the visible truncation report.
 
 ## Impact
 

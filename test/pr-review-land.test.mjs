@@ -1024,7 +1024,7 @@ test('sync reports a head that never changes', () => {
   assert.equal(loadLandings(root).syncs, undefined)
 })
 
-test('candidates refuses an unlabeled pull request and a mismatched watch entry', () => {
+test('candidates refuses a label removed between the listing and the gate check', () => {
   const { root, remote } = makeRepo()
   const { head } = addPullRequest(root, remote)
   const pr = JSON.parse(prJson(head))
@@ -1034,6 +1034,20 @@ test('candidates refuses an unlabeled pull request and a mismatched watch entry'
   })
   assert.deepEqual(unlabeled.candidates, [])
   assert.match(unlabeled.refused[0].reason, /no mergeable label/)
+})
+
+test('candidates reports nothing for a pull request the labeled listing omits', () => {
+  const { root, remote } = makeRepo()
+  addPullRequest(root, remote)
+  const result = listLandingCandidates({ root, gh: fakeGh({ pr: {}, list: [] }) })
+  assert.deepEqual(result.candidates, [])
+  assert.deepEqual(result.refused, [])
+})
+
+test('candidates refuses a mismatched watch entry', () => {
+  const { root, remote } = makeRepo()
+  const { head } = addPullRequest(root, remote)
+  const pr = JSON.parse(prJson(head))
 
   const state = JSON.parse(readFileSync(join(resolvePaths(root).cache, 'state.json'), 'utf8'))
   state.prs['12'].status = 'prepared'
