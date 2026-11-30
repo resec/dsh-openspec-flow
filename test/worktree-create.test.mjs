@@ -259,20 +259,36 @@ test('apply refuses a dead owner lock and points to recover', async () => {
 test('apply succeeds after the dead owner lock is recovered', async () => {
   const root = repository()
   const head = git(root, ['rev-parse', 'HEAD'])
-  deadChangeLock(root)
+  const fake = context(root)
+  const agent = { id: 'after-recover' }
+  const first = await createOrReuseApplyWorktree(fake, {
+    mainRoot: root, store: null, change: 'demo', sealCommit: head, agent,
+    signal: new AbortController().signal,
+  })
   const common = gitCommonDir(root)
+  const path = lockPath(common, 'change', { change: 'demo' })
+  // The incident leaves an active state whose recorded lockPid is dead and a
+  // lock directory owned by that same dead process.
+  writeApplyState(root, null, 'demo', { ...first, lockToken: 'dead-token', lockPid: 2147483647 })
+  rmSync(path, { recursive: true, force: true })
+  deadChangeLock(root)
   assert.deepEqual(
     recoverLock(common, 'change', { change: 'demo', expectedOwner: 'dead-token' }),
     { recovered: true, scope: 'change' },
   )
-  const fake = context(root)
-  const state = await createOrReuseApplyWorktree(fake, {
-    mainRoot: root, store: null, change: 'demo', sealCommit: head,
-    agent: { id: 'after-recover' }, signal: new AbortController().signal,
+  const reused = await createOrReuseApplyWorktree(fake, {
+    mainRoot: root, store: null, change: 'demo', sealCommit: head, agent,
+    signal: new AbortController().signal,
   })
-  assert.notEqual(state.lockToken, 'dead-token')
-  assert.equal(state.lockPid, process.pid)
-  assert.equal(inspectLock(lockPath(common, 'change', { change: 'demo' })).state, 'alive')
+  assert.equal(reused.worktree, first.worktree)
+  assert.equal(reused.sealedCommit, first.sealedCommit)
+  assert.notEqual(reused.lockToken, 'dead-token')
+  assert.notEqual(reused.lockToken, first.lockToken)
+  assert.equal(reused.lockPid, process.pid)
+  assert.deepEqual(readApplyState(root, null, 'demo'), reused)
+  assert.equal(existsSync(first.worktree), true)
+  assert.equal(fake.workingDirectory.get({ id: agent.id }), first.worktree)
+  assert.equal(inspectLock(path).state, 'alive')
 })
 
 test('a dead owner lock also blocks reusing an active worktree', async () => {
