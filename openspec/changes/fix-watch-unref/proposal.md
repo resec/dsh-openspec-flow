@@ -6,8 +6,8 @@
 
 ## What Changes
 
-- Unref the watcher handle when the watch arms; `stop` still closes it on a report, an abandon, an error or an unload.
-- State the handle lifecycle in the `change-review` capability and guard it with a child-process test that fails when the unref is removed.
+- Arm the watch with `{ recursive: true, persistent: false }` and unref the handle when it arms; `stop` still closes it on a report, an abandon, an error or an unload. The option is what releases the loop on the declared `>=24.9.0` floor, where a recursive watch runs in JavaScript and its `unref()` does not reach the inner handles; the call covers the paths where the handle is not already unref'd.
+- State the handle lifecycle in the `change-review` capability and guard it with two tests whose sensitivity differs: the fake-watcher test fails when the `unref()` call is removed, and the child-process test fails when both the arm option and the call are removed.
 
 ## Capabilities
 
@@ -21,6 +21,6 @@ None.
 
 ## Impact
 
-- `lib/review/watch.js`: one call after the watcher is created.
-- `test/review-watch.test.mjs`: a watcher assertion and a child-process exit test.
+- `lib/review/watch.js`: the arm options `{ recursive: true, persistent: false }` and one `unref()` call after the watcher is created.
+- `test/review-watch.test.mjs`: a watcher assertion that checks the arm options and the `unref()` call, and a child-process exit test.
 - No change to the notice rules, the record files, `lock.js`, `review.js`, dependencies, workflows, hooks, the coverage baseline or `dist/`.
