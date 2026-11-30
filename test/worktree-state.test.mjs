@@ -135,6 +135,16 @@ test('a padded change name opens the state of the trimmed change', () => {
   )
 })
 
+test('a change name that is not a string is refused before the path is built', () => {
+  const root = repository()
+  assert.throws(() => readApplyState(root, null, undefined), /change must be one non-empty path segment/u)
+  assert.throws(
+    () => writeApplyState(root, null, 42, state(root)),
+    /change must be one non-empty path segment/u,
+    'the caller gets the named refusal, not a type error from the key builder',
+  )
+})
+
 test('the main worktree root is the main checkout from a linked worktree', () => {
   const root = repository()
   const linked = join(temporary(), 'linked')
