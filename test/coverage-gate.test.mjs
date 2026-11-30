@@ -620,7 +620,7 @@ test('a passing enforce run writes the stamp through the entrypoint', async () =
   try {
     writeRun(root, 'pass')
     const head = git(root, ['rev-parse', 'HEAD']).stdout.trim()
-    assert.equal(await runVerification({ root }), 0)
+    assert.equal(await runVerification({ root, argv: [] }), 0)
     const record = readStampFixture(root)
     assert.ok(record !== null, 'a passing enforce run must record a stamp')
     assert.equal(record.head, head)
@@ -637,7 +637,7 @@ test('a suite failure clears the stamp through the entrypoint', async () => {
     writeStampFixture({ root, base: resolveBase(root, 'origin/main') })
     assert.ok(readStampFixture(root) !== null)
     writeRun(root, 'fail')
-    assert.equal(await runVerification({ root }), 1)
+    assert.equal(await runVerification({ root, argv: [] }), 1)
     assert.equal(readStampFixture(root), null)
   } finally {
     rmSync(root, { recursive: true, force: true })
@@ -650,7 +650,7 @@ test('a gate violation clears the stamp through the entrypoint', async () => {
     writeStampFixture({ root, base: resolveBase(root, 'origin/main') })
     assert.ok(readStampFixture(root) !== null)
     writeRun(root, 'violate')
-    assert.equal(await runVerification({ root }), 1)
+    assert.equal(await runVerification({ root, argv: [] }), 1)
     assert.equal(readStampFixture(root), null)
   } finally {
     rmSync(root, { recursive: true, force: true })
@@ -663,7 +663,7 @@ test('a gate error clears the stamp through the entrypoint', async () => {
     writeStampFixture({ root, base: resolveBase(root, 'origin/main') })
     assert.ok(readStampFixture(root) !== null)
     writeRun(root, 'no-lcov')
-    await assert.rejects(runVerification({ root }), /missing lcov for plugin/)
+    await assert.rejects(runVerification({ root, argv: [] }), /missing lcov for plugin/)
     assert.equal(readStampFixture(root), null)
   } finally {
     rmSync(root, { recursive: true, force: true })
