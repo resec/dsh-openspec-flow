@@ -8,6 +8,7 @@
 
 - Only accept a `+++ ` line as a file header when it follows a `diff --git` line, so content lines can no longer become a file boundary.
 - Add a one-file case whose added lines include `+++ …`, and a multi-file case that asserts each file keeps its own lines.
+- Reject a non-empty diff that carries no `diff --git` line, so a caller that hands over a diff without file headers fails loudly instead of returning an empty map. An empty diff stays valid and still reports the new-code check as not applicable.
 
 ## Capabilities
 
@@ -22,5 +23,5 @@ None. The `coverage-gate` new-code requirement already says the gate checks the 
 ## Impact
 
 - `scripts/coverage-gate.mjs`: the file-header branch of `parseUnifiedDiff`.
-- `test/coverage-gate.test.mjs`: two diff-parsing tests.
+- `test/coverage-gate.test.mjs`: four diff-parsing tests — two for the file boundary, one for the headerless rejection and one for the hunk that disarms a pending header.
 - No dependency, workflow, hook, baseline or `dist/` change.
