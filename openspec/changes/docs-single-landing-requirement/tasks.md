@@ -2,7 +2,7 @@
 
 ## 1. Confirm the definition and its duties
 
-- [x] 1.1 Compare `Label-authorized pull-request landing` (contributor-workflow) with `Labeled pull-request landing` (development-workflow); confirm the first is the strict superset.
+- [x] 1.1 Compare `Labeled pull-request landing` (development-workflow) with the two requirements that already carry its duties — `Label-authorized pull-request landing` (contributor-workflow) for the landing steps and `Maintainer controls review and archive` for the merged-tree cleanup — and confirm that pair covers every duty before removing the duplicate.
 - [x] 1.2 Check each duty against `scripts/pr-review-land.mjs` and `scripts/push-landed.mjs`: `gh pr merge --rebase`, no label write, no squash, no merge commit, fork branch refused in `sync`, archive gated on the merged tree, force-free push.
 
 ## 2. Remove the duplicate
