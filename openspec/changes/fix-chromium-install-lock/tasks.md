@@ -15,6 +15,7 @@
 - [x] 3.1 Assert that a fresh ownerless lock times out without being removed and that an aged one is reclaimed.
 - [x] 3.2 Assert that the lock directory is published with its owner and leaves no staging directory.
 - [x] 3.3 Assert that a live lock's timeout message names the owner and leaves the lock in place.
+- [x] 3.4 Assert that an aged lock with an empty or truncated owner record is reclaimed rather than re-read until the deadline.
 
 ## 4. Documentation
 
