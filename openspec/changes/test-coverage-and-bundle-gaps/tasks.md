@@ -22,4 +22,4 @@
 
 - [x] 4.1 Run `node --test test/coverage-gate.test.mjs test/pack.test.mjs`: 43 tests pass.
 - [x] 4.2 Revert the stamp write, each of the three clear calls and the pre-write content check one at a time, confirm the matching case fails, then restore.
-- [x] 4.3 Run `/tmp/b3/gates.sh test-coverage-and-bundle-gaps` and `COVERAGE_SKIP=1 git push -u origin test/coverage-and-bundle-gaps`.
+- [x] 4.3 Run `npm run verify -- --base refs/remotes/origin/main` on Node 24 and record the test summary and the coverage verdict; the two-file run in 4.1 is supplementary feedback only.
