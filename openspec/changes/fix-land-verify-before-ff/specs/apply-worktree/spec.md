@@ -13,8 +13,8 @@ A failed fast-forward, tree check, archive, commit or manifest write SHALL keep 
 
 #### Scenario: The archive commit fails
 
-- **WHEN** the archive is written but its commit fails
-- **THEN** the worktree and archive changes remain and a retry completes the commit
+- **WHEN** the archive is written but its commit fails, leaving the archive staging in the index
+- **THEN** the worktree and archive changes remain and, after the operator unstages the interrupted staging with a mixed `git reset`, a retry completes the commit without archiving twice
 
 #### Scenario: The manifest write fails after the archive commit
 
