@@ -14,4 +14,4 @@
 ## 3. Verify
 
 - [x] 3.1 Run `node --test test/review-unit.test.mjs`: 57 pass, 0 fail.
-- [x] 3.2 Run `/tmp/b3/gates.sh fix-cross-change-case`: strict validation, `openspec:check`, requirement length, generated skills, `check:pr` and `npm run verify` pass.
+- [x] 3.2 Run `npm run openspec:check`, `npm run check:requirement-length`, `node scripts/check-generated-skills.mjs --workspace`, `npm run check:pr -- --base <commit>` and `npm run verify` on Node 24: all pass.
