@@ -1104,11 +1104,17 @@ test('the brief verification example offers only statuses the report accepts', (
       ...verification, status: verification.status.split(' | ')[0],
     })),
   })
-  const open = example(buildApplyBrief({
+  const openBrief = buildApplyBrief({
     ...base, round: 2, findings: [{ id: 'R1-01', status: 'open', severity: 'minor' }],
-  }))
+  })
+  const open = example(openBrief)
   assert.match(open.text, /"id": "R1-01", "status": "still-open \| regressed"/)
   assert.doesNotMatch(open.text, /verified-fixed/)
+  // The prose around the example names the finding status after the id; it
+  // must not put an indefinite article in front of it, which would read
+  // "a `open` finding" for the common open case.
+  assert.match(openBrief, /use an earlier id such as `R1-01` \(status `open`\)/)
+  assert.doesNotMatch(openBrief, /\(a `open` finding\)/)
   assert.doesNotThrow(() => assertReport(legalReport(open), {
     round: 2, findings: [{ id: 'R1-01', status: 'open', severity: 'minor' }], kind: 'apply',
   }))
