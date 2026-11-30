@@ -8,8 +8,8 @@ The pipeline spec requires the watch to keep worktrees until the pull request is
 
 ## What Changes
 
-- `prepare` creates the landing branch in its own checkout, `.cache/pr-review/worktrees/pr-<n>-land`, and never reuses or writes the watch checkout.
-- `abandon`, `finish` and `state --forget` remove only the landing checkout. `finish` forgets the watch checkout through the watch's own path.
+- `prepare` creates the landing branch in its own checkout, `.cache/pr-review/worktrees/pr-<n>-land`, and writes the landing branch only there; the one write outside it is the legacy rebuild below, which detaches the old checkout in place and leaves the directory for manual removal.
+- `abandon` and the landing `state --forget` remove only the landing checkout. `finish` removes the landing checkout and then forgets the watch checkout and entry through the watch's own path.
 - A landing recorded before this change names the shared watch checkout. The next `prepare` rebuilds it at the new path: it moves the old checkout off the landing branch (leaving the directory untouched) and records the new path. Old shared checkouts are never deleted by the landing command; an operator cleans them up manually.
 - Tests cover prepare, abandon, the surviving watch checkout, the rebuild and the dirty legacy checkout.
 
@@ -21,7 +21,7 @@ None.
 
 ### Modified Capabilities
 
-`pr-review-pipeline`: a new requirement states that the landing keeps its own checkout, that abandon removes only that checkout, and that a landing recorded against the watch checkout is rebuilt at the new path without deleting the old directory. The existing watch requirement only says worktrees are retained until the pull request is closed or merged, and the landing requirement only says abandon removes "its local checkout"; neither names a landing checkout, so the delta adds the contract instead of restating it.
+`pr-review-pipeline`: a new requirement states that the landing keeps its own checkout, that abandon and the landing `state --forget` remove only that checkout, that `finish` hands the watch checkout to the watch's own forget, and that a landing recorded against the watch checkout is detached in place and rebuilt at the new path without deleting the old directory. The existing watch requirement only says worktrees are retained until the pull request is closed or merged, and the landing requirement only says abandon removes "its local checkout"; neither names a landing checkout, so the delta adds the contract instead of restating it.
 
 ## Impact
 
