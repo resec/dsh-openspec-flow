@@ -143,10 +143,11 @@ export async function createLab({
   const pkg = readPackage()
   const version = dshVersion(pkg)
   const run = createRun({ name: 'scenario', base: join(root, '.cache', 'lab', 'runs') })
-  const before = hostFingerprint()
+  let before
   let dsh
   let mock
   try {
+    before = hostFingerprint()
     dsh = await ensureDsh({ version, offline, fresh, runDirectory: run.home, env })
     mock = model === 'mock' ? await startMockProvider({ log: join(run.artifacts, 'mock.log') }) : undefined
   } catch (error) {
