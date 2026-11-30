@@ -15,7 +15,13 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { join } from 'node:path'
-import { parseVersion, readNodeRequirements, satisfies } from './node-version.mjs'
+import {
+  NodeRequirementError,
+  assertPrimaryNode,
+  parseVersion,
+  readNodeRequirements,
+  satisfies,
+} from './node-version.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
@@ -72,13 +78,28 @@ export function readBaselineNodeVersion(root) {
 
 /**
  * Whether one concrete version meets the primary major and declared range.
+ *
+ * The rule itself is `assertPrimaryNode`, the same function the bootstrap.mjs
+ * preflight runs, so a future refinement there reaches the shell's verdict.
+ * An unusable input stays distinguishable from a mismatch: a malformed version
+ * and a range the comparators cannot parse both throw, while a version that
+ * merely misses the rule returns false.
  * @param version - concrete version with or without the v prefix.
  * @param requirements - `{ primaryMajor, range }`.
  * @returns whether the runtime qualifies.
  */
 export function qualifiesHostVersion(version, requirements) {
   const parsed = parseVersion(version)
-  return parsed.major === requirements.primaryMajor && satisfies(parsed, requirements.range)
+  // `satisfies` throws for a range it cannot parse; that is unusable input
+  // rather than a mismatch, so it escapes the catch below.
+  satisfies(parsed, requirements.range)
+  try {
+    assertPrimaryNode(version, requirements)
+    return true
+  } catch (error) {
+    if (error instanceof NodeRequirementError) return false
+    throw error
+  }
 }
 
 /**

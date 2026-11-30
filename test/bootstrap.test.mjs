@@ -369,6 +369,16 @@ test('the qualifies command reports the engines.node verdict', (t) => {
   assert.match(malformed.stderr, /unsupported Node version/)
 })
 
+test('the qualifies command still rejects a host outside the primary major', (t) => {
+  // The range alone would accept 26.12.0; the primary major from
+  // coverage.config.json is what the preflight enforces as well.
+  const fixture = shellFixture({ engines: '>=24.9.0', hostVersion: '26.12.0' })
+  t.after(() => rmSync(fixture.root, { recursive: true, force: true }))
+  const result = fixture.qualify('v26.12.0')
+  assert.equal(result.status, 1)
+  assert.equal(result.stdout, '')
+})
+
 test('the qualifies command refuses a range node-version cannot parse', (t) => {
   const fixture = shellFixture({ engines: '^24.9.0', hostVersion: '24.9.0' })
   t.after(() => rmSync(fixture.root, { recursive: true, force: true }))
