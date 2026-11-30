@@ -208,16 +208,17 @@ let tokenCounter = 0
  * Move one lock directory aside and delete it there, so a lock another process
  * has just created is never removed in place.
  * @param lockPath - lock directory to move aside.
+ * @param seams - rename and remove seams.
  * @returns true when the directory was moved aside and deleted.
  */
-function discardInstallLock(lockPath) {
+function discardInstallLock(lockPath, { rename = renameSync, remove = rmSync } = {}) {
   const trash = `${lockPath}.stale-${String(process.pid)}-${String(++tokenCounter)}`
   try {
-    renameSync(lockPath, trash)
+    rename(lockPath, trash)
   } catch {
     return false
   }
-  rmSync(trash, { recursive: true, force: true })
+  remove(trash, { recursive: true, force: true })
   return true
 }
 
@@ -304,7 +305,7 @@ export function acquireInstallLockSync(lockPath, what, options = {}) {
 }
 
 /** Release one install lock if this process still owns it. */
-export function releaseInstallLock(handle) {
+export function releaseInstallLock(handle, seams = {}) {
   const text = readOwnerText(handle.lockPath)
   if (text === undefined) return
   try {
@@ -313,7 +314,7 @@ export function releaseInstallLock(handle) {
   } catch {
     return
   }
-  rmSync(handle.lockPath, { recursive: true, force: true })
+  discardInstallLock(handle.lockPath, seams)
 }
 
 /**
