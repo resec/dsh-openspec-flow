@@ -172,6 +172,25 @@ test('starts a new file only at a diff header', () => {
   assert.deepEqual([...added.get('lib/b.js')], [1, 2])
 })
 
+test('rejects a diff without a file header', () => {
+  assert.throws(
+    () => parseUnifiedDiff(['+++ b/lib/a.js', '@@ -1,0 +1,1 @@', '+alpha', ''].join('\n')),
+    /no file header/,
+  )
+  assert.equal(parseUnifiedDiff('').size, 0)
+})
+
+test('a hunk line disarms a pending file header', () => {
+  const diff = [
+    'diff --git a/lib/a.js b/lib/a.js',
+    '@@ -1,0 +2,1 @@',
+    '+alpha',
+    '+++ b/lib/phantom.js',
+    '',
+  ].join('\n')
+  assert.equal(parseUnifiedDiff(diff).size, 0)
+})
+
 test('marks untracked source files as fully new and skips other files', () => {
   const added = new Map()
   mergeUntrackedFiles(added, ['lib/new.js', 'test/new.test.mjs', 'README.md'], (file) => file.startsWith('lib/'))

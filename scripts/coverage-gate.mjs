@@ -104,6 +104,7 @@ export function parseLcov(text) {
  * Parse added line numbers from a unified=0 diff.
  * @param text - git diff output.
  * @returns map path -> Set of added line numbers.
+ * @throws GateError when the text is non-empty but carries no `diff --git` line.
  */
 export function parseUnifiedDiff(text) {
   const files = new Map()
@@ -112,9 +113,11 @@ export function parseUnifiedDiff(text) {
   // `+`, `-` or space marker, so an added line whose source text starts with
   // `++ ` renders as `+++ ` and must not reset the current file.
   let headerPending = false
+  let sawSection = false
   for (const raw of text.split(/\r?\n/)) {
     if (raw.startsWith('diff --git ')) {
       headerPending = true
+      sawSection = true
       continue
     }
     if (headerPending && raw.startsWith('+++ ')) {
@@ -130,12 +133,16 @@ export function parseUnifiedDiff(text) {
       files.set(normalizePath(file), current)
       continue
     }
+    if (raw.startsWith('@@')) headerPending = false
     if (current === null || !raw.startsWith('@@')) continue
     const match = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(raw)
     if (match === null) continue
     const start = Number(match[1])
     const count = match[2] === undefined ? 1 : Number(match[2])
     for (let line = start; line < start + count; line += 1) current.add(line)
+  }
+  if (!sawSection && text.trim() !== '') {
+    throw new GateError('the diff carries no file header; run it through git diff')
   }
   return files
 }
