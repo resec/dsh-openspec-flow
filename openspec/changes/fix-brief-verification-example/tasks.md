@@ -2,7 +2,7 @@
 
 ## 1. Render a legal example
 
-- [x] 1.1 Offer `verified-fixed` only when the named finding is `fixed`; offer `still-open` and `regressed` for an `open` finding.
+- [x] 1.1 Offer `verified-fixed` only when the named finding is `fixed`, `verified-deferred` / `verified-rejected` for a `deferred` / `rejected` finding, and only `still-open` and `regressed` for an `open` finding; name the finding's status in the surrounding line.
 - [x] 1.2 Add the "verifications name only findings recorded before this round" sentence to the branch with no recorded findings.
 
 ## 2. Guard the text
