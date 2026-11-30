@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -401,6 +401,32 @@ test('a dead owner lock also blocks reusing an active worktree', async () => {
     /held by dead process 2147483647 .*action=recover scope=change expectedOwner=dead-token/,
   )
   assert.deepEqual(readApplyState(root, null, 'demo'), state)
+})
+
+test('a live change lock refuses before the dirt and branch checks', async () => {
+  const root = repository()
+  const head = git(root, ['rev-parse', 'HEAD'])
+  const fake = context(root)
+  const agent = { id: 'busy-lock-test' }
+  const options = {
+    mainRoot: root, store: null, change: 'demo', sealCommit: head, agent,
+    signal: new AbortController().signal,
+  }
+  const state = await createOrReuseApplyWorktree(fake, options)
+  writeFileSync(join(state.worktree, 'dirty.txt'), 'pending\n')
+  const lock = lockPath(gitCommonDir(root), 'change', { store: null, change: 'demo' })
+  const holder = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { stdio: 'ignore' })
+  try {
+    mkdirSync(lock, { recursive: true })
+    writeFileSync(join(lock, 'owner'), `${JSON.stringify({ pid: holder.pid, token: 'foreign-token', what: 'apply:demo' })}\n`)
+    await assert.rejects(createOrReuseApplyWorktree(fake, options), (error) => {
+      assert.match(error.message, new RegExp(`held by another session \\(pid ${String(holder.pid)}, token foreign-token\\)`))
+      assert.doesNotMatch(error.message, /uncommitted changes/u, 'the dirty tree belongs to the live session')
+      return true
+    })
+  } finally {
+    holder.kill()
+  }
 })
 
 test('a failed session move removes the new checkout', async () => {
