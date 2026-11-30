@@ -595,8 +595,11 @@ export function processStartTime(pid, {
       const fields = text.slice(close + 1).trim().split(/\s+/u)
       if (/^\d+$/u.test(fields[19] ?? '')) return fields[19]
     }
-  } catch {
-    // A host without /proc falls through to the process table.
+  } catch (error) {
+    // Only a host without /proc falls through to the process table; another
+    // read failure returns no value so the age rule applies instead of mixing
+    // the two value domains, which a later comparison cannot tell apart.
+    if (error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR') return null
   }
   try {
     const result = runPs(['-p', String(pid), '-o', 'lstart='], {
