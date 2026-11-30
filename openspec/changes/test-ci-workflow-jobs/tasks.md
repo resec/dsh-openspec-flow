@@ -19,7 +19,7 @@
 
 ## 4. Verify
 
-- [x] 4.1 Run `node --test test/ci-workflow.test.mjs`: 12 pass, 0 fail.
+- [x] 4.1 Run `node --test test/ci-workflow.test.mjs`: 13 pass, 0 fail.
 - [x] 4.2 Move the CJK font step after `npm run lab -- doctor` and confirm the lab order test fails, then restore the workflow.
 - [x] 4.3 Move the Chromium install step from the lab job into the verify job and confirm the lab ownership test fails, then restore the workflow.
-- [x] 4.4 Run `/tmp/b3/gates.sh test-ci-workflow-jobs`: strict validation, `openspec:check`, the requirement-length gate, generated skills, `check:pr` and `npm run verify` pass.
+- [x] 4.4 Run `openspec validate --strict test-ci-workflow-jobs`, `npm run openspec:check`, `node scripts/check-requirement-length.mjs --change test-ci-workflow-jobs`, `node scripts/check-generated-skills.mjs --base refs/remotes/origin/main`, `node scripts/check-pr-change.mjs --base refs/remotes/origin/main` and `npm run verify -- --base refs/remotes/origin/main`.
