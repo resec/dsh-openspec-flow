@@ -532,10 +532,10 @@ test('the review document qualifies every dispose example and next action', () =
 
 test('the review document and README point a blocked finding-free report at resume', () => {
   const text = readFileSync(DOC_PATH, 'utf8')
-  assert.match(text, /没有可处置的 finding 时（评审无法进行时提交的 blocked 报告不带 finding）/)
-  assert.match(text, /`openspec_review action=resume review=<kind>`，不是 `dispose`/)
+  assert.match(text, /没有可处置的 finding 时，下一步是 `openspec_review action=resume review=<kind>`，不是 `dispose`/)
+  assert.match(text, /blocked 报告可能不带 finding/)
   const readme = readFileSync(join(ROOT, 'README.md'), 'utf8')
-  assert.match(readme, /最新报告为 `blocked` 且没有 finding 可处置时，下一步是 `openspec_review action=resume review=<kind>`/)
+  assert.match(readme, /最新报告为 `blocked` 或 `changes-requested` 且没有 finding 可处置时，下一步是 `openspec_review action=resume review=<kind>`/)
 })
 
 test('the README states the review kind and the draft freeze', () => {
