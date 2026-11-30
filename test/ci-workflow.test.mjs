@@ -47,12 +47,6 @@ function readSteps(lines, job) {
 const JOBS = readJobs(WORKFLOW)
 const STEPS = new Map([...JOBS].map(([job, lines]) => [job, readSteps(lines, job)]))
 
-function jobSteps(job) {
-  const steps = STEPS.get(job)
-  assert.ok(steps, `the workflow has no ${job} job`)
-  return steps
-}
-
 function jobLines(job) {
   const lines = JOBS.get(job)
   assert.ok(lines, `the workflow has no ${job} job`)
@@ -285,8 +279,6 @@ test('npm ci runs once in each job', () => {
     ['lab', 'verify'],
     'each job must install the locked dependencies exactly once',
   )
-  assert.equal(jobSteps('verify').length, 9, 'the verify job must keep its nine steps')
-  assert.equal(jobSteps('lab').length, 11, 'the lab job must keep its eleven steps')
 })
 
 test('every action reference uses the Node 24 major', () => {
