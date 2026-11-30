@@ -128,6 +128,31 @@ test('a bundled package without a bin entry names the missing field and asks for
   }
 })
 
+test('a bundled package that is not the pinned package names the entry and asks for a reinstall', async () => {
+  const { root, load } = installation({
+    'node_modules/@fission-ai/openspec/package.json': JSON.stringify({
+      name: '@fission-ai/openspec-fork',
+      version: PINNED_CLI_VERSION,
+      type: 'module',
+      main: 'index.js',
+    }),
+    'node_modules/@fission-ai/openspec/index.js': 'export default {}\n',
+  })
+  try {
+    const { resolveBundledCli: resolve } = await load()
+    assert.throws(() => resolve(), (error) => {
+      assert.match(error.message, /could not find the @fission-ai\/openspec package root .*Reinstall the plugin so its runtime dependency is intact\./s)
+      assert.ok(
+        error.message.includes(join(root, 'node_modules', '@fission-ai', 'openspec', 'index.js')),
+        error.message,
+      )
+      return true
+    })
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('a bin entry whose file is gone names the missing path and asks for a reinstall', async () => {
   const { root, load } = installation({
     'node_modules/@fission-ai/openspec/package.json': bundledManifest({ openspec: 'bin/openspec.js' }),
