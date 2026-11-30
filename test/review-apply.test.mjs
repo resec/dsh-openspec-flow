@@ -1091,7 +1091,7 @@ test('apply status names an unwaived plan drift after the review passed', async 
   })
   assert.equal(waived.ready, true)
   assert.deepEqual(waived.reasons, [])
-  assert.equal(waived.nextAction, 'openspec_apply_next')
+  assert.equal(waived.nextAction, 'openspec_archive')
 })
 
 test('apply status reports a removed plan artifact instead of throwing', async () => {
