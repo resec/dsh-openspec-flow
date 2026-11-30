@@ -508,9 +508,8 @@ test('trusted pass reads only the current result marker', () => {
 test('comment dry-run renders without a GitHub write, and --apply posts once', () => {
   const root = makeRepository()
   try {
-    const head = git(root, ['rev-parse', 'HEAD'])
-    saveState(root, { schemaVersion: 1, prs: { 12: { number: 12, head, base: BASE, change: 'widget', round: 0, status: 'prepared' } } })
-    const report = join(root, '.cache', 'pr-review', 'reports', `pr-12-${head}.json`)
+    saveState(root, { schemaVersion: 1, prs: { 12: { number: 12, head: HEAD, base: BASE, change: 'widget', round: 0, status: 'prepared' } } })
+    const report = join(root, '.cache', 'pr-review', 'reports', `pr-12-${HEAD}.json`)
     mkdirSync(dirname(report), { recursive: true })
     writeFileSync(report, JSON.stringify({
       ready: true,
@@ -902,6 +901,12 @@ test('the review record is matched by change name and reviewed tree', () => {
     assert.equal(hasReviewRound(root, 'gizmo', head), true)
     reviewRecord(root, 'gadget', [{ round: 1, treeSha: tree }], 'store-1#gadget')
     assert.equal(hasReviewRound(root, 'gadget', head), true)
+    const common = git(root, ['rev-parse', '--path-format=absolute', '--git-common-dir'])
+    writeFileSync(join(common, 'openspec-flow', 'review', 'local#widget', 'apply-review.json'), '{not json')
+    assert.throws(
+      () => hasReviewRound(root, 'widget', head),
+      /apply review record .*local#widget\/apply-review\.json for widget is unreadable/u,
+    )
   } finally {
     cleanup(root, outside)
   }
@@ -1132,8 +1137,9 @@ test('prepare refuses a baseline without an independent reviews.pr profile', () 
 test('a failed publish records the failure and keeps the head eligible', () => {
   const root = makeRepository()
   try {
-    saveState(root, { schemaVersion: 1, prs: { 12: { number: 12, head: HEAD, base: BASE, change: 'widget', round: 0, status: 'prepared' } } })
-    const report = join(root, '.cache', 'pr-review', 'reports', `pr-12-${HEAD}.json`)
+    const head = git(root, ['rev-parse', 'HEAD'])
+    saveState(root, { schemaVersion: 1, prs: { 12: { number: 12, head, base: BASE, change: 'widget', round: 0, status: 'prepared' } } })
+    const report = join(root, '.cache', 'pr-review', 'reports', `pr-12-${head}.json`)
     mkdirSync(dirname(report), { recursive: true })
     writeFileSync(report, JSON.stringify({ verdict: 'pass', summary: 'ok', findings: [], verifications: [] }))
     const { gh } = fakeGh((args) => {
