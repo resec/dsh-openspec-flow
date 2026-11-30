@@ -183,7 +183,7 @@ test('the core set holds tracked files only', () => {
 })
 
 test('the toolchain record helper ships from lib and never from scripts', () => {
-  const paths = expectedPublishedPaths(ROOT)
+  const paths = expectedPublishedPaths(ROOT, readManifest(ROOT), trackedOf(ROOT))
   assert.deepEqual(paths.filter((path) => path.includes('toolchain-record')), ['lib/toolchain-record.js'])
   assert.ok(!paths.some((path) => path.startsWith('scripts/')))
 })
