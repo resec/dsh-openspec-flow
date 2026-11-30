@@ -302,6 +302,24 @@ test('releasing the install lock moves it aside instead of deleting it in place'
   }
 })
 
+test('an acquisition sweeps staging and trash directories a killed process left behind', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-lock-debris-'))
+  const lock = join(root, '.install.lock')
+  const old = new Date(Date.now() - 60_000)
+  for (const name of ['.install.lock.tmp-1-1', '.install.lock.stale-1-2']) {
+    mkdirSync(join(root, name))
+    utimesSync(join(root, name), old, old)
+  }
+  mkdirSync(join(root, '.install.lock.tmp-fresh-3'))
+  const handle = acquireInstallLockSync(lock, 'sweep', { timeoutMs: 1000 })
+  try {
+    assert.deepEqual(readdirSync(root).sort(), ['.install.lock', '.install.lock.tmp-fresh-3'])
+  } finally {
+    releaseInstallLock(handle)
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('acquiring the install lock publishes the owner with the lock directory', () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-lock-atomic-'))
   const lock = join(root, '.install.lock')

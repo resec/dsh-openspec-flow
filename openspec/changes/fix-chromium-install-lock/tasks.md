@@ -17,6 +17,7 @@
 - [x] 3.3 Assert that a live lock's timeout message names the owner and leaves the lock in place.
 - [x] 3.4 Assert that an aged lock with an empty or truncated owner record is reclaimed rather than re-read until the deadline.
 - [x] 3.5 Assert that a release moves the lock aside and never deletes the lock directory in place.
+- [x] 3.6 Assert that an acquisition sweeps aged `.tmp-*` and `.stale-*` debris and leaves a fresh staging directory alone.
 
 ## 4. Documentation
 

@@ -7,7 +7,7 @@
  * or writes plugin worktree state, review records, locks or landed manifests.
  */
 
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -246,6 +246,35 @@ function publishInstallLock(lockPath, what, now) {
   }
 }
 
+/**
+ * Remove lock debris a killed creator or reclaimer left behind, once it is old
+ * enough that no live process can still be writing it.
+ * @param lockPath - lock directory.
+ * @param now - clock.
+ * @returns nothing.
+ */
+function sweepInstallLockDebris(lockPath, now) {
+  const parent = dirname(lockPath)
+  const prefix = basename(lockPath)
+  let entries
+  try {
+    entries = readdirSync(parent)
+  } catch {
+    return
+  }
+  for (const name of entries) {
+    if (!name.startsWith(`${prefix}.tmp-`) && !name.startsWith(`${prefix}.stale-`)) continue
+    const path = join(parent, name)
+    let age = 0
+    try {
+      age = now() - statSync(path).mtimeMs
+    } catch {
+      continue
+    }
+    if (age > INSTALL_LOCK_GRACE_MS) rmSync(path, { recursive: true, force: true })
+  }
+}
+
 /** How long an existing lock directory has been in place, or undefined. */
 function lockAge(lockPath, now) {
   try {
@@ -281,6 +310,7 @@ export function acquireInstallLockSync(lockPath, what, options = {}) {
   } = options
   const deadline = now() + timeoutMs
   mkdirSync(dirname(lockPath), { recursive: true })
+  sweepInstallLockDebris(lockPath, now)
   for (;;) {
     const published = publishInstallLock(lockPath, what, now)
     if (published !== undefined) return published
