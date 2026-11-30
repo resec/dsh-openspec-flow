@@ -2,7 +2,7 @@
 
 ## Why
 
-A reviewer may submit `verdict: "blocked"` when the review cannot be performed, and such a report carries no findings so that the round reviews no content. Readiness still refuses the review because the latest verdict is not `pass`, which is correct. The next action, however, falls through to `openspec_review action=dispose review=<kind>`, and there is no finding to dispose: the call cannot succeed, so the changer is told to repeat a step that always fails. Both reviewer modes and both review kinds are affected.
+A reviewer may submit `verdict: "blocked"` when the review cannot be performed, and such a report may record no finding so that the round reviews no content. Readiness still refuses the review because the latest verdict is not `pass`, which is correct. The next action, however, falls through to `openspec_review action=dispose review=<kind>`, and there is no finding to dispose: the call cannot succeed, so the changer is told to repeat a step that always fails. Both reviewer modes and both review kinds are affected.
 
 ## What Changes
 
