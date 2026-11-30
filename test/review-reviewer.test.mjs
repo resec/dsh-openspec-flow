@@ -1328,7 +1328,9 @@ test('a blocked reviewer report without findings points the next action at resum
   })
   const status = await call(fake, 'openspec_review', { action: 'status', change: CHANGE })
   assert.equal(status.ready, false)
-  assert.match(status.reasons.join(' '), /verdict is blocked/)
+  // A blocked draft report is an unreported attempt, so readiness names the
+  // missing report rather than the verdict.
+  assert.match(status.reasons.join(' '), /no review report has been recorded/)
   assert.equal(status.nextAction, 'openspec_review action=resume review=draft')
   assert.doesNotMatch(status.nextAction, /dispose/)
   const waited = await call(fake, 'openspec_review', { action: 'wait', change: CHANGE })

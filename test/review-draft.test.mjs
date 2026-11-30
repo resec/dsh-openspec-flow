@@ -336,7 +336,9 @@ test('a blocked draft report without findings points the next action at resume',
     report: report({ verdict: 'blocked', summary: 'The artifacts cannot be reviewed yet.' }),
   })
   assert.equal(submitted.ready, false)
-  assert.match(submitted.reasons.join(' '), /verdict is blocked/)
+  // A blocked draft report is an unreported attempt, so readiness names the
+  // missing report rather than the verdict.
+  assert.match(submitted.reasons.join(' '), /no review report has been recorded/)
   assert.equal(submitted.nextAction, 'openspec_review action=resume review=draft')
   assert.doesNotMatch(submitted.nextAction, /dispose/)
 
