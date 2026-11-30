@@ -11,4 +11,4 @@
 - [x] 2.1 Run `openspec validate docs-collapsed-summary-fields --strict`.
 - [x] 2.2 Run `node --test test/review-doc.test.mjs` with the withdrawn field and confirm the failure.
 - [x] 2.2a Extend `the collapsed summary counts every recorded finding by severity` in `test/review-client.test.mjs` with a `roundToken: 'E1'` case so the round-token scenario is verified and the existing tokenless case stays the numeric fallback.
-- [x] 2.3 Run `/tmp/b3/gates.sh docs-collapsed-summary-fields`.
+- [x] 2.3 Run `node --test test/review-client.test.mjs test/review-doc.test.mjs` and `npm run verify -- --base refs/remotes/origin/main` on Node 24, together with `openspec validate docs-collapsed-summary-fields --strict`.
