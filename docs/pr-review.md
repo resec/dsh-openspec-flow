@@ -85,6 +85,9 @@ node scripts/pr-review-watch.mjs state --json
 
 # Remove a merged or closed PR's checkout/state, or forget one change when the schedule is stopped.
 # Local owner entries are cleaned by the same command; an unfinished phase is retained and reported.
+# A tracked PR whose recorded ownerReview head still holds the label keeps its entry, checkout and
+# matching apply state until reconcile clears that field; to drop one by hand, remove the label and
+# run state --forget <change>, or rerun reconcile once label writes work.
 node scripts/pr-review-watch.mjs state --cleanup
 node scripts/pr-review-watch.mjs state --forget add-pr-review-watch
 
@@ -354,7 +357,7 @@ The local owner state and the landing lock are resolved against the main worktre
 
 Landing phases are `prepared`, `reviewed`, `archive-pending`, `archive-failed`, `archived`, `push-pending` and `pushed`, plus the pre-merge failure phases `review-failed`, `failed` and `tree-mismatch`; `blocked` is accepted only for legacy state files. A retry resumes at the recorded phase; a merge is never repeated. A `pushed` landing only waits for its cleanup: `finish` stays retryable there and never pushes again, and one that already pushed does not block another landing. `review-failed` keeps the checkout and is omitted by `candidates`; clear it with the Review-failed recovery steps. `abandon <n> --apply` clears a pre-merge landing whose review cannot pass or whose label was removed, but it deletes the entry; a pull request that still carries the label returns to the candidate list on the next run; a pull request whose label was removed before the listing leaves the label-scoped listing entirely, so `candidates` reports nothing for it, and only a label removed between the listing and the gate check appears in `refused` as `no mergeable label`. A label-removed `review-failed` landing is refused for its recorded failure, with the missing label and the `abandon <n> --apply` command in the same reason. `state --forget <n> --apply` drops a `pushed` entry whose pushed head is no longer contained in `HEAD` and `origin/main`.
 
-The plugin's apply state under `<git common dir>/openspec-flow/apply/` points at the PR checkout while the review is active. `state --cleanup` and `state --forget` remove that matching entry with the checkout; a foreign entry is refused and reported. Remove the checkout and state before a merged-tree `pr` review.
+The plugin's apply state under `<git common dir>/openspec-flow/apply/` points at the PR checkout while the review is active. `state --cleanup` and `state --forget` remove that matching entry with the checkout, except for a tracked PR whose recorded `ownerReview` head still holds the label: that entry, its checkout and its apply state stay until reconcile clears the field. A foreign entry is refused and reported. Remove the checkout and state before a merged-tree `pr` review.
 
 ## Stalled review recovery
 

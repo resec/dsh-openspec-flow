@@ -14,4 +14,4 @@
 
 - [x] 3.1 Note the kept entry in `docs/pr-review.md`.
 - [x] 3.2 Run `node --test test/pr-review-owner-review.test.mjs test/pr-review-watch.test.mjs` (45 passed).
-- [x] 3.3 Run `/tmp/b3/gates.sh fix-owner-review-retry`.
+- [x] 3.3 Run `npm run verify` on Node 24 and record the test summary and the coverage verdict.
