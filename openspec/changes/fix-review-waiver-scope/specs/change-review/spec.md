@@ -49,3 +49,32 @@ A record with a user-waived reviewer SHALL skip the missing-report requirement f
 - **WHEN** `resume` opens a round after the waived one
 - **THEN** the slot reviewer receives the wake message for the new round
 - **AND** a later `waive-reviewer` approved for that round covers it
+
+### Requirement: The changer reads the reviewer report without polling
+
+`wait` SHALL NOT poll. It SHALL return `ready` when the latest round has a report or the reviewer's waiver covers the latest round, `overdue` at the deadline, and `waiting` otherwise; `waiting` sets `waitState: "waiting"` and ends the turn. The result SHALL come from a post-write read that re-reads inside the lock and changes only `changerSessionId`. The deadline remains `waitMinutes`.
+
+#### Scenario: Reviewer already submitted
+
+- **WHEN** the latest round has a report before `wait` is called
+- **THEN** `wait` returns `ready` and the readiness calculation runs
+
+#### Scenario: No report before the deadline
+
+- **WHEN** the latest round has no report and the deadline has not passed
+- **THEN** `wait` returns `waiting` and instructs the changer to end its turn
+
+#### Scenario: Deadline has passed
+
+- **WHEN** the wait deadline has passed and no report arrived
+- **THEN** the wait returns `overdue`
+
+#### Scenario: Wait does not sleep on a poll interval
+
+- **WHEN** `wait` is called for a pending reviewer
+- **THEN** it returns from the post-write read without a poll loop
+
+#### Scenario: A waiver for an earlier round does not make wait ready
+
+- **WHEN** the reviewer is waived for an earlier round and the latest round has no report
+- **THEN** `wait` returns `waiting` or `overdue` instead of `ready`
