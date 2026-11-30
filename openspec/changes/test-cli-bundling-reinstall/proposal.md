@@ -22,5 +22,6 @@ None. `cli-bundling` already requires an incomplete installation to fail with a 
 
 ## Impact
 
-- `test/openspec.test.mjs`: four new tests and two fixtures helpers.
-- No `lib/`, spec, documentation, dependency, workflow, hook, coverage-baseline or `dist/` change.
+- `test/openspec.test.mjs`: five new tests and two fixture helpers.
+- `docs/upgrading-openspec-cli.md`: the coupling inventory, the ordered edit sequence and the source list now cite `test/openspec.test.mjs:50` and `:74`, the lines the header block shifted.
+- No `lib/`, spec, dependency, workflow, hook, coverage-baseline or `dist/` change.
