@@ -11,6 +11,7 @@ The change-review spec requires every review mutation to hold the review-directo
 - `draftReviewEntry` now enters `withReviewLockAsync` before reading or writing the policy, before validating the intent on a resume, and before building the draft object. The order of the checks and every error message stay as before, so an uncontended call reports the same verdict.
 - `submitSelfReport` now computes the current object hash (the draft intent object or the apply git tree) inside `withReviewLock`, before it re-reads the record and compares the hash.
 - New `test/review-write-lock.test.mjs` pins the write ordering: with the lock already held by another writer, a start writes no `policy.json`, no `review.json` and no `.gitignore` line; a resume reports the holder instead of judging a changed intent; a self-report reports the holder instead of reading a missing intent. A gated reviewer activation holds the lock while a second start runs and check that it reports the holder and leaves one valid record.
+- `withReviewLockAsync` in `lib/review/store.js` removes the review directory again when this call created it and the work threw before writing anything, so a first start whose policy build fails leaves neither a directory nor an ignore line, as `docs/review.md` promises.
 - Name the ordering in the policy-locking section of `docs/review.md`.
 
 ## Capabilities
@@ -26,6 +27,7 @@ None. `change-review` already states that every review mutation holds a review-d
 ## Impact
 
 - `lib/tools/review.js`: `draftReviewEntry` and `submitSelfReport` move their pre-lock work inside the lock.
+- `lib/review/store.js`: the async review-directory lock removes a directory it created when the work fails before writing anything.
 - `test/review-write-lock.test.mjs`: new ordering and contention assertions.
 - `docs/review.md`: one paragraph in the policy-locking section.
 - No change to error messages, verdicts, record fields, apply-lock ordering, dependencies, workflows, hooks, `dist/` or the coverage baseline.

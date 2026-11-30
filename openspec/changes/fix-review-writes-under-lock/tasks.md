@@ -13,6 +13,7 @@
 - [x] 2.4 Assert a second start reports the holder while a gated reviewer activation holds the lock, and that the record's `policyHash` matches the policy left on disk.
 - [x] 2.5 Assert a disabled draft policy still refuses the start with the same error and writes no record.
 - [x] 2.6 Confirm 2.1-2.3 fail against the previous implementation (`git stash push -- lib/tools/review.js`): the start, resume and self-report ordering tests fail; the holder test in 2.4 passes either way because it asserts serialization, not the write point.
+- [x] 2.7 Assert a first start whose policy build fails (`modelSelection: null`) reports `no current model is available` and leaves no review directory (`existsSync(reviewDir(root)) === false`), and that it fails when the `lib/review/store.js` cleanup is removed.
 
 ## 3. Document the ordering
 
