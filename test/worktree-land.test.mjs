@@ -1582,7 +1582,7 @@ test('land uses a ready pr beforeArchive record and names it in the manifest', a
     action: 'land', change: CHANGE, approvedBy: 'user',
   })
   assert.equal(landed.landCommit, run(['rev-parse', `${landed.archiveCommit}^1`]))
-  const manifest = JSON.parse(readFileSync(landed.manifest, 'utf8'))
+  const manifest = JSON.parse(readFileSync(join(root, landed.manifest), 'utf8'))
   assert.equal(manifest.beforeArchiveEntry, 'pr')
   assert.equal(manifest.applyReviewId, pr.id)
   assert.equal(
