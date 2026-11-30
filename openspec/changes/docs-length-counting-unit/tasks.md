@@ -2,7 +2,7 @@
 
 ## 1. State the counting unit
 
-- [x] 1.1 Add the counting unit to the requirement description growth requirement and keep its header and every scenario.
+- [x] 1.1 Rebase the delta on the current main requirement: keep the header, the description and all seven scenarios verbatim, and add one scenario that names UTF-16 code units.
 - [x] 1.2 State the unit and the emoji consequence in `docs/review.md`.
 
 ## 2. Pin the unit
