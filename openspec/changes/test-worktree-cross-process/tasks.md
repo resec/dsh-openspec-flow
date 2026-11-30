@@ -18,6 +18,6 @@
 
 ## 4. Verify
 
-- [x] 4.1 Run `node --test test/worktree-lock.test.mjs test/worktree-create.test.mjs`: 37 tests pass, 0 fail.
+- [x] 4.1 Run `node --test test/worktree-lock.test.mjs test/worktree-create.test.mjs`: 40 tests pass, 0 fail.
 - [x] 4.2 Confirm the new assertions fail when the corresponding guard is removed: a foreign-pid steal in `acquireLock` fails the cross-process lock test, dropping the `updated !== existing` state write fails the dead-owner test, and skipping the created worktree/branch cleanup fails the session-move test.
-- [x] 4.3 Run `npm run openspec:check` (strict validate, 119 items), `npm run check:requirement-length`, `npm run layout:check`, `npm run check:pr` and `npm run verify` after the implementation commit: all pass, and `verify` reports 1434 tests on Node v24.22.2 with coverage 98.63% line, 93.70% branch, 99.21% function and no violations.
+- [x] 4.3 Run `npm run openspec:check` (strict validate, 119 items), `npm run check:requirement-length`, `npm run layout:check`, `npm run check:pr` and `npm run verify` at this commit: all pass. `verify` collects 1848 tests on Node v24.22.2 with coverage 98.71% line, 93.76% branch, 99.29% function and no violations; CI passes them on Linux, while a macOS host fails three platform-specific cases (two `/proc`-based start-time tests and the recorded `platform: 'darwin'` record).
