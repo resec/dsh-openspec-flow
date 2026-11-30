@@ -6,7 +6,7 @@
 
 ## What Changes
 
-- Rewrite `test/pre-push-spec.test.mjs` to run `scripts/check-pre-push.mjs` as the hook runs it, against a temporary project, so a broken scope decision fails the test.
+- Move the case into `test/check-pre-push.test.mjs`, which already builds the same fixture, and delete `test/pre-push-spec.test.mjs`: the replacement runs `scripts/check-pre-push.mjs` as the hook runs it, against a temporary project, so a broken scope decision fails the test.
 - Cover the one case `test/check-pre-push.test.mjs` does not: an in-progress change whose delta the full `openspec validate --all --strict` rejects must not block the main-only gate. The test asserts the full check fails on that delta first, then asserts the gate passes and prints `pre-push gate: ok`.
 - Drop the archived `draft-review-length-gate` constant and `splitSpec()`.
 
@@ -22,6 +22,7 @@ None. `development-workflow` already requires a main-only push to validate main 
 
 ## Impact
 
-- `test/pre-push-spec.test.mjs`: replaced with one behavioral test.
+- `test/check-pre-push.test.mjs`: one more case, the real gate spawned in a temporary project.
+- `test/pre-push-spec.test.mjs`: deleted; its only behavioral case moved into the file above.
 - No implementation, hook, dependency, coverage-baseline or `dist/` change.
 - The removed assertions matched spec prose only, not behavior. What they named is still guarded: the gate runs `openspec validate --specs --strict` and `--archived --strict` (asserted with the exact argv in `test/check-pre-push.test.mjs`), the coverage stamp and its skip order are covered by `test/coverage-stamp.test.mjs` and `test/hooks.test.mjs`, and OpenSpec strict validation plus review guard the spec text itself. Removing prose matching is therefore not a coverage loss, and no case from `test/check-pre-push.test.mjs` is repeated in the replacement.
