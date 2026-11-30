@@ -76,6 +76,26 @@ export function parseOptions(argv, { keepIsValue = false } = {}) {
 }
 
 /**
+ * The first positional argument of a command, taken as the subcommand.
+ * `--keep` takes a value only for `cache prune`, so a `cache` invocation scans
+ * with `--keep` treated as value-taking: `cache --keep a,b prune` names `prune`
+ * rather than the token that follows `--keep`.
+ * @param argv - arguments after the command word.
+ * @param options - `keepIsValue` skips the token after `--keep` while scanning.
+ * @returns the first positional argument, or undefined.
+ */
+export function firstPositional(argv, { keepIsValue = false } = {}) {
+  for (let index = 0; index < argv.length; index++) {
+    const value = argv[index]
+    if (value === '--') return argv[index + 1]
+    if (!value.startsWith('-')) return value
+    const name = value.replace(/^--?/, '')
+    if (VALUE_FLAGS.has(name) || (name === 'keep' && keepIsValue)) index += 1
+  }
+  return undefined
+}
+
+/**
  * Parse the arguments of one command word, so the per-command `--keep` decision
  * is the one the handlers run with.
  * @param argv - the command word followed by its arguments.
@@ -83,7 +103,7 @@ export function parseOptions(argv, { keepIsValue = false } = {}) {
  */
 export function parseCommand(argv) {
   const [command, ...rest] = argv
-  return parseOptions(rest, { keepIsValue: keepIsValueFor(command, rest[0]) })
+  return parseOptions(rest, { keepIsValue: keepIsValueFor(command, firstPositional(rest, { keepIsValue: command === 'cache' })) })
 }
 
 function statePath(name) {
