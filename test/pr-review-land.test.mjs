@@ -1152,6 +1152,7 @@ test('an unpushed local main commit blocks archive, abandon and candidates until
     gh: fakeGh({ pr: JSON.parse(prJson(head)), list: [{ number: 12, labels: [{ name: LANDING_LABEL }] }] }),
   })
   assert.deepEqual(listed.candidates, [])
+  // The unpushed local main commit refuses the whole listing before any entry is evaluated.
   assert.match(listed.blocked, /local main leads origin\/main/)
   git(root, ['fetch', '-q', 'origin', 'main'])
   git(root, ['reset', '-q', '--hard', 'origin/main'])
