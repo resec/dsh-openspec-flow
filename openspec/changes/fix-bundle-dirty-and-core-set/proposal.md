@@ -20,7 +20,7 @@ None.
 
 ### Modified Capabilities
 
-None. `bundle-packaging` already requires the metadata to record whether the packed content differed from `HEAD`, and its content check already covers "every `lib/` file, every skill and the locale resources", which an ignored or untracked file is not. Only the implementation was incomplete, so this change sets `skip_specs: true`.
+`bundle-packaging`: the content check now derives the core set and the `files` globs from the tracked paths, so an ignored or untracked file is never required, and the dirty requirement states that the metadata `dirty` flag is true exactly when the tarball carries an untracked path. Without the delta the shipped code would narrow a requirement the archived spec still states literally.
 
 ## Impact
 
