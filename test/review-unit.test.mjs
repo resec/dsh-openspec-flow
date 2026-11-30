@@ -1191,6 +1191,9 @@ test('a reviewer waiver covers only the round it was approved for', () => {
   // The same round bound to another object is not the waived report either.
   assert.equal(reviewerWaiverCovers({ ...base, rounds: [{ round: 1, objectHash: 'next' }] }), false)
   assert.equal(reviewerWaiverCovers({ ...base, reviewerWaived: undefined, rounds: [unreported] }), false)
+  // A null waiver is an absent waiver, not a crash.
+  assert.equal(reviewerWaiverCovers({ ...base, reviewerWaived: null, rounds: [unreported] }), false)
+  assert.equal(draftReadiness({ ...base, reviewerWaived: null, rounds: [unreported] }, base.objectHash).ready, false)
 
   // A waiver recorded before it carried its round keeps the scope it was approved under.
   assert.equal(reviewerWaiverCovers({ ...base, reviewerWaived: { ...waived, round: undefined }, rounds: [unreported] }), true)
