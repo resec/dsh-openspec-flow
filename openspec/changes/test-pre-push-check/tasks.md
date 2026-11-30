@@ -8,4 +8,4 @@
 
 ## 2. Verification
 
-- [x] 2.1 Run `npm test` and `/tmp/b3/gates.sh test-pre-push-check` on Node 24 and record the test, coverage and gate results.
+- [x] 2.1 Run `npm run verify` on Node 24, `npm run openspec:check`, `npm run check:requirement-length` and `npm run check:pr -- --base refs/remotes/origin/main` on the committed tree and record the results.
