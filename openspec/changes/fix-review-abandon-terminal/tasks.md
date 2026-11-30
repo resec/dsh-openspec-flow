@@ -2,12 +2,13 @@
 
 ## 1. Refuse the abandoned record
 
-- [x] 1.1 Add one shared assertion in `lib/tools/review.js` and use it in finding `dispose` and `waive`, `self-report`, `retry`, `replace`, `waive-reviewer` and `extend`.
+- [x] 1.1 Add one shared assertion and its recovery message in `lib/review/record.js` and use them in finding `dispose` and `waive`, `self-report`, `retry`, `replace`, `waive-reviewer` and `extend`.
 - [x] 1.2 Refuse an abandoned record on the `openspec_reviewer` `submit` path in `lib/review/reviewer-tool.js` before any report is written.
+- [x] 1.3 Point the readiness `nextAction` of an abandoned record at `openspec_new_change`, so `status` stops naming a call that always fails.
 
 ## 2. Guard the behavior
 
-- [x] 2.1 Assert in `test/review-draft.test.mjs` and `test/review-apply.test.mjs` that an abandoned record refuses a single and a batch disposition, a finding `waive`, `self-report` and `extend` with unchanged record bytes, that `resume` still refuses, and that `status` and `report` still read the record.
+- [x] 2.1 Assert in `test/review-draft.test.mjs` and `test/review-apply.test.mjs` that an abandoned record refuses a single and a batch disposition, a finding `waive`, `self-report` and `extend` with unchanged record bytes, that `resume` still refuses, and that `status` and `report` still read the record, with `status` naming `openspec_new_change`.
 - [x] 2.2 Assert in `test/review-reviewer.test.mjs` that an abandoned record refuses the slot reviewer's `submit`, `retry`, `replace` and `waive-reviewer` for both review kinds, with no message, activation or wakeup.
 - [x] 2.3 Confirm the four cases fail against the previous implementation.
 
