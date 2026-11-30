@@ -3,10 +3,12 @@
  *
  * Usage: node test/fixtures/lock-child.mjs <command> <json-options>
  *
- * Every command prints one JSON line before it blocks, so the parent can read
- * the child pid, token or worktree path while the child still holds its lock.
- * A `releaseFile` option makes the child wait until the parent creates that
- * file, which keeps the overlap deterministic instead of timing based.
+ * Every command prints one JSON line as soon as it starts, so the parent can
+ * read the child pid, token or worktree path: `acquire-change` prints it after
+ * acquiring the lock, `create-worktree` prints only the pid and acquires the
+ * lock later, which the hold file announces. A `releaseFile` option makes the
+ * child wait until the parent creates that file, which keeps the overlap
+ * deterministic instead of timing based.
  */
 
 import { existsSync, writeFileSync } from 'node:fs'
