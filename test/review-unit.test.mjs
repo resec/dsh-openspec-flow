@@ -1176,7 +1176,11 @@ test('a reviewer waiver covers only the round it was approved for', () => {
   for (const verdict of ['blocked', 'changes-requested']) {
     const later = draftReadiness({ ...base, objectHash: 'next', rounds: [unreported, blocked(2, 'next', verdict)] }, 'next')
     assert.equal(later.ready, false, verdict)
-    assert.deepEqual(later.reasons, [`the latest report verdict is ${verdict}`])
+    // A blocked report on a draft states that nothing was reviewed, so it is an
+    // unreported attempt rather than a verdict the waiver can name.
+    assert.deepEqual(later.reasons, [verdict === 'blocked'
+      ? 'no review report has been recorded'
+      : `the latest report verdict is ${verdict}`])
     assert.doesNotMatch(later.nextAction, /apply_next/)
   }
   const missing = draftReadiness({ ...base, objectHash: 'next', rounds: [unreported, { round: 2, objectHash: 'next' }] }, 'next')

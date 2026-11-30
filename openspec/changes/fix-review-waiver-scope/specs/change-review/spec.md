@@ -4,7 +4,7 @@
 
 ### Requirement: A waived reviewer is a coverage gap
 
-A record with a user-waived reviewer SHALL skip the missing-report requirement for the round and object the waiver was approved on, but SHALL still require the artifact or tree hash, finding dispositions and a passing verdict from the remaining review content. A later round, or the same round bound to another object, SHALL need its own passing report.
+A record with a user-waived reviewer SHALL skip the missing-report requirement for the round and object the waiver was approved on, but SHALL still require the artifact or tree hash, every finding at or above the pass criteria resolved or user-waived, and a passing verdict from the remaining review content. A below-threshold finding SHALL NOT block readiness. A later round, or the same round bound to another object, SHALL need its own passing report.
 
 #### Scenario: Waived reviewer with no findings
 
@@ -13,13 +13,24 @@ A record with a user-waived reviewer SHALL skip the missing-report requirement f
 
 #### Scenario: Waived reviewer with an open blocker
 
-- **WHEN** an open critical or major finding exists
+- **WHEN** an unresolved finding at or above `passCriteria` exists
 - **THEN** readiness still fails
+
+#### Scenario: Waived reviewer with only a below-threshold finding
+
+- **WHEN** the reviewer is waived and the only open finding is below `passCriteria`
+- **THEN** readiness may pass with `coverageGap`
 
 #### Scenario: A later round passes only on its own verdict
 
-- **WHEN** the waiver was approved for an earlier round and the latest round's report is `blocked` or `changes-requested` with no open finding
+- **WHEN** the waiver was approved for an earlier round and the latest round's report is `changes-requested` with no open finding
 - **THEN** readiness fails and names the latest verdict
+- **AND** the next action is not `openspec_apply_next`
+
+#### Scenario: A blocked later round is still an unreported attempt
+
+- **WHEN** the waiver was approved for an earlier round and the latest round's report is `blocked`
+- **THEN** readiness fails because the round has no report
 - **AND** the next action is not `openspec_apply_next`
 
 #### Scenario: A later round without a report is not ready
