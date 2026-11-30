@@ -1,5 +1,5 @@
 /**
- * Pure helpers for the Node bootstrap, its `qualifies` command and tests.
+ * Helpers for the Node bootstrap, its `qualifies` command and tests.
  *
  * The shell mirrors the same baseline, asset and candidate rules; its
  * --print-asset and --print-candidate-paths modes expose those values so the
@@ -7,8 +7,14 @@
  * verdict has one implementation: `qualifiesHostVersion` below backs the
  * `qualifies` command the shell runs for every host candidate, and the
  * bootstrap.mjs preflight enforces the same requirements through
- * node-version.mjs. Nothing here downloads, spawns a process or reads the
- * environment.
+ * node-version.mjs.
+ *
+ * The exported helpers are pure: they take their inputs as arguments, download
+ * nothing and spawn no process. The `qualifies` command is this module's only
+ * side-effecting path — it reads `process.argv` at import time to decide whether
+ * the module is the entry point, writes the diagnostic to stderr and sets
+ * `process.exitCode`. bootstrap.mjs carries the same entry-point guard for its
+ * own CLI; neither is imported by the other.
  */
 
 import { readFileSync, realpathSync } from 'node:fs'
