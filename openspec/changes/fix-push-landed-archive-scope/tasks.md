@@ -17,4 +17,4 @@
 ## 4. Verify
 
 - [x] 4.1 Run `node --test test/push-landed.test.mjs`.
-- [x] 4.2 Run `/tmp/b3/gates.sh fix-push-landed-archive-scope`.
+- [x] 4.2 Run `npm run test:affected -- scripts/push-landed.mjs test/push-landed.test.mjs docs/land-push.md` and `npm run verify` on Node 24 — both exit 0.
