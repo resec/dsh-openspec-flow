@@ -156,5 +156,5 @@ test('a start that holds the lock makes the second start report the holder', asy
   assert.equal(record.state, 'in-review')
   assert.equal(record.policyHash, sha256(JSON.stringify(policy)))
   assert.equal(existsSync(join(reviewDir(root), '.lock')), false)
-  assert.deepEqual(readdirSync(reviewDir(root)).filter((name) => name.endsWith('.tmp')), [])
+  assert.deepEqual(readdirSync(reviewDir(root)).filter((name) => name.includes('.tmp-')), [])
 })
