@@ -377,6 +377,19 @@ test('the qualifies command refuses a range node-version cannot parse', (t) => {
   assert.match(result.stderr, /unsupported engines\.node comparator/)
 })
 
+test('the shell stops on an unevaluable engines.node instead of downloading', (t) => {
+  // `^24.9.0` is not a range node-version.mjs can compare: no host candidate can
+  // satisfy it, so the probe's exit 2 has to reach the caller instead of the
+  // shell rejecting every candidate and fetching the pinned tarball.
+  const fixture = shellFixture({ engines: '^24.9.0', hostVersion: '24.9.0' })
+  t.after(() => rmSync(fixture.root, { recursive: true, force: true }))
+  const result = fixture.shell(['--node-mirror', 'https://mirror.test/node'])
+  assert.equal(result.status, 2, result.stderr)
+  assert.match(result.stderr, /cannot evaluate package\.json engines\.node/)
+  assert.match(result.stderr, /unsupported engines\.node comparator/)
+  assert.deepEqual(fixture.downloads(), [])
+})
+
 test('the shell forwards options after the separator', () => {
   const result = spawnSync('sh', [join(ROOT, 'scripts', 'bootstrap.sh'), '--', '--help'], {
     encoding: 'utf8',
