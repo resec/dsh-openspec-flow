@@ -13,5 +13,5 @@
 
 ## 3. Verify
 
-- [x] 3.1 Run `node --test test/review-apply.test.mjs`.
-- [x] 3.2 Run `/tmp/b3/gates.sh fix-apply-resync-started`.
+- [x] 3.1 Run `node --test test/review-apply.test.mjs` (110 tests).
+- [x] 3.2 Run `npm run test:affected -- lib/tools/apply.js test/review-apply.test.mjs`, `npx openspec validate fix-apply-resync-started --strict`, `npm run openspec:check` and `npm run verify -- --base refs/remotes/origin/main`.
