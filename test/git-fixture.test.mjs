@@ -52,5 +52,16 @@ test('an inherited GIT_DIR makes the fixture registration fail and name the fixt
 
 test('a failed git init reports the git error', (t) => {
   const { base } = scratch(t, 'present')
-  assert.throws(() => initFixtureRepo(join(base, 'missing')), /No such file or directory/)
+  const missing = join(base, 'missing')
+  assert.throws(
+    () => initFixtureRepo(missing),
+    (error) => {
+      assert.equal(error.code, 'ERR_ASSERTION')
+      assert.ok(
+        error.message.includes(missing),
+        `the message names the missing path: ${error.message}`,
+      )
+      return true
+    },
+  )
 })
