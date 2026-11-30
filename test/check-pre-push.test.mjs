@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 
+import { resolveBundledCli } from '../lib/openspec.js'
 import { main } from '../scripts/check-pre-push.mjs'
 import { cleanupTempDirs, tempDir } from './temp.mjs'
 
@@ -280,6 +281,33 @@ test('a resolver failure reports the missing bundled CLI before spawning', () =>
     assert.equal(result.code, 1)
     assert.match(result.stderr, /cannot resolve the bundled OpenSpec CLI/u)
     assert.match(result.stderr, /the pinned package is missing/u)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a main-only push accepts an in-progress change whose delta the full check rejects', () => {
+  const root = makeProject()
+  try {
+    writeFile(root, 'openspec/changes/widget/specs/cap/spec.md', [
+      '## ADDED Requirements',
+      '',
+      '### Requirement: Broken',
+      '',
+      'This delta has no scenario.',
+      '',
+    ].join('\n'))
+    const full = spawnSync(process.execPath, [resolveBundledCli(), 'validate', '--all', '--strict'], {
+      cwd: root,
+      encoding: 'utf8',
+    })
+    assert.notEqual(full.status, 0, 'the fixture delta must fail the full check')
+    assert.match(full.stderr, /change\/widget/u)
+    assert.match(full.stderr, /must include at least one scenario/u)
+
+    const gate = runScript(root)
+    assert.equal(gate.status, 0, gate.stderr)
+    assert.match(gate.stdout, /pre-push gate: ok/u)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
