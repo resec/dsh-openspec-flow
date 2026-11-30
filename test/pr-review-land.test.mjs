@@ -647,6 +647,12 @@ test('a failed finish keeps the pushed landing retryable and does not block anot
   assert.throws(() => finishLanding({ root, number: 12, apply: true }), /apply state .* names/)
   assert.equal(loadLandings(root).lands['12'].phase, 'pushed')
 
+  // The failed finish still wrote the manifest for the pushed head.
+  const failedMergedHead = loadLandings(root).lands['12'].mergedHead
+  const written = JSON.parse(readFileSync(join(resolvePaths(root).cache, 'landings', `pr-12-${failedMergedHead}.json`), 'utf8'))
+  assert.equal(written.pushedHead, pushedMain)
+  assert.equal(written.mergedHead, failedMergedHead)
+
 
   // A pushed landing only awaits its cleanup, so the next PR is not blocked.
   const state = JSON.parse(readFileSync(join(resolvePaths(root).cache, 'state.json'), 'utf8'))
