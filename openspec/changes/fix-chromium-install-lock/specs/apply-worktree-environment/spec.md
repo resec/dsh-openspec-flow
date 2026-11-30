@@ -11,6 +11,11 @@ Chromium preparation SHALL serialize through one lock under the shared root, use
 - **WHEN** two worktrees run `init --browser` at the same time
 - **THEN** one installs under the shared lock and the other waits, rechecks and finishes with the same usable browser path
 
+#### Scenario: Different Chromium buckets prepare concurrently
+
+- **WHEN** two worktrees prepare different Playwright-version buckets at the same time
+- **THEN** each uses its own bucket lock and neither waits for the other
+
 #### Scenario: Bootstrap and init share the lock
 
 - **WHEN** bootstrap and `init --browser` prepare the same shared root at the same time
