@@ -2,7 +2,7 @@
 
 ## Why
 
-`openspec/specs/review-cards/spec.md` describes the collapsed summary three times. The requirement "The client renders a collapsed card" (line 96) lists only the title, the round, the verdict and the severity counts. The change-name requirement (lines 349-362) puts the recorded change name between the phase title and the review kind, and the extra-round requirement (lines 517-529) makes the summary show `roundToken` instead of the numeric round. The client (`client.js`, `cardSummary`) renders the phase title, the change name, the review kind, the round token, the verdict and the four severity counts, so the first requirement has fallen behind the other two.
+`openspec/specs/review-cards/spec.md` describes the collapsed summary three times. The requirement "The client renders a collapsed card" (lines 117-132) lists only the title, the round, the verdict and the severity counts. The change-name requirement (lines 377-395) puts the recorded change name between the phase title and the review kind, and the extra-round requirement (lines 550-562) makes the summary show `roundToken` instead of the numeric round. The client (`client.js`, `cardSummary`) renders the phase title, the change name, the review kind, the round token, the verdict and the four severity counts, so the first requirement has fallen behind the other two.
 
 ## What Changes
 
