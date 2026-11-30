@@ -123,6 +123,18 @@ test('a state that names another change is rejected', () => {
   assert.throws(() => readApplyState(root, null, 'demo'), /belongs to change 'Demo', not 'demo'/)
 })
 
+test('a padded change name opens the state of the trimmed change', () => {
+  const root = repository()
+  const written = writeApplyState(root, null, 'demo', state(root))
+  assert.match(written, /local#demo\.json$/u)
+  assert.equal(readApplyState(root, null, '  demo\t').status, 'active')
+  assert.equal(
+    writeApplyState(root, null, ' demo ', state(root)),
+    written,
+    'the padded name writes the same file the trimmed name reads',
+  )
+})
+
 test('the main worktree root is the main checkout from a linked worktree', () => {
   const root = repository()
   const linked = join(temporary(), 'linked')
