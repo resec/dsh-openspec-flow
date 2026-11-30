@@ -112,6 +112,8 @@ test('CI is pull-request driven, read-only and Ubuntu-only', () => {
     ['contents: read'],
     'CI must grant contents: read and no other permission',
   )
+  assert.doesNotMatch(WORKFLOW, /^\s*permissions:\s*(?:write-all|read-all)$/m)
+  assert.doesNotMatch(WORKFLOW, /^ {4}permissions:/m, 'permissions must stay at the workflow level')
   assert.doesNotMatch(WORKFLOW, /:\s*write$/m)
   assert.deepEqual([...JOBS.keys()].sort(), ['lab', 'verify'])
   for (const job of JOBS.keys()) {
