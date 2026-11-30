@@ -570,18 +570,43 @@ export function preflight({
 export const RUN_LOCK_RECLAIM_MINUTES = 10
 
 /**
- * Read the start time of a process from `/proc/<pid>/stat`, parsing after the
- * final `)` so a command name containing spaces or parentheses cannot shift it.
+ * Read the start time of a process.
+ *
+ * Linux exposes it as field 22 of `/proc/<pid>/stat`, parsed after the final
+ * `)` so a command name containing spaces or parentheses cannot shift it. A
+ * host without `/proc` reports it through `ps -o lstart=`; the line is read in
+ * the C locale and in UTC, so its epoch does not depend on the host timezone.
+ * Both values stay fixed for the life of the process and differ for a reused
+ * PID, which is all the run lock compares; the value is opaque outside one
+ * host.
+ *
  * @param pid - process identifier.
- * @returns the starttime field, or null when unreadable.
+ * @param options - stat reader and process-table runner, injected by tests.
+ * @returns the start-time identity, or null when the host exposes none.
  */
-export function processStartTime(pid) {
+export function processStartTime(pid, {
+  readStat = () => readFileSync(`/proc/${pid}/stat`, 'utf8'),
+  runPs = (args, options) => spawnSync('ps', args, { encoding: 'utf8', ...options }),
+} = {}) {
   try {
-    const text = readFileSync(`/proc/${pid}/stat`, 'utf8')
+    const text = readStat()
     const close = text.lastIndexOf(')')
-    if (close < 0) return null
-    const fields = text.slice(close + 1).trim().split(/\s+/u)
-    return /^\d+$/u.test(fields[19] ?? '') ? fields[19] : null
+    if (close >= 0) {
+      const fields = text.slice(close + 1).trim().split(/\s+/u)
+      if (/^\d+$/u.test(fields[19] ?? '')) return fields[19]
+    }
+  } catch {
+    // A host without /proc falls through to the process table.
+  }
+  try {
+    const result = runPs(['-p', String(pid), '-o', 'lstart='], {
+      env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' },
+    })
+    if (result?.status !== 0 || typeof result.stdout !== 'string') return null
+    const text = result.stdout.trim()
+    if (text === '') return null
+    const parsed = Date.parse(`${text} UTC`)
+    return Number.isFinite(parsed) ? String(Math.floor(parsed / 1000)) : null
   } catch {
     return null
   }
