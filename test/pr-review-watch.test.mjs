@@ -2097,6 +2097,24 @@ test('an unreadable process table reports no start time', () => {
   }), null)
 })
 
+test('a transient proc read failure reports no start time', () => {
+  const calls = []
+  const readStat = () => {
+    const error = new Error('EMFILE: too many open files, open \'/proc/4242/stat\'')
+    error.code = 'EMFILE'
+    throw error
+  }
+  const value = processStartTime(4242, {
+    readStat,
+    runPs: () => {
+      calls.push('ps')
+      return { status: 0, stdout: 'Tue Dec  1 00:00:00 2026\n' }
+    },
+  })
+  assert.equal(value, null)
+  assert.deepEqual(calls, [])
+})
+
 test('preflight reports offline when the probe is killed by its deadline', () => {
   const root = makeRepository()
   const remote = makeOrigin(root)
