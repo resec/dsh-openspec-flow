@@ -234,7 +234,12 @@ Run the PR review watch for this repository in this fixed session:
    landing lock. candidates is a read-only pre-acquire step: it takes no
    --session or --token and refuses while any lock is held. Choose the first
    candidate.
-5. If an unfinished contributor landing exists, acquire its landing lock:
+5. When the landing state holds a `pushed` entry, acquire its landing lock and
+   run node scripts/pr-review-land.mjs finish <n> --apply
+   --session <scheduled-session>; a cleanup that failed earlier is retried
+   there without pushing again, and the entry leaves the state only through
+   finish or state --forget. Otherwise, if an unfinished contributor landing
+   exists, acquire its landing lock:
    node scripts/pr-review-lock.mjs acquire --owner-session <scheduled-session>
    --pr <n> --json. The same scheduled session re-enters a lock left by an
    earlier delivery, so a crash does not wait for the TTL. Keep the token and
@@ -271,9 +276,6 @@ Run the PR review watch for this repository in this fixed session:
      and finish <n> --apply --session <scheduled-session>. When the archive
      commit already exists, run archive <n> --commit <sha> --apply
      --session <scheduled-session> instead.
-   - pushed: node scripts/pr-review-land.mjs finish <n> --apply
-     --session <scheduled-session>; a cleanup that failed earlier is retried
-     here without pushing again.
    - review-failed: report it and stop.
 6. Otherwise run node scripts/pr-review-land.mjs sync-batch --apply. The
    batch is not a landing phase: it updates every eligible labeled

@@ -229,6 +229,8 @@ test('landing documentation names the label, candidates, resume and recovery', (
   assert.match(doc, /`review-failed`/)
   assert.match(doc, /A `pushed` landing only waits for its cleanup/)
   assert.match(doc, /`finish` retries it without pushing again/)
+  assert.match(doc, /When the landing state holds a `pushed` entry/)
+  assert.doesNotMatch(doc, /- pushed: node scripts\/pr-review-land\.mjs finish/)
   assert.match(doc, /every five minutes/)
   assert.match(doc, /archive <n> --apply/)
   assert.match(doc, /body is empty/)
