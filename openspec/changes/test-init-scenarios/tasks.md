@@ -16,11 +16,11 @@
 
 ## 4. Prove the assertions bite
 
-- [x] 3.1 Confirm the `changes/archive` assertion fails when the directory is absent.
-- [x] 3.2 Confirm the existing-config assertions fail when the config guard is removed.
+- [x] 4.1 Confirm the `changes/archive` assertion fails when the directory is absent.
+- [x] 4.2 Confirm the existing-config and read-only assertions fail when the config and writability guards are removed.
 
 ## 5. Verify
 
-- [x] 4.1 Run `node --test test/integration.test.mjs`.
-- [x] 4.2 Run `npm run verify` on Node 24 after the implementation commit, and record the test summary and the coverage verdict.
-- [x] 4.3 Run `openspec validate test-init-scenarios --strict` and `npm run openspec:check`.
+- [x] 5.1 Run `node --test test/integration.test.mjs`.
+- [x] 5.2 Run `npm run verify -- --base refs/remotes/origin/main` on Node 24 after the implementation commit, and record the test summary and the coverage verdict.
+- [x] 5.3 Run `openspec validate test-init-scenarios --strict` and `npm run openspec:check`.
