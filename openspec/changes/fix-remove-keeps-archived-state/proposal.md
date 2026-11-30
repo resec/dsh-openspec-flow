@@ -23,4 +23,6 @@ None. The `apply-worktree` spec already requires remove to succeed for an archiv
 
 - `lib/worktree/land.js`: the remove guard in `removeApplyWorktree` and one helper.
 - `test/worktree-land.test.mjs`: cases for the preserved and the removed archived states.
+- `README.md` and `docs/apply-worktree.md`: the `remove` summary row and the remove paragraph describe the kept archived state.
+- `test/apply-worktree-doc.test.mjs`: guards the new wording in the apply worktree document.
 - No spec delta, dependency, hook, workflow, coverage baseline or `dist/` change.
