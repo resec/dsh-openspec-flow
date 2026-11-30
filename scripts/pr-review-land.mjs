@@ -364,8 +364,9 @@ export function listLandingCandidates({ root = mainWorktree(), gh: ghRunner = gh
     const own = lands.lands?.[String(n)]
     if (own?.phase === REVIEW_FAILED_PHASE) {
       const reasons = [`PR #${n} landing is ${REVIEW_FAILED_PHASE}: ${String(own.error ?? 'no error recorded')}`]
-      if (!hasLandingLabel(item)) reasons.push(`it also has no ${LANDING_LABEL} label`)
-      reasons.push(`run abandon ${n} --apply to clear the landing`)
+      if (!hasLandingLabel(item)) {
+        reasons.push(`it also has no ${LANDING_LABEL} label; run abandon ${n} --apply to clear the landing`)
+      }
       refused.push({ number: n, reason: reasons.join('; ') })
       continue
     }

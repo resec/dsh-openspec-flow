@@ -1034,6 +1034,7 @@ test('candidates omits a review-failed landing and another unfinished landing', 
   const own = listLandingCandidates({ root, gh: fake })
   assert.deepEqual(own.candidates, [])
   assert.match(own.refused[0].reason, /review-failed: reviewer gone/)
+  assert.doesNotMatch(own.refused[0].reason, /abandon 12 --apply/)
 
   saveLandings(root, { schemaVersion: 1, lands: { 2: { number: 2, phase: 'prepared' } } })
   const other = listLandingCandidates({ root, gh: fake })
