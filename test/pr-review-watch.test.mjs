@@ -2040,15 +2040,61 @@ test('a displaced owner cannot release a later owner lock', () => {
   }
 })
 
-test('the recorded start time is stable and is not the RSS field', () => {
+test('the recorded start time is stable and, on Linux, is not the RSS field', () => {
   const first = processStartTime(process.pid)
   const second = processStartTime(process.pid)
   assert.equal(first, second)
   assert.match(String(first), /^\d+$/u)
-  const stat = readFileSync(`/proc/${process.pid}/stat`, 'utf8')
-  const fields = stat.slice(stat.lastIndexOf(')') + 1).trim().split(/\s+/u)
-  assert.equal(first, fields[19])
-  assert.notEqual(first, fields[21])
+  if (process.platform === 'linux') {
+    const stat = readFileSync(`/proc/${process.pid}/stat`, 'utf8')
+    const fields = stat.slice(stat.lastIndexOf(')') + 1).trim().split(/\s+/u)
+    assert.equal(first, fields[19])
+    assert.notEqual(first, fields[21])
+    return
+  }
+  const startedAt = Number(first)
+  const now = Math.floor(Date.now() / 1000)
+  assert.ok(startedAt <= now, 'the start time is not in the future')
+  assert.ok(startedAt >= now - 86_400, 'the start time is within the last day')
+})
+
+/** Report a host without `/proc`, as macOS does. */
+function noProcStat() {
+  const error = new Error('ENOENT: no such file or directory, open \'/proc/4242/stat\'')
+  error.code = 'ENOENT'
+  throw error
+}
+
+test('a host without /proc reads the start time from the process table', () => {
+  const calls = []
+  const value = processStartTime(4242, {
+    readStat: noProcStat,
+    runPs: (args, options) => {
+      calls.push({ args, options })
+      return { status: 0, stdout: 'Tue Dec  1 00:00:00 2026\n' }
+    },
+  })
+  assert.equal(value, '1796083200')
+  assert.deepEqual(calls.map((call) => call.args), [['-p', '4242', '-o', 'lstart=']])
+  assert.equal(calls[0].options.env.LC_ALL, 'C')
+  assert.equal(calls[0].options.env.TZ, 'UTC')
+})
+
+test('a malformed proc stat falls back to the process table', () => {
+  const value = processStartTime(4242, {
+    readStat: () => 'garbage without a close paren\n',
+    runPs: () => ({ status: 0, stdout: 'Tue Dec  1 00:00:00 2026\n' }),
+  })
+  assert.equal(value, '1796083200')
+})
+
+test('an unreadable process table reports no start time', () => {
+  assert.equal(processStartTime(4242, { readStat: noProcStat, runPs: () => ({ status: 1, stdout: '' }) }), null)
+  assert.equal(processStartTime(4242, { readStat: noProcStat, runPs: () => ({ status: 0, stdout: 'not a date' }) }), null)
+  assert.equal(processStartTime(4242, {
+    readStat: noProcStat,
+    runPs: () => { throw new Error('spawn ps ENOENT') },
+  }), null)
 })
 
 test('preflight reports offline when the probe is killed by its deadline', () => {
