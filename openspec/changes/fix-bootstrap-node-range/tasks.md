@@ -21,4 +21,4 @@
 
 - [x] 4.1 Run `node --test test/bootstrap.test.mjs`.
 - [x] 4.2 Confirm the new assertions fail with `scripts/bootstrap.sh` and `scripts/bootstrap-lib.mjs` stashed.
-- [x] 4.3 Run `openspec validate fix-bootstrap-node-range --strict` and `/tmp/b3/gates.sh fix-bootstrap-node-range`.
+- [x] 4.3 Run `npm run openspec:check` and `npm run verify`.
