@@ -12,6 +12,7 @@ import { cleanupTempDirs, tempDir } from './temp.mjs'
 test.after(cleanupTempDirs)
 
 const SCRIPT = fileURLToPath(new URL('../scripts/check-pre-push.mjs', import.meta.url))
+const MAIN_SPEC = fileURLToPath(new URL('../openspec/specs/development-workflow/spec.md', import.meta.url))
 const PURPOSE = 'Defines the capability behavior that the pre-push validation test needs.'
 
 /**
@@ -311,4 +312,13 @@ test('a main-only push accepts an in-progress change whose delta the full check 
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('the push gate requirements stay in the main spec', () => {
+  const text = readFileSync(MAIN_SPEC, 'utf8')
+  assert.match(text, /### Requirement: Strict artifact validation gate/)
+  assert.match(text, /### Requirement: Coverage stamp verification/)
+  assert.match(text, /coverage-gate/)
+  assert.match(text, /any other stamp outcome SHALL run verification/i)
+  assert.match(text, /#### Scenario: Coverage is skipped but the lab gate runs/)
 })
