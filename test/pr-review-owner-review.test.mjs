@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import test from 'node:test'
@@ -15,7 +15,7 @@ import {
   reconcileOwnerReview,
   syncPullRequest,
 } from '../scripts/pr-review-owner-review.mjs'
-import { cleanupClosedPullRequests, loadState, saveState, saveLocalState } from '../scripts/pr-review-watch.mjs'
+import { cleanupClosedPullRequests, loadState, resolvePaths, saveState, saveLocalState } from '../scripts/pr-review-watch.mjs'
 import { cleanupTempDirs, tempDir } from './temp.mjs'
 import { initFixtureRepo } from './git-fixture.mjs'
 
@@ -615,9 +615,19 @@ test('the scheduled reconcile then cleanup and per-PR add sequence runs in order
 test('reconcile retries a closed PR label removal that failed after cleanup', () => {
   const root = makeRoot()
   try {
+    const checkout = join(root, '.cache', 'pr-review', 'worktrees', 'pr-13')
+    const gitIn = (args) => spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' })
+    writeFileSync(join(root, 'README.md'), 'base\n')
+    assert.equal(gitIn(['add', 'README.md']).status, 0)
+    assert.equal(gitIn(['-c', 'user.name=test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'base']).status, 0)
+    assert.equal(gitIn(['worktree', 'add', '--detach', checkout]).status, 0)
+    const applyDirectory = join(resolvePaths(root).commonDir, 'openspec-flow', 'apply')
+    mkdirSync(applyDirectory, { recursive: true })
+    const applyState = join(applyDirectory, 'pr-13.json')
+    writeFileSync(applyState, `${JSON.stringify({ change: 'widget', worktree: checkout })}\n`)
     saveState(root, {
       schemaVersion: 1,
-      prs: { 13: makeEntry({ number: 13, change: 'widget', ownerReview: { head: HEAD, at: 't' } }) },
+      prs: { 13: makeEntry({ number: 13, change: 'widget', worktree: checkout, ownerReview: { head: HEAD, at: 't' } }) },
     })
     const closedPr = makePr({
       number: 13,
@@ -652,7 +662,10 @@ test('reconcile retries a closed PR label removal that failed after cleanup', ()
     assert.match(first.errors[0].error, /label removal denied/)
 
     cleanupClosedPullRequests({ root, gh })
-    assert.notEqual(loadState(root).prs['13'].ownerReview, undefined)
+    assert.ok(loadState(root).prs['13'], 'cleanup must keep the entry')
+    assert.deepEqual(loadState(root).prs['13'].ownerReview, { head: HEAD, at: 't' })
+    assert.equal(existsSync(checkout), true, 'cleanup must keep the checkout')
+    assert.equal(existsSync(applyState), true, 'cleanup must keep the apply state')
 
     denyRemoval = false
     const second = reconcileOwnerReview({ root, apply: true, gh })
@@ -666,6 +679,8 @@ test('reconcile retries a closed PR label removal that failed after cleanup', ()
 
     assert.equal(cleanupClosedPullRequests({ root, gh }).length, 1)
     assert.equal(loadState(root).prs['13'], undefined)
+    assert.equal(existsSync(checkout), false, 'the successful cleanup removes the checkout')
+    assert.equal(existsSync(applyState), false, 'the successful cleanup removes the apply state')
   } finally {
     cleanup(root)
   }
