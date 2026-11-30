@@ -373,7 +373,7 @@ test('publishes a verified pair only after the check passes', () => {
   const tracked = ['index.js']
   try {
     const { tarball: tarballPath, metadata } = artifactPaths(dist, 'pkg', '1.0.0')
-    const first = publishVerified(dist, manifest, tarball([['index.js', 'x']]), ['index.js'], 'a'.repeat(40), '2026-11-15T00:00:00.000Z', tracked)
+    const { record: first } = publishVerified(dist, manifest, tarball([['index.js', 'x']]), ['index.js'], 'a'.repeat(40), '2026-11-15T00:00:00.000Z', tracked)
     assert.equal(first.revision, 'a'.repeat(40))
     assert.equal(first.dirty, false)
     assert.ok(existsSync(tarballPath))
@@ -384,7 +384,7 @@ test('publishes a verified pair only after the check passes', () => {
     assert.throws(() => publishVerified(dist, manifest, tarball([['index.js', 'z']]), ['client.js'], 'b'.repeat(40), 'later', tracked), /missing/)
     assert.equal(JSON.parse(readFileSync(metadata, 'utf8')).revision, 'a'.repeat(40))
 
-    const second = publishVerified(dist, manifest, tarball([['index.js', 'z']]), ['index.js'], 'b'.repeat(40), 'later', tracked)
+    const { record: second } = publishVerified(dist, manifest, tarball([['index.js', 'z']]), ['index.js'], 'b'.repeat(40), 'later', tracked)
     assert.equal(second.revision, 'b'.repeat(40))
     assert.equal(JSON.parse(readFileSync(metadata, 'utf8')).revision, 'b'.repeat(40))
     assert.deepEqual(readdirSync(dist).filter((name) => name !== 'pkg-1.0.0'), [])
@@ -400,7 +400,8 @@ test('publishes a tarball that carries an untracked path as dirty', () => {
   try {
     const { metadata } = artifactPaths(dist, 'pkg', '1.0.0')
     const bytes = tarball([['index.js', 'x'], ['lib/debug.log', 'debug']])
-    const record = publishVerified(dist, manifest, bytes, ['index.js'], 'a'.repeat(40), '2026-11-15T00:00:00.000Z', ['index.js'])
+    const { record, untracked } = publishVerified(dist, manifest, bytes, ['index.js'], 'a'.repeat(40), '2026-11-15T00:00:00.000Z', ['index.js'])
+    assert.deepEqual(untracked, ['lib/debug.log'])
     assert.equal(record.dirty, true)
     assert.equal(record.files, 2)
     assert.equal(record.sha512, sha512Hex(bytes))
