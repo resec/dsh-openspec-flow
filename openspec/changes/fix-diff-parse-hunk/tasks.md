@@ -13,5 +13,5 @@
 
 ## 3. Verify
 
-- [x] 3.1 Run `node --test test/coverage-gate.test.mjs`.
-- [x] 3.2 Run `/tmp/b3/gates.sh fix-diff-parse-hunk`.
+- [x] 3.1 Run `node --test test/coverage-gate.test.mjs` — 25/25 pass.
+- [x] 3.2 Run `npm run verify` on Node 24 — 1435 pass, 0 fail; the coverage gate reports no violations.
