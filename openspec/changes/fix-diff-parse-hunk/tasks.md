@@ -10,6 +10,8 @@
 - [x] 2.1 Add a one-file diff whose added lines include `+++ …` and assert every added line is kept.
 - [x] 2.2 Add a two-file diff and assert each file keeps its own added lines.
 - [x] 2.3 Confirm both assertions fail against the previous header check.
+- [x] 2.4 Reject a non-empty diff that carries no `diff --git` line, and keep an empty diff reporting the new-code check as not applicable.
+- [x] 2.5 Add a headerless-diff rejection case and a hunk-disarm case, and confirm both fail against the previous parser.
 
 ## 3. Verify
 
