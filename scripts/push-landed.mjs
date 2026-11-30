@@ -12,6 +12,7 @@ import { isAbsolute, join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
+import { isArchiveDirectoryName } from '../lib/worktree/land.js'
 import { filterUnrelatedChangeStatus } from '../lib/review/store.js'
 import { assertPushRange, clearOfflineRecord } from './landed-push-guard.mjs'
 
@@ -299,15 +300,18 @@ const ARCHIVE_PREFIX = 'openspec/changes/archive/'
 
 /**
  * Whether a path is inside the archive directory of one change.
+ *
+ * The archived directory name follows the rule the land step already exports:
+ * a date prefix unless the change name carries one itself, in which case the
+ * directory is the bare change name.
  * @param path - repository-relative path.
  * @param change - the landed change name.
- * @returns true for `openspec/changes/archive/<date>-<change>/…`.
+ * @returns true for the change's own archived directory.
  */
 function isArchivedChangePath(path, change) {
   if (!path.startsWith(ARCHIVE_PREFIX)) return false
   const [directory] = path.slice(ARCHIVE_PREFIX.length).split('/')
-  const match = /^\d{4}-\d{2}-\d{2}-(.*)$/u.exec(directory)
-  return match !== null && match[1] === change
+  return isArchiveDirectoryName(change, directory)
 }
 
 /**
