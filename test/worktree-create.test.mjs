@@ -52,10 +52,15 @@ function context(cwd) {
 /**
  * A Host whose move really writes into the target, so a read-only worktree
  * fails the move with a filesystem error instead of a missing agent.
+ *
+ * The fake's `get` falls back to the context cwd, so it cannot tell a moved
+ * session from an unmoved one; every attempted move is recorded instead.
  */
 function readOnlyTargetContext(cwd) {
   const fake = createFakeContext({ cwd }).ctx
+  const attempts = []
   fake.workingDirectory.set = async (_agent, path) => {
+    attempts.push(path)
     chmodSync(path, 0o555)
     try {
       writeFileSync(join(path, '.host-session'), 'session\n')
@@ -63,7 +68,7 @@ function readOnlyTargetContext(cwd) {
       chmodSync(path, 0o755)
     }
   }
-  return fake
+  return { fake, attempts }
 }
 
 /** Wait for a file the child process creates, so the overlap is deterministic. */
@@ -252,7 +257,7 @@ test('a failed session move keeps a seal-created branch and its ref', async () =
   git(root, ['branch', branch, head])
   git(root, ['update-ref', 'refs/openspec-flow/seal/demo', head])
   const agent = { id: 'seal-branch-move' }
-  const fake = readOnlyTargetContext(root)
+  const { fake, attempts } = readOnlyTargetContext(root)
   await assert.rejects(
     createOrReuseApplyWorktree(fake, {
       mainRoot: root, store: null, change: 'demo', sealCommit: head,
@@ -263,7 +268,7 @@ test('a failed session move keeps a seal-created branch and its ref', async () =
   assert.equal(git(root, ['rev-parse', `refs/heads/${branch}`]), head)
   assert.equal(git(root, ['rev-parse', 'refs/openspec-flow/seal/demo']), head)
   assert.equal(existsSync(applyWorktreePath(root, null, 'demo')), false)
-  assert.equal(fake.workingDirectory.get({ id: agent.id }), root)
+  assert.deepEqual(attempts, [applyWorktreePath(root, null, 'demo')])
 })
 
 test('a failed session move deletes a branch the call created itself', async () => {
@@ -271,7 +276,7 @@ test('a failed session move deletes a branch the call created itself', async () 
   const head = git(root, ['rev-parse', 'HEAD'])
   const branch = applyWorktreeBranch(null, 'demo')
   const agent = { id: 'own-branch-move' }
-  const fake = readOnlyTargetContext(root)
+  const { fake, attempts } = readOnlyTargetContext(root)
   await assert.rejects(
     createOrReuseApplyWorktree(fake, {
       mainRoot: root, store: null, change: 'demo', sealCommit: head,
@@ -282,20 +287,22 @@ test('a failed session move deletes a branch the call created itself', async () 
   assert.equal(git(root, ['branch', '--list', branch]), '')
   assert.equal(existsSync(applyWorktreePath(root, null, 'demo')), false)
   assert.equal(readApplyState(root, null, 'demo'), undefined)
-  assert.equal(fake.workingDirectory.get({ id: agent.id }), root)
+  assert.deepEqual(attempts, [applyWorktreePath(root, null, 'demo')])
 })
 
 test('a retry after a failed creation reuses the same branch commit', async () => {
   const root = repository()
   const head = git(root, ['rev-parse', 'HEAD'])
   const branch = applyWorktreeBranch(null, 'demo')
+  const failed = readOnlyTargetContext(root)
   await assert.rejects(
-    createOrReuseApplyWorktree(readOnlyTargetContext(root), {
+    createOrReuseApplyWorktree(failed.fake, {
       mainRoot: root, store: null, change: 'demo', sealCommit: head,
       agent: { id: 'retry-failed' }, signal: new AbortController().signal,
     }),
     /EACCES|EPERM/,
   )
+  assert.deepEqual(failed.attempts, [applyWorktreePath(root, null, 'demo')])
   const state = await createOrReuseApplyWorktree(context(root), {
     mainRoot: root, store: null, change: 'demo', sealCommit: head,
     agent: { id: 'retry' }, signal: new AbortController().signal,
