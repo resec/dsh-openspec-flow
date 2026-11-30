@@ -20,5 +20,5 @@ An apply review next action SHALL name `openspec_review action=waive scope=plan-
 
 #### Scenario: The waiver restores resume
 
-- **WHEN** the recorded plan-change waiver covers every drifted file and no finding is open
+- **WHEN** the recorded plan-change waiver covers every drifted file, no finding is open and the current tree differs from the recorded tree
 - **THEN** `nextAction` is `openspec_review action=resume review=apply`
