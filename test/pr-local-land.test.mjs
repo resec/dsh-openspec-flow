@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import test from 'node:test'
+import { initFixtureRepo } from './git-fixture.mjs'
 
 import {
   adoptLocal,
@@ -42,8 +43,8 @@ function mustGit(cwd, args) {
 function makeFixture() {
   const root = tempDir('dsh-pr-local-land-')
   const remote = tempDir('dsh-pr-local-land-remote-')
-  mustGit(remote, ['init', '--bare', '-q'])
-  mustGit(root, ['init', '-q', '-b', 'main'])
+  initFixtureRepo(remote, ['--bare', '-q'])
+  initFixtureRepo(root, ['-q', '-b', 'main'])
   mustGit(root, ['config', 'user.email', 'test@example.com'])
   mustGit(root, ['config', 'user.name', 'Test'])
   writeFileSync(join(root, 'README.md'), '# base\n')

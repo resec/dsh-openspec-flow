@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import test from 'node:test'
+import { initFixtureRepo } from './git-fixture.mjs'
 
 import {
   assertPushRange,
@@ -40,7 +41,7 @@ function write(root, path, text) {
  */
 function makeRepository() {
   const root = mkdtempSync(join(tmpdir(), 'dsh-landed-guard-'))
-  git(root, ['init', '-q', '-b', 'main'])
+  initFixtureRepo(root, ['-q', '-b', 'main'])
   git(root, ['config', 'user.email', 'test@example.com'])
   git(root, ['config', 'user.name', 'Test'])
   write(root, 'base.txt', 'base\n')

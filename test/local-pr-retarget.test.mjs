@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
+import { initFixtureRepo } from './git-fixture.mjs'
 
 import { CHANGE, cleanupFixtures, gitFixture, passDraft, report, setup, call } from './review-fixtures.mjs'
 import { readApplyState } from '../lib/worktree/state.js'
@@ -30,7 +31,7 @@ function git(cwd, args) {
 
 function makeOrigin(root) {
   const remote = tempDir('dsh-local-pr-origin-')
-  git(remote, ['init', '--bare', '-q'])
+  initFixtureRepo(remote, ['--bare', '-q'])
   git(root, ['remote', 'add', 'origin', remote])
   git(root, ['push', '-q', '-u', 'origin', 'main'])
   return remote

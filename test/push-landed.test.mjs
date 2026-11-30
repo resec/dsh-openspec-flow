@@ -39,7 +39,7 @@ function makeRepository(change = 'add-x') {
   git(root, ['commit', '-qm', 'initial'])
   const initial = git(root, ['rev-parse', 'HEAD'])
   const origin = tempDir('dsh-push-landed-origin-')
-  git(root, ['init', '--bare', '-q', origin])
+  initFixtureRepo(origin, ['--bare', '-q'])
   // A bare repository inherits `init.defaultBranch` for HEAD, so deleting `main`
   // would be refused on a host that defaults to it. Point HEAD at a branch that
   // is never pushed so the missing-main scenario does not depend on host config.

@@ -14,6 +14,7 @@ import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
+import { initFixtureRepo } from './git-fixture.mjs'
 import {
   assetName,
   assetUrl,
@@ -517,7 +518,7 @@ test('collection keeps referenced buckets and deletes old unreferenced ones', ()
     }
     writeFileSync(join(root, 'coverage.baseline.json'), '{"node":{"version":"v24.22.2"}}\n')
     writeFileSync(join(root, 'coverage.config.json'), '{"primaryNodeMajor":24}\n')
-    spawnSync('git', ['init', '-q'], { cwd: root })
+    initFixtureRepo(root, ['-q'])
     spawnSync('git', ['config', 'user.email', 'test@example.com'], { cwd: root })
     spawnSync('git', ['config', 'user.name', 'Test'], { cwd: root })
     spawnSync('git', ['add', '.'], { cwd: root })

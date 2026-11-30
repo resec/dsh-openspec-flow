@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import test from 'node:test'
+import { initFixtureRepo } from './git-fixture.mjs'
 
 import { main } from '../scripts/check-main-push.mjs'
 import { offlineLandsPath } from '../scripts/landed-push-guard.mjs'
@@ -38,7 +39,7 @@ function write(root, path, text) {
  */
 function makeFixture({ remoteLand = false, offlineRecord = false, manifest = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'dsh-check-main-push-'))
-  git(root, ['init', '-q', '-b', 'main'])
+  initFixtureRepo(root, ['-q', '-b', 'main'])
   git(root, ['config', 'user.email', 'test@example.com'])
   git(root, ['config', 'user.name', 'Test'])
   write(root, '.gitignore', '.cache/\n')
@@ -47,7 +48,7 @@ function makeFixture({ remoteLand = false, offlineRecord = false, manifest = tru
   git(root, ['commit', '-qm', 'base'])
   const base = git(root, ['rev-parse', 'HEAD'])
   const origin = join(root, '..', `${root.split('/').pop()}-origin.git`)
-  git(root, ['init', '--bare', '-q', origin])
+  initFixtureRepo(origin, ['--bare', '-q'])
   git(root, ['remote', 'add', 'origin', origin])
   git(root, ['push', '-q', '-u', 'origin', 'main'])
 

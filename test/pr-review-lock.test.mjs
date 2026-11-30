@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import test from 'node:test'
+import { initFixtureRepo } from './git-fixture.mjs'
 
 import {
   acquireLock,
@@ -29,7 +30,7 @@ function git(cwd, args) {
 
 function makeRepository() {
   const root = tempDir('dsh-pr-review-lock-')
-  git(root, ['init', '-q', '-b', 'main'])
+  initFixtureRepo(root, ['-q', '-b', 'main'])
   git(root, ['config', 'user.email', 'test@example.com'])
   git(root, ['config', 'user.name', 'Test'])
   writeFileSync(join(root, 'README.md'), '# lock\n')

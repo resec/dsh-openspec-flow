@@ -15,6 +15,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { initFixtureRepo } from './git-fixture.mjs'
 import { overlaySealTree } from '../lib/worktree/seal.js'
 import { resolveApplyBase } from '../lib/review/base.js'
 
@@ -31,7 +32,7 @@ function run(root, args) {
 function repo() {
   const root = mkdtempSync(join(tmpdir(), 'openspec-flow-overlay-'))
   CREATED.push(root)
-  run(root, ['init', '-q'])
+  initFixtureRepo(root, ['-q'])
   run(root, ['config', 'user.email', 'test@example.com'])
   run(root, ['config', 'user.name', 'Test'])
   return root
