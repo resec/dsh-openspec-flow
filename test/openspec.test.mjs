@@ -41,6 +41,7 @@ function bundledManifest(bin) {
   return JSON.stringify({
     name: '@fission-ai/openspec',
     version: PINNED_CLI_VERSION,
+    type: 'module',
     main: 'index.js',
     ...(bin === undefined ? {} : { bin }),
   })
