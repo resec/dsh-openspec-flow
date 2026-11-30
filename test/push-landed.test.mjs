@@ -27,13 +27,13 @@ function write(path, text) {
   writeFileSync(path, text)
 }
 
-function makeRepository() {
+function makeRepository(change = 'add-x') {
   const root = tempDir('dsh-push-landed-')
   git(root, ['init', '-q', '-b', 'main'])
   git(root, ['config', 'user.email', 'test@example.com'])
   git(root, ['config', 'user.name', 'Test'])
   write(join(root, '.gitignore'), '.cache/\n')
-  write(join(root, 'openspec', 'changes', 'add-x', 'proposal.md'), '# Add X\n')
+  write(join(root, 'openspec', 'changes', change, 'proposal.md'), '# Add X\n')
   git(root, ['add', '.'])
   git(root, ['commit', '-qm', 'initial'])
   const initial = git(root, ['rev-parse', 'HEAD'])
@@ -56,8 +56,8 @@ function makeRepository() {
   return { root, origin, initial }
 }
 
-function makeLanded({ change = 'add-x', legacy = false, direct = false } = {}) {
-  const repository = makeRepository()
+function makeLanded({ change = 'add-x', legacy = false, direct = false, archiveName } = {}) {
+  const repository = makeRepository(change)
   const { root, origin } = repository
   git(root, ['checkout', '-q', '-b', 'feature'])
   write(join(root, 'src', 'app.txt'), 'app\n')
@@ -74,7 +74,7 @@ function makeLanded({ change = 'add-x', legacy = false, direct = false } = {}) {
   if (!direct) git(root, ['push', '-q', 'origin', `${landCommit}:refs/heads/main`])
 
   const changeDirectory = join(root, 'openspec', 'changes', change)
-  const archiveDirectory = join(root, 'openspec', 'changes', 'archive', `2026-11-20-${change}`)
+  const archiveDirectory = join(root, 'openspec', 'changes', 'archive', archiveName ?? (/^\d{4}-\d{2}-\d{2}-/u.test(change) ? change : `2026-11-20-${change}`))
   mkdirSync(archiveDirectory, { recursive: true })
   renameSync(join(changeDirectory, 'proposal.md'), join(archiveDirectory, 'proposal.md'))
   rmSync(changeDirectory, { recursive: true, force: true })
@@ -168,6 +168,29 @@ test('dry run reports the latest manifest and leaves the remote unchanged', () =
     assert.match(result.stdout, /push-landed: manifest/)
     assert.match(result.stdout, /action: dry-run/)
     assert.equal(remoteMain(repository), before)
+  } finally {
+    cleanup(repository)
+  }
+})
+
+test('a change whose name already carries a date archives under its bare name', () => {
+  const repository = makeLanded({ change: '2026-01-01-widget' })
+  try {
+    const result = run(repository.root)
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stdout, /push-landed: manifest/)
+  } finally {
+    cleanup(repository)
+  }
+})
+
+test('an archive directory that adds a second date prefix is refused', () => {
+  const repository = makeLanded({ change: '2026-01-01-widget', archiveName: '2026-01-02-2026-01-01-widget' })
+  try {
+    const result = run(repository.root)
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /touches paths outside the archived change and specs/)
+    assert.match(result.stderr, /openspec\/changes\/archive\/2026-01-02-2026-01-01-widget\/proposal\.md/)
   } finally {
     cleanup(repository)
   }
