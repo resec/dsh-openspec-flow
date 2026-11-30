@@ -108,7 +108,7 @@ brief 的 `## Report` 合同同样列出这些 verification 状态、`fixed`/`de
 
 字段只校验类型与非空：`summary`、finding 的文本字段、`verification.evidence` 以及 `outOfScope`/`residualRisks` 的条目都不设字符上限，后两个数组也不设条数上限。finding 的 `location` 另有范围校验：指向另一个 change 目录的路径会被拒绝；报告在写入前整体校验，任一结构错误或范围违规都会拒绝整份报告。
 
-finding 的 `location` 不得指向另一个 change 的规划工件。路径在 `openspec/changes/<other>/` 下（含 `archive/`，也含 `apps/web/openspec/changes/<other>/` 这类嵌套根，或含 `..` 的等价写法）的 finding 会被拒绝，报告不会写入；错误会点名该 finding，并要求把意见改记到 `outOfScope`。评审范围只是本 change 的产物（draft）或已提交树（apply）；另一个 change 的规划工件即使在树或工作区可见，也不属于本次评审，对它的意见用 `outOfScope` 记录，不要要求对方修改。`outOfScope` 条目不受此校验，也不阻塞就绪度。
+finding 的 `location` 不得指向另一个 change 的规划工件。路径在 `openspec/changes/<other>/` 下（含 `archive/`，也含 `apps/web/openspec/changes/<other>/` 这类嵌套根，或含 `..` 的等价写法）的 finding 会被拒绝，报告不会写入；错误会点名该 finding，并要求把意见改记到 `outOfScope`。评审范围只是本 change 的产物（draft）或已提交树（apply）；另一个 change 的规划工件即使在树或工作区可见，也不属于本次评审，对它的意见用 `outOfScope` 记录，不要要求对方修改。`outOfScope` 条目不受此校验，也不阻塞就绪度。判定按路径段比较，`openspec/changes/` 与 change 名都不区分大小写：`openspec/changes/Demo/proposal.md` 在评审 `demo` 时算本 change 自己的位置，而 `OPENSPEC/CHANGES/<other>/...` 仍判为另一个 change 并拒绝。
 
 finding 的处置：
 
