@@ -608,7 +608,9 @@ function entrypointRoot() {
 
 /**
  * @param root - repository root.
- * @param mode - the stub's outcome: `pass`, `fail` or `no-lcov`.
+ * @param mode - the stub's outcome: `pass`, `fail`, `violate` or `no-lcov`.
+ *   `violate` writes a gate-violating lcov, `no-lcov` leaves it missing and
+ *   `fail` makes the suite exit non-zero.
  */
 function writeRun(root, mode) {
   mkdirSync(join(root, '.cache'), { recursive: true })
