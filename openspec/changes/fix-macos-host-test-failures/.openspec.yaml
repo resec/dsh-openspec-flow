@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-11-30
+goal: On macOS the plain suite reports 1845 pass / 3 fail; two failures trace to
+  a Linux-only process start-time reader, which the confirmed scope makes
+  portable, and the third re-targets a host-dependent test, so the suite passes
+  on macOS without weakening the start-time guarantee.
