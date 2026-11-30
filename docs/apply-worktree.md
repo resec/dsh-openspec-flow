@@ -92,7 +92,7 @@ A land or remove result carries the same `root` as the inspection, and its `mani
 
 `recover` removes the lock only when the observed token matches and the process is dead. It refuses a live owner, a changed owner or a missing owner, and does not delete state, worktrees, branches or review records.
 
-`remove` deletes only an archived plugin-created checkout (or an explicitly abandoned one with user approval and a reason) and keeps its branch. A PR worktree is refused. An archived state keeps its state file, seal ref and cleanup record, and the call succeeds without failing, when `cleanup.worktreeRemoved` is `true`, when the recorded checkout is gone or when its recorded branch is gone; only the call that removes the checkout deletes the state and the seal ref.
+`remove` deletes only an archived plugin-created checkout (or an explicitly abandoned one with user approval and a reason) and keeps its branch. A PR worktree is refused. An archived state keeps its state file, seal ref and cleanup record, and the call succeeds without failing, when `cleanup.worktreeRemoved` is `true`, when the recorded checkout is gone or when its recorded branch is gone; only the call that removes the checkout deletes the state and the seal ref. When the checkout still exists and only the branch is gone, the call keeps the state and leaves the checkout in place: `openspec_inspect` reports `repair.action: "cleanup"` and a later `land` retries the cleanup.
 
 `openspec_archive` refuses a plugin-created active or landing state and points at `openspec_apply_worktree action=land`.
 
