@@ -68,7 +68,8 @@ function matches(needle) {
 // fails here instead of passing on a whole-file substring match.
 function ownerOf(needle) {
   const found = matches(needle)
-  assert.equal(found.length, 1, `${needle} must appear in exactly one step, found ${found.length}`)
+  const where = found.map((entry) => `${entry.job}#${String(entry.index)}`).join(', ')
+  assert.equal(found.length, 1, `${needle} must appear in exactly one step, found ${found.length}: ${where}`)
   return found[0]
 }
 
