@@ -9,12 +9,16 @@
 
 - [x] 2.1 Write a custom `openspec/config.yaml` before the second call and assert its bytes are unchanged afterwards.
 
-## 3. Prove the assertions bite
+## 3. Assert the read-only scenario
+
+- [x] 3.1 Make a temporary project directory read-only with `chmodSync` (skip when `process.getuid?.() === 0`), call `openspec_init`, and assert the actionable `openspec_init cannot write to` rejection, no CLI run and no `openspec/` directory or `AGENTS.md` afterwards.
+
+## 4. Prove the assertions bite
 
 - [x] 3.1 Confirm the `changes/archive` assertion fails when the directory is absent.
 - [x] 3.2 Confirm the existing-config assertions fail when the config guard is removed.
 
-## 4. Verify
+## 5. Verify
 
 - [x] 4.1 Run `node --test test/integration.test.mjs`.
 - [x] 4.2 Run `npm run verify` on Node 24 after the implementation commit, and record the test summary and the coverage verdict.
