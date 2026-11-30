@@ -52,6 +52,12 @@ The apply review brief SHALL name the base reference and identify its source as 
 - **WHEN** the apply review falls back to `git merge-base HEAD refs/remotes/origin/main`
 - **THEN** the brief names the merge base as the base reference and identifies the source as merge-base, not a seal commit
 
+#### Scenario: The base is the re-based fork
+
+- **WHEN** the round re-bases its diff origin after the branch took in newer main
+- **THEN** the brief names the current fork as the base reference
+- **AND** the brief states the branch was rebased or merged onto newer main and names the original base as `rebasedFrom`
+
 ### Requirement: Standalone apply review has no draft baseline
 
 An apply review started with `baseline: "none"` SHALL NOT require a draft record, intent, plan-drift check or plan-change waiver. When the caller explicitly passes `baseline: "none"`, it SHALL require an explicit base and refuse a change that already has a draft record; the record SHALL store `none`. It SHALL reuse the apply contract. When the draft policy is disabled, an omitted baseline SHALL record `none` and keep the existing base fallback; otherwise the default keeps the draft gate.
