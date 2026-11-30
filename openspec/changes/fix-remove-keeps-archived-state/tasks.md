@@ -12,6 +12,7 @@
 - [x] 2.3 Keep the existing behaviour when `worktreeRemoved` is `true` and `branchRemoved` is `false`.
 - [x] 2.4 Assert an archived checkout that still exists is removed with its state and seal ref, and its branch is kept.
 - [x] 2.5 Confirm cases 2.1 and 2.2 fail against the previous implementation.
+- [x] 2.6 Update the `remove` row in `README.md` and the remove paragraph in `docs/apply-worktree.md` for the kept archived state, and cover the wording in `test/apply-worktree-doc.test.mjs`.
 
 ## 3. Verify
 
