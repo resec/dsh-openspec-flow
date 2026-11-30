@@ -8,8 +8,8 @@ Both describe `scripts/pr-review-land.mjs`, which implements the larger set. A d
 
 ## What Changes
 
-- Keep `Label-authorized pull-request landing` in `contributor-workflow` as the single definition. Its duty set is already the union of both requirements and every duty in it is implemented, so its text is unchanged.
-- Remove `Labeled pull-request landing` from `development-workflow` through a `REMOVED` delta. Its Reason names the subset and its Migration points a landing session at the contributing definition; a modified block cannot drop the two scenarios that restate the duties.
+- Keep `Label-authorized pull-request landing` in `contributor-workflow` as the single definition. It states every landing duty and, together with `Maintainer controls review and archive` in the same capability, every duty the removed text carried — that requirement's `The merged tree differs` scenario keeps the checkout and apply-state removal. Its text is unchanged.
+- Remove `Labeled pull-request landing` from `development-workflow` through a `REMOVED` delta. Its Reason names the subset and its Migration points a landing session at the two contributing requirements; a modified block cannot drop the two scenarios that restate the duties.
 - No implementation change: `scripts/pr-review-land.mjs` already merges with `gh pr merge --rebase`, writes no label, refuses a cross-repository branch in `sync`, and `scripts/push-landed.mjs` pushes without force.
 
 ## Capabilities
