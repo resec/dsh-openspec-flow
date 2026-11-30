@@ -2,8 +2,12 @@
  * Parent-side helper for the cross-process worktree lock tests.
  *
  * Starts `lock-child.mjs` and splits its lifecycle into `ready` (the child
- * holds what it acquired) and `done` (the child exited cleanly). The caller
- * owns `options.releaseFile`, so it decides when the overlap ends.
+ * printed its first line: the acquired lock owner for `acquire-change`, the
+ * process id for `create-worktree`) and `done` (the child closed, with its
+ * drained stdout and stderr). Only `acquire-change` holds its lock when
+ * `ready` resolves; `create-worktree` acquires it later, so a caller that
+ * needs the holding point waits for the hold file the child writes. The
+ * caller owns `options.releaseFile`, so it decides when the overlap ends.
  */
 
 import { spawn } from 'node:child_process'
@@ -43,9 +47,11 @@ export function startLockChild(command, options) {
     })
   })
   const done = new Promise((resolve, reject) => {
-    child.on('exit', (code) => {
+    // `close` fires after both stdio streams are drained, so the captured
+    // output a caller reads is complete; `exit` may fire before the last chunk.
+    child.on('close', (code) => {
       if (code === 0) resolve({ stdout, stderr })
-      else reject(new Error(`child exited ${String(code)}: ${stderr.trim()}`))
+      else reject(new Error(`child closed ${String(code)}: ${stderr.trim()}`))
     })
     child.on('error', reject)
   })
