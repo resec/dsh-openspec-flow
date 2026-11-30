@@ -15,3 +15,4 @@
 - [x] 3.1 Run `npx openspec validate docs-single-landing-requirement --strict` — valid.
 - [x] 3.2 Run `npm run openspec:check` — 119 passed, 0 failed.
 - [x] 3.3 Run `node scripts/check-requirement-length.mjs` — ok.
+- [x] 3.4 Run `npm run verify` on Node 24 — 1431 tests passed, 0 failed; the coverage gate reported no violations.
