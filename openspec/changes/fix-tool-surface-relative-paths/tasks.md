@@ -8,6 +8,7 @@
 - [x] 1.4 Add `root` to the archive validation-failure result.
 - [x] 1.5 Declare `root` in the worktree, land and remove output schemas and describe the projected paths.
 - [x] 1.6 Document the inspection, land and remove result shapes in `docs/apply-worktree.md`.
+- [x] 1.7 Keep the inspection, land and remove runnable when the root resolution fails: report no `root`, keep the paths absolute, and name the CLI failure in the inspection's `repair.message`.
 
 ## 2. Guard the new projections
 
@@ -15,6 +16,7 @@
 - [x] 2.2 Assert the land and remove root with a relative manifest, worktree and path, and an absolute path when the checkout sits outside the root.
 - [x] 2.3 Assert the root and relative issue paths of a failed archive.
 - [x] 2.4 Confirm the new assertions fail against the previous implementation.
+- [x] 2.5 Assert a failed root resolution leaves the inspection ready and the removal working, both with absolute paths and no `root`.
 
 ## 3. Verify
 

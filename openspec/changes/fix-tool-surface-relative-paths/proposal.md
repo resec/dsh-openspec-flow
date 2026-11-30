@@ -15,7 +15,7 @@ The tool-surface path rule requires tool output paths under the resolved OpenSpe
 - Add `root` to the land and remove results and project `manifest`, `worktree` and `path` the same way.
 - Add `root` to the archive validation-failure result so `issues[].path` has a base.
 - Declare `root` in the worktree, land and remove output schemas.
-- When no OpenSpec root resolves, the response carries no `root` and keeps absolute paths.
+- When no OpenSpec root resolves, the response carries no `root` and keeps absolute paths; a failed root resolution falls back to that shape instead of failing the inspection, land or remove.
 
 ## Capabilities
 
