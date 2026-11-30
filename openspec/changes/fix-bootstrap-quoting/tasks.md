@@ -3,7 +3,7 @@
 ## 1. Forward arguments whole
 
 - [x] 1.1 Replace the `PASSTHROUGH` string in `scripts/bootstrap.sh` with positional words moved to the tail of `"$@"`, and exec `scripts/bootstrap.mjs` with `"$@"`.
-- [x] 1.2 Confirm the `set -u` path still handles an absent `--node-mirror` value and an empty passthrough list.
+- [x] 1.2 Confirm the `set -u` path still handles an absent `--node-mirror` value and an empty passthrough list; `test/bootstrap.test.mjs` asserts status 2 and `--node-mirror needs a value` for the absent value, and that a paired `--node-mirror URL` is consumed before the remaining words reach the entrypoint.
 
 ## 2. Guard the forwarding
 
