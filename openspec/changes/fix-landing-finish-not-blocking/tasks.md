@@ -18,4 +18,4 @@
 ## 4. Verify
 
 - [x] 4.1 Run `node --test test/pr-review-land.test.mjs`.
-- [x] 4.2 Run `/tmp/b3/gates.sh fix-landing-finish-not-blocking` on Node 24 after the implementation commit, and record the test summary and the coverage verdict.
+- [x] 4.2 Run `npm run verify` on Node 24 after the implementation commit, and record the test summary and the coverage verdict.
