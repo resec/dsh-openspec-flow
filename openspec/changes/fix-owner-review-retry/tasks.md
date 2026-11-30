@@ -3,6 +3,7 @@
 ## 1. Keep a pending removal tracked
 
 - [x] 1.1 Skip a tracked pull request whose `ownerReview` head is still recorded in `cleanupClosedPullRequests`, so a failed removal stays visible to reconcile.
+- [x] 1.2 Record the exception in a `pr-review-pipeline` delta that rewrites `Apply-state cleanup` and adds the scenario for the closed pull request whose label removal failed, replacing the earlier `skip_specs: true` justification.
 
 ## 2. Guard the retry
 

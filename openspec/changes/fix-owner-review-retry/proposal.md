@@ -18,7 +18,7 @@ None.
 
 ### Modified Capabilities
 
-None. `pr-review-pipeline` already requires that a label write failure "SHALL be retried by a later reconcile" and that reconcile inspects tracked pull requests, so this change sets `skip_specs: true`; only the cleanup scope was wrong.
+- `pr-review-pipeline`: "Apply-state cleanup" keeps an entry whose recorded `ownerReview` head still holds the label, and drops it once reconcile clears that field, with a scenario for the closed pull request whose removal failed. The existing requirement removes the checkout and entry unconditionally, so the exception needs a delta rather than a recorded deviation.
 
 ## Impact
 
