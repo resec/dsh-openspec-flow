@@ -310,8 +310,10 @@ test('the watch module falls back to fs.watch and the default debounce', () => {
 test('arming the watch unrefs the watcher and disarming still closes it', () => {
   const f = directFixture()
   const calls = []
+  const options = []
   let watcher
-  const factory = () => {
+  const factory = (dir, armOptions) => {
+    options.push(armOptions)
     watcher = {
       closed: false,
       unref() { calls.push('unref') },
@@ -323,6 +325,7 @@ test('arming the watch unrefs the watcher and disarming still closes it', () => 
     directory: f.directory, changeRoot: f.changeRoot, intent: 'intent', round: 1, hash: 'x',
     watchFactory: factory, debounceMs: 1, logger: { warn() {} },
   })
+  assert.deepEqual(options, [{ recursive: true, persistent: false }])
   assert.deepEqual(calls, ['unref'])
   disarmRoundWatch(f.directory)
   assert.equal(watcher.closed, true)
