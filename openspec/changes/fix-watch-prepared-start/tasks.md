@@ -4,6 +4,7 @@
 
 - [x] 1.1 Read the apply review record and set `resume` only when a round reviewed the prepared head's tree.
 - [x] 1.2 Emit a prepared head without a record for its first start, and keep a new head as a new round.
+- [x] 1.3 Replace `skip_specs` with a MODIFIED delta: the `Same-head idempotency and new-head rounds` requirement states the resume condition, and the `Unpublished head` scenario states that a round reviewed the tree and a new `Prepared head without a round` scenario covers the first start.
 
 ## 2. Document and guard
 
