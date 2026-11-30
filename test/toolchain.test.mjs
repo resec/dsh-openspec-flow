@@ -96,7 +96,10 @@ test('a changed pin or platform makes the record stale', () => {
   const root = makeRoot()
   writeRecord(root, buildRecord({ root, ...toolOptions(root) }))
   assert.equal(readRecord(root, { pnpmVersion: '9.0.0' }).state, 'stale')
-  assert.equal(readRecord(root, { platform: 'darwin' }).state, 'stale')
+  const otherPlatform = process.platform === 'darwin' ? 'linux' : 'darwin'
+  const result = readRecord(root, { platform: otherPlatform })
+  assert.equal(result.state, 'stale')
+  assert.match(result.reasons.join('\n'), new RegExp(`platform ${process.platform} is not ${otherPlatform}`, 'u'))
 })
 
 test('another worktree does not see this record', () => {
