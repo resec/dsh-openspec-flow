@@ -13,6 +13,6 @@
 
 ## 3. Verify
 
-- [x] 3.1 Run `node --test test/pr-review-watch.test.mjs`: 31 tests pass.
+- [x] 3.1 Run `node --test test/pr-review-watch.test.mjs`: 82 tests, 80 pass. The two failures read `/proc/<pid>/stat` and fail on macOS only; the CI runner is Linux.
 - [x] 3.2 Confirm the new assertions fail against the previous classification: setting `resume: true` again fails both the prepared-head start test and the new-head test.
-- [x] 3.3 Run `openspec validate fix-watch-prepared-start --strict`, `npm run openspec:check` and `npm run verify`.
+- [x] 3.3 Run `openspec validate fix-watch-prepared-start --strict`, `npm run openspec:check` and `npm run verify -- --base refs/remotes/origin/main`: 1848 tests, 1844 pass. The four failures are local-only: two read `/proc/<pid>/stat`, one asserts the record platform is not the running one, and one signal case passes 11/11 when run alone.
