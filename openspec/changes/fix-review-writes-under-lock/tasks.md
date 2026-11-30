@@ -22,5 +22,5 @@
 ## 4. Verify
 
 - [x] 4.1 Run `node --test test/review-write-lock.test.mjs`, `test/review-draft.test.mjs`, `test/review-apply.test.mjs`, `test/review-unit.test.mjs`, `test/review-model.test.mjs` and `test/policy.test.mjs`.
-- [x] 4.2 Run `npm run verify` on Node 24: 1469 pass, 0 fail; coverage line 98.64%, branch 93.76%, function 99.21%; new code 100.00% line and 100.00% branch.
-- [x] 4.3 Run `openspec validate fix-review-writes-under-lock --strict`, `npm run openspec:check`, `node scripts/check-requirement-length.mjs`, `node scripts/check-generated-skills.mjs` and `node scripts/check-pr-change.mjs` through `/tmp/b3/gates.sh`.
+- [x] 4.2 Run `npm run verify -- --base refs/remotes/origin/main` on Node 24: 1851 tests collected, 1847 pass on a macOS host; the four failures are platform-specific there (two `/proc`-based start-time cases, the recorded `platform: 'darwin'` and a concurrent `kill EPERM` in `run-signal`) and pass on the Linux CI; no coverage-gate violation.
+- [x] 4.3 Run `npx openspec validate fix-review-writes-under-lock --strict`, `npm run openspec:check`, `node scripts/check-requirement-length.mjs`, `node scripts/check-generated-skills.mjs` and `node scripts/check-pr-change.mjs`: all pass.
