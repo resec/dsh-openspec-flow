@@ -465,7 +465,11 @@ function removeLandingCheckout(root, entry) {
   if (ownsLandingWorktree(root, entry)) {
     spawnSync('git', ['-C', root, 'worktree', 'remove', '--force', checkout], { encoding: 'utf8' })
   } else if (existsSync(checkout)) {
-    if (gitMaybe(checkout, ['status', '--porcelain']) !== '') {
+    const status = gitMaybe(checkout, ['status', '--porcelain'])
+    if (status === undefined) {
+      throw new Error(`the previous landing checkout ${checkout} is not a readable git checkout; remove it by hand and retry`)
+    }
+    if (status !== '') {
       throw new Error(`the previous landing checkout ${checkout} has local changes; clean it and retry`)
     }
     git(checkout, ['switch', '--detach'])

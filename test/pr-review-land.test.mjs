@@ -853,6 +853,19 @@ test('prepare refuses a previous landing checkout with local changes', () => {
   assert.equal(existsSync(join(resolvePaths(root).worktrees, 'pr-12-land')), false)
 })
 
+test('abandon names an unreadable previous checkout instead of calling it dirty', () => {
+  const { root, remote } = makeRepo()
+  const { head } = addPullRequest(root, remote)
+  const stray = join(tempDir('dsh-pr-review-land-stray-'), 'pr-12')
+  mkdirSync(stray, { recursive: true })
+  saveLandings(root, {
+    schemaVersion: 1,
+    lands: { 12: { number: 12, change: 'widget', prHead: head, landingBranch: 'pr-land/12', worktree: stray, landingHead: head, phase: 'prepared', merged: false, mergedHead: null } },
+  })
+  assert.throws(() => abandonLanding({ root, number: 12, apply: true }), /not a readable git checkout/)
+  assert.equal(loadLandings(root).lands['12'].worktree, stray)
+})
+
 test('abandon drops a landing whose previous checkout is gone', () => {
   const { root, remote } = makeRepo()
   const { head, worktree } = addPullRequest(root, remote)
