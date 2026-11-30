@@ -9,5 +9,5 @@
 ## 2. Verify
 
 - [x] 2.1 Run `npx openspec validate docs-dead-owner-scenario --strict`.
-- [x] 2.2 Run `npm run openspec:check` (119 passed), `npm run check:requirement-length` (ok), `npm run check:pr` (ok).
+- [x] 2.2 Run `npm run openspec:check` (119 passed), `npm run check:requirement-length` (ok), `npm run check:pr -- --base 3f62ada8d256df9e3daf7d68ea56f3decdd6c195 --maintainer` (ok).
 - [x] 2.3 Run `npm run verify` (Node v24.22.2): 1431 pass, 0 fail, coverage 98.64% line / 93.70% branch / 99.21% function.
