@@ -8,6 +8,7 @@
 ## 2. Assert the existing-config scenario
 
 - [x] 2.1 Write a custom `openspec/config.yaml` before the second call and assert its bytes are unchanged afterwards.
+- [x] 2.2 Record `fake.stats.spawns` before the second call and assert it is unchanged afterwards, so an init that runs the CLI while keeping the config would fail.
 
 ## 3. Assert the read-only scenario
 

@@ -1085,9 +1085,11 @@ test('initializes an empty project without writing skills', async () => {
   writeFileSync(configPath, '# project config written by hand\ncontext: keep this text\n')
   const before = readFileSync(configPath)
 
+  const spawnsBeforeSecondInit = fake.stats.spawns
   const again = await call(fake, 'openspec_init', {})
   assert.equal(again.config, 'exists')
   assert.equal(again.reviewConfig, 'exists')
+  assert.equal(fake.stats.spawns, spawnsBeforeSecondInit, 'an existing config needs no CLI run')
   assert.deepEqual(readFileSync(configPath), before, 'an existing config.yaml is not rewritten')
   assert.equal(existsSync(join(root, '.dsh', 'skills')), false)
 })
