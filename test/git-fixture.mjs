@@ -10,19 +10,23 @@
 
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 /**
  * Run `git init` in a fixture root and assert the repository was created there.
  *
+ * A bare fixture is usually created at a path that does not exist yet, and
+ * `git -C` needs the directory, so the bare target is created first.
+ *
  * @param root - directory that must own the new repository.
  * @param args - arguments after `init`, such as `['-q', '-b', 'main']`.
  */
 export function initFixtureRepo(root, args = []) {
+  const bare = args.includes('--bare')
+  if (bare) mkdirSync(root, { recursive: true })
   const result = spawnSync('git', ['-C', root, 'init', ...args], { encoding: 'utf8' })
   assert.equal(result.status, 0, result.stderr)
-  const bare = args.includes('--bare')
   const marker = join(root, bare ? 'HEAD' : '.git')
   assert.ok(
     existsSync(marker) && (bare ? statSync(marker).isFile() : statSync(marker).isDirectory()),

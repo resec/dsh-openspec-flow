@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
+import { initFixtureRepo } from './git-fixture.mjs'
 
 import { offlineLandsPath } from '../scripts/landed-push-guard.mjs'
 
@@ -49,7 +50,7 @@ function write(root, path, text) {
  */
 function makeOfflineLand() {
   const root = mkdtempSync(join(tmpdir(), 'dsh-offline-land-'))
-  git(root, ['init', '-q', '-b', 'main'])
+  initFixtureRepo(root, ['-q', '-b', 'main'])
   git(root, ['config', 'user.email', 'test@example.com'])
   git(root, ['config', 'user.name', 'Test'])
   write(root, '.gitignore', '.cache/\n')
@@ -58,7 +59,7 @@ function makeOfflineLand() {
   git(root, ['commit', '-qm', 'initial'])
   const initial = git(root, ['rev-parse', 'HEAD'])
   const origin = join(root, '..', `${root.split('/').pop()}-origin.git`)
-  git(root, ['init', '--bare', '-q', origin])
+  initFixtureRepo(origin, ['--bare', '-q'])
   git(root, ['remote', 'add', 'origin', origin])
   git(root, ['push', '-q', '-u', 'origin', 'main'])
 

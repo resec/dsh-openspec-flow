@@ -7,7 +7,6 @@
  */
 
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -590,7 +589,7 @@ test('the route registers as one prefix and unregisters with the plugin', async 
 test('a project policy lists an extra entry and its pipeline', () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-openspec-extra-entry-'))
   try {
-    execFileSync('git', ['-C', root, 'init', '-q'])
+    initFixtureRepo(root, ['-q'])
     mkdirSync(join(root, 'openspec'), { recursive: true })
     const directory = reviewDirectory(root, null, 'demo')
     mkdirSync(directory, { recursive: true })
