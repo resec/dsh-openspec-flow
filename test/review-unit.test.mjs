@@ -141,6 +141,8 @@ test('a review key is unique per name', () => {
   assert.throws(() => reviewKey('a', 'b#c'), /must not contain '#'/)
   assert.throws(() => reviewKey(undefined, 'a\nb'), /control character/)
   assert.throws(() => reviewKey(undefined, 'a\u007fb'), /control character/)
+  assert.throws(() => reviewKey(undefined, 'a\u0085b'), /control character/)
+  assert.throws(() => reviewKey(undefined, 'a\u009fb'), /control character/)
   assert.equal(reviewKey('a-b', 'c'), 'a-b#c')
 })
 
