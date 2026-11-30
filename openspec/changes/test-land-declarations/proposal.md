@@ -4,9 +4,9 @@
 
 `openspec/specs/apply-worktree/spec.md` makes three promises about `openspec_apply_worktree action=land` that no test exercises through the tool:
 
-- "The merged tree differs" (`:440-443`) and "The main tree differs" (`:662-665`) promise that a post-fast-forward tree mismatch fails, archives nothing and never rewinds main. Only `assertLandedTree` is called directly by a unit test, so the in-flow guard at `lib/worktree/land.js:593` could be deleted without a failing test.
-- "Land does not push" (`:445-448`) has no assertion at all; a `git push` added to `finishLand` would go unnoticed.
-- "A retry does not write a second manifest" (`:478-481`) is only checked as "the manifest exists"; a second manifest file and a new commit on retry would go unnoticed.
+- "The merged tree differs" (`:445-448`) and "The main tree differs" (`:683-686`) promise that a post-fast-forward tree mismatch fails, archives nothing and never rewinds main. Only `assertLandedTree` is called directly by a unit test, so the in-flow guard at `lib/worktree/land.js:713` could be deleted without a failing test.
+- "Land does not push" (`:450-453`) has no assertion at all; a `git push` added to `finishLand` would go unnoticed.
+- "A retry does not write a second manifest" (`:488-491`) is only checked as "the manifest exists"; a second manifest file and a new commit on retry would go unnoticed.
 
 A regression in any of these keeps the suite green, so the declarations are unverified.
 
