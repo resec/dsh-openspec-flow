@@ -4,6 +4,7 @@
 
 - [x] 1.1 Remove the `reclaimDead` bypass from `acquireLock`, so a dead owner always fails with the recover hint.
 - [x] 1.2 Drop `reclaimDead: true` from both change-lock acquisitions in `createOrReuseApplyWorktree`.
+- [x] 1.3 Reword the lock contract in `docs/apply-worktree.md` so apply refuses a dead owner lock and only `action=recover` deletes it.
 
 ## 2. Guard the behavior
 
