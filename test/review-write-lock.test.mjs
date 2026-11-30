@@ -4,7 +4,10 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
+import { apply } from '../index.js'
+import { clearCache } from '../lib/cache.js'
 import { sha256 } from '../lib/review/store.js'
+import { createFakeContext } from './fake-context.mjs'
 import {
   CHANGE, call, cleanupFixtures, externalSetup, fixture, report, reviewDir, setup,
 } from './review-fixtures.mjs'
@@ -50,6 +53,20 @@ test('a draft start writes nothing before it holds the review lock', async () =>
   const policy = JSON.parse(readFileSync(policyFile(root), 'utf8'))
   assert.equal(policy.reviews.draft.enabled, true)
   assert.equal(existsSync(join(reviewDir(root), '.lock')), false)
+})
+
+test('a draft start whose policy build fails leaves no review directory', async () => {
+  const root = fixture()
+  clearCache()
+  const fake = createFakeContext({ cwd: root, modelSelection: null })
+  apply(fake.ctx, { timeoutMs: 30_000, reviews: { draft: { enabled: true } } })
+  await assert.rejects(
+    call(fake, 'openspec_review', {
+      action: 'start', change: CHANGE, intent: 'Add a theme selector.',
+    }),
+    /no current model is available/,
+  )
+  assert.equal(existsSync(reviewDir(root)), false, 'a refused first start leaves no directory')
 })
 
 test('a draft resume judges the intent only while it holds the review lock', async () => {
