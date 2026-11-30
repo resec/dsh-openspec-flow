@@ -276,6 +276,32 @@ test('an unreadable owner record is reclaimed instead of spinning past the deadl
   }
 })
 
+test('releasing the install lock moves it aside instead of deleting it in place', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-lock-release-'))
+  const lock = join(root, '.install.lock')
+  const handle = acquireInstallLockSync(lock, 'release', { timeoutMs: 1000 })
+  const renamed = []
+  const removed = []
+  try {
+    releaseInstallLock(handle, {
+      rename: (from, to) => {
+        renamed.push([from, to])
+        renameSync(from, to)
+      },
+      remove: (path, options) => {
+        removed.push(path)
+        rmSync(path, options)
+      },
+    })
+    assert.deepEqual(renamed.map(([from]) => from), [lock], 'the lock is moved aside in one step')
+    assert.equal(removed.includes(lock), false, 'the lock directory is never deleted in place')
+    assert.equal(existsSync(lock), false)
+    assert.equal(readdirSync(root).some((name) => name.startsWith('.install.lock.stale-')), false)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('acquiring the install lock publishes the owner with the lock directory', () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-lock-atomic-'))
   const lock = join(root, '.install.lock')
