@@ -909,7 +909,13 @@ export function hasReviewRound(root, change, head) {
   const local = `local#${change}`
   const name = names.includes(local) ? local : names.find((entry) => entry.split('@')[0].endsWith(`#${change}`))
   if (name === undefined) return false
-  const record = readJson(join(directory, name, 'apply-review.json'))
+  const recordFile = join(directory, name, 'apply-review.json')
+  let record
+  try {
+    record = readJson(recordFile)
+  } catch (error) {
+    throw new Error(`the apply review record ${recordFile} for ${change} is unreadable: ${error instanceof Error ? error.message : String(error)}`)
+  }
   const rounds = [
     ...(Array.isArray(record?.rounds) ? record.rounds : []),
     ...(Array.isArray(record?.extraRounds) ? record.extraRounds : []),
