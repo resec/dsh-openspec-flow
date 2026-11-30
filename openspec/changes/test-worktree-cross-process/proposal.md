@@ -11,7 +11,7 @@
 - `test/worktree-create.test.mjs`:
   - A child process reacquires a dead owner's free lock and the state's `lockToken`/`lockPid` are replaced with the child's.
   - While a child is blocked inside one worktree's session move, another change reuses its worktree and a third change creates a new one, neither taking a lifecycle lock.
-  - The three session-move tests now fail the move on a read-only target (a real `EACCES` from the Host's move), and assert the worktree, created branch, seal branch, seal ref, state, lock and cwd after the rollback.
+  - The three session-move tests now fail the move on a read-only target (a real `EACCES` from the Host's move), and assert the worktree, created branch, seal branch, seal ref, state, lock and the attempted session move after the rollback.
 
 ## Capabilities
 

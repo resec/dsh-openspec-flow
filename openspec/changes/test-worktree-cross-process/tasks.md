@@ -14,7 +14,7 @@
 ## 3. Real session-move failures
 
 - [x] 3.1 Replace the missing-agent setup in the three session-move tests with a Host whose move fails with `EACCES` on a read-only worktree.
-- [x] 3.2 Assert the worktree, created branch, seal branch, seal ref, state, lock and cwd after each rollback.
+- [x] 3.2 Assert the worktree, created branch, seal branch, seal ref, state, lock and the attempted session move after each rollback.
 
 ## 4. Verify
 
