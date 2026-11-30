@@ -9,6 +9,8 @@
 ## 2. Guard the behaviour
 
 - [x] 2.1 Add a test covering a missing and an unusable baseline in report mode.
+- [x] 2.2 Extend the test with an unparsable baseline that aborts report mode, enforce mode and an updating run.
+- [x] 2.3 State the non-fatal boundary in the `CONTRIBUTING.md` coverage section, so the document matches the gate.
 
 ## 3. Verify
 
