@@ -17,6 +17,7 @@
 ## 3. Document
 
 - [x] 3.1 Describe the guard per change in `docs/apply-worktree.md` and `docs/review.md`.
+- [x] 3.2 Add `specs/apply-worktree/spec.md` with the MODIFIED `Locks are acquired in one fixed order`: the refusal is scoped to the change the request names, another change's lock does not block, and an unnamed request is refused while any change lock is held. The scenario names are kept so archive does not drop them, and the new tests in 2.1–2.3 are the scenario proofs.
 
 ## 4. Verify
 

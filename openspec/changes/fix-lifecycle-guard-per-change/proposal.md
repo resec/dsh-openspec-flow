@@ -19,7 +19,7 @@ None.
 
 ### Modified Capabilities
 
-None. `apply-worktree` already requires it: "The change lock is scoped per change" says acquiring a change lock SHALL NOT block a different change's lock, and "Git apply is serialized per change" says the lifecycle lock covers removal, land and archive only. "Locks are acquired in one fixed order" exists so that a caller does not hand its own change lock over to the lifecycle lock; its "Reverse order is refused" scenario is read as the same change's lock. The implementation did not meet the per-change requirement, so this change sets `skip_specs: true`.
+`apply-worktree`: the requirement "Locks are acquired in one fixed order" is MODIFIED. It keeps the fixed acquisition order but narrows the refusal to the change the request names, states that another change's lock does not block the request, and keeps an unnamed request refused while the process holds any change lock in the common directory. The existing "Reverse order is refused" scenario is rewritten to name the same change and a scenario for the other-change pass and one for the unnamed request are added. "The change lock is scoped per change" and "Git apply is serialized per change" are unchanged and now agree with the code.
 
 ## Impact
 
@@ -27,4 +27,5 @@ None. `apply-worktree` already requires it: "The change lock is scoped per chang
 - `lib/tools/write.js`, `lib/worktree/land.js`: the lifecycle requests name their change.
 - `test/worktree-lock.test.mjs`, `test/review-serial.test.mjs`, `test/worktree-land.test.mjs`: guard, release, archive, land and remove cases.
 - `docs/apply-worktree.md`, `docs/review.md`: the guard is described per change.
+- `openspec/changes/fix-lifecycle-guard-per-change/specs/apply-worktree/spec.md`: the MODIFIED lock-order requirement and its scenarios.
 - No dependency, workflow, hook, coverage-baseline, `dist/` or `package.json` change.
