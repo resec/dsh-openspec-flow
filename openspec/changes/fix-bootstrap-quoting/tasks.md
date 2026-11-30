@@ -10,6 +10,7 @@
 - [x] 2.1 Assert in `test/bootstrap.test.mjs` that an argument with a space reaches the entrypoint as one word, before and after `--`.
 - [x] 2.2 Assert that `--playwright-host` keeps a value with a space in the same argument.
 - [x] 2.3 Confirm both tests fail with the previous `scripts/bootstrap.sh`.
+- [x] 2.4 Assert the pre-separator form `--playwright-host "https://mirror.example/a b" --bogus` as well, so the `*)` branch that must keep two consecutive words in order and keep the value bound is exercised; the test distinguishes splitting because a split value makes the stray word `b` the unknown option.
 
 ## 3. Verify
 

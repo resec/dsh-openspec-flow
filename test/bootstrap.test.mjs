@@ -323,6 +323,21 @@ test('the shell forwards an argument with spaces as one word', () => {
   }
 })
 
+test('the shell forwards a pre-separator option value without splitting it', () => {
+  const result = spawnSync(
+    'sh',
+    [
+      join(ROOT, 'scripts', 'bootstrap.sh'),
+      '--playwright-host',
+      'https://mirror.example/a b',
+      '--bogus',
+    ],
+    { encoding: 'utf8' },
+  )
+  assert.equal(result.status, 1, result.stderr)
+  assert.match(result.stderr, /unknown bootstrap option: --bogus/)
+})
+
 test('the shell keeps an option value with spaces in the same argument', () => {
   const result = spawnSync(
     'sh',
