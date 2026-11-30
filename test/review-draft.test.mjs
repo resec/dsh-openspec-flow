@@ -1181,6 +1181,7 @@ test('an abandoned draft review refuses dispositions, a report and an extension'
   assert.equal(readFileSync(file, 'utf8'), before)
   const status = await call(fake, 'openspec_review', { action: 'status', change: CHANGE })
   assert.equal(status.state, 'abandoned')
+  assert.equal(status.nextAction, 'openspec_new_change')
   const stored = await call(fake, 'openspec_review', { action: 'report', change: CHANGE })
   assert.equal(stored.state, 'abandoned')
   assert.equal(stored.report.verdict, 'changes-requested')

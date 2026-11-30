@@ -38,3 +38,4 @@ A record with state `abandoned` SHALL be closed. A finding `dispose` or `waive`,
 
 - **WHEN** the record is abandoned and `status`, `report` for a recorded round or the reviewer `read` is called
 - **THEN** the call is not refused for the abandonment and reports the abandoned state
+- **AND** `status` names `openspec_new_change` as the next action
