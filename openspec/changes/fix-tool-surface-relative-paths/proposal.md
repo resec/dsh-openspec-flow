@@ -33,6 +33,6 @@ None. `tool-surface` already requires this behavior in `Project-internal paths a
 - `lib/tools/worktree.js`: the land and remove result root and path projection.
 - `lib/tools/write.js`: the archive validation-failure result.
 - `lib/tools/shared.js`: one shared root resolver.
-- `test/worktree-inspect.test.mjs`, `test/worktree-land.test.mjs`, `test/apply-worktree.test.mjs`, `test/integration.test.mjs`, `test/apply-worktree-doc.test.mjs`.
+- `test/worktree-inspect.test.mjs`, `test/worktree-land.test.mjs`, `test/apply-worktree.test.mjs`, `test/integration.test.mjs`, `test/apply-worktree-doc.test.mjs`, `test/state-projections.test.mjs`.
 - `docs/apply-worktree.md`: the inspection, land and remove result shapes.
 - No dependency, hook, workflow, coverage-baseline or `dist/` change.
