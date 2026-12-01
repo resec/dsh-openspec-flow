@@ -18,13 +18,13 @@ The landing command SHALL keep a landing state keyed by pull request with the he
 
 #### Scenario: Main moved before merge
 
-- **WHEN** the base tip GitHub reports for the pull request (`baseRefOid`) differs from the recorded pre-merge main
-- **THEN** the command refuses without calling `gh pr merge`, records `failed` and asks for a fresh prepare and review
+- **WHEN** the `origin/main` the command fetches before merging differs from the recorded pre-merge main
+- **THEN** the command refuses without calling `gh pr merge`, records `failed` and asks for a fresh sync and review
 
-#### Scenario: The local tracking ref is stale
+#### Scenario: The reported base tip differs from the fetched main
 
-- **WHEN** the local `origin/main` was not fetched and still equals the recorded pre-merge main while GitHub reports a different base tip
-- **THEN** the command still refuses without merging
+- **WHEN** the fetched `origin/main` equals the recorded pre-merge main while the base tip GitHub reports for the pull request differs from it
+- **THEN** the command refuses without calling `gh pr merge` and names both commits
 
 #### Scenario: A pre-merge landing is abandoned
 
