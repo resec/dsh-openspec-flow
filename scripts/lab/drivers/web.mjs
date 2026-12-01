@@ -23,6 +23,9 @@ export async function loadPlaywright() {
 
 /**
  * Record console errors, uncaught page errors and failed requests for one page.
+ *
+ * A page error is kept in `pageErrors` only: the three lists are reported as
+ * separate counts, so counting it as a console error too would double it.
  * @param page - Playwright page.
  * @returns `{ errors, pageErrors, failures }`.
  */
@@ -34,9 +37,7 @@ export function watchPage(page) {
     if (message.type() === 'error') errors.push(message.text())
   })
   page.on('pageerror', (error) => {
-    const text = String(error)
-    errors.push(text)
-    pageErrors.push(text)
+    pageErrors.push(String(error))
   })
   page.on('requestfailed', (request) => failures.push(`${request.method()} ${request.url()}`))
   return { errors, pageErrors, failures }
