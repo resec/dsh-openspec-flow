@@ -24,5 +24,5 @@ None.
 
 - `scripts/pr-review-watch.mjs`: `cleanupClosedPullRequests` keeps the entry and removes the checkout and apply state of a PR with a recorded `ownerReview`.
 - `test/pr-review-owner-review.test.mjs`: one reconcile/cleanup/reconcile test.
-- `docs/pr-review.md`: the cleanup step names the kept entry.
-- No dependency, workflow, hook, coverage-baseline, `dist/` or spec change.
+- `docs/pr-review.md`: the cleanup step and the apply-state section state what the exception keeps.
+- No dependency, workflow, hook, coverage-baseline or `dist/` change; no direct main-spec edit, `openspec/specs/pr-review-pipeline/spec.md` gains the rewritten `Apply-state cleanup` requirement at archive.
