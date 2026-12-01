@@ -4,7 +4,7 @@
 
 ### Requirement: Apply-state cleanup
 
-The watch SHALL determine whether a tracked PR is closed or merged by querying its state, and SHALL remove the checkout and matching apply state before any merged-tree review. It SHALL provide an operator command that performs the same cleanup for a tracked change. It SHALL remove the entry only when the entry names that checkout and SHALL refuse otherwise. It SHALL keep an entry whose recorded `ownerReview` head still holds the label until reconcile clears it, and SHALL drop it then.
+The watch SHALL determine whether a tracked PR is closed or merged by querying its state, and SHALL remove the checkout and matching apply state before any merged-tree review. It SHALL provide an operator command that performs the same cleanup for a tracked change. It SHALL remove the entry only when the entry names that checkout and SHALL refuse otherwise. It SHALL keep only the watch entry of a tracked PR whose `ownerReview` head still holds the label, until reconcile clears that field.
 
 #### Scenario: Removing a closed PR checkout
 
@@ -14,7 +14,7 @@ The watch SHALL determine whether a tracked PR is closed or merged by querying i
 #### Scenario: A closed PR whose label removal failed
 
 - **WHEN** cleanup finds a closed tracked PR whose `ownerReview` head is still recorded
-- **THEN** it keeps the entry, the checkout and the matching apply state so the next reconcile retries the label removal
+- **THEN** it keeps the watch entry so the next reconcile retries the label removal, and still removes the checkout and the matching apply state
 
 #### Scenario: Merged before the final review
 
