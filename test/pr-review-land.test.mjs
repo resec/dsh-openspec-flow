@@ -1625,6 +1625,24 @@ test('candidates refuses a landing recorded blocked', () => {
   assert.match(result.refused[0].reason, /mergeable label/)
 })
 
+test('a tree-mismatch refusal names the forget recovery and never abandon', () => {
+  const { root, remote } = makeRepo()
+  const { head } = addPullRequest(root, remote)
+  const fake = fakeGh({
+    pr: JSON.parse(prJson(head)),
+    list: [{ number: 12, labels: [{ name: LANDING_LABEL }] }],
+  })
+  const lands = loadLandings(root)
+  lands.lands['12'] = { number: 12, change: 'add-theme', phase: 'tree-mismatch', error: 'merged tree differs' }
+  saveLandings(root, lands)
+  const result = listLandingCandidates({ root, gh: fake })
+  assert.deepEqual(result.candidates, [])
+  assert.equal(result.refused.length, 1)
+  assert.match(result.refused[0].reason, /tree-mismatch: merged tree differs/)
+  assert.match(result.refused[0].reason, /state --forget 12 --apply/)
+  assert.doesNotMatch(result.refused[0].reason, /abandon/)
+})
+
 test('candidates omits a review-failed landing and another unfinished landing', () => {
   const { root, remote } = makeRepo()
   const { head } = addPullRequest(root, remote)
