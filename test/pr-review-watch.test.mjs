@@ -265,6 +265,10 @@ test('checksGreen falls back from startedAt to createdAt', () => {
     { name: 'verify', workflowName: 'ci', conclusion: 'SUCCESS', createdAt: EARLIER },
     { name: 'verify', workflowName: 'ci', conclusion: 'FAILURE', createdAt: LATER },
   ]), false, 'the newest createdAt entry decides the group')
+  assert.equal(checksGreen([
+    { name: 'verify', workflowName: 'ci', conclusion: 'FAILURE', startedAt: LATER, createdAt: EARLIER },
+    { name: 'verify', workflowName: 'ci', conclusion: 'SUCCESS', startedAt: EARLIER, createdAt: LATER },
+  ]), false, 'createdAt does not decide the group when both entries carry startedAt')
 })
 
 test('checksGreen requires every entry of a group without a start time to succeed', () => {
