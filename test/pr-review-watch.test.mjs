@@ -288,6 +288,10 @@ test('checksGreen requires every entry that shares the latest start time to succ
     { name: 'verify', workflowName: 'ci', conclusion: 'FAILURE', startedAt: LATER },
   ]), false, 'one failed entry at the latest start time fails the group')
   assert.equal(checksGreen([
+    { name: 'verify', workflowName: 'ci', conclusion: 'FAILURE', startedAt: LATER },
+    { name: 'verify', workflowName: 'ci', conclusion: 'SUCCESS', startedAt: LATER },
+  ]), false, 'a same-time success listed after a failure does not collapse the tie')
+  assert.equal(checksGreen([
     { name: 'verify', workflowName: 'ci', conclusion: 'SUCCESS', startedAt: LATER },
     { name: 'verify', workflowName: 'ci', conclusion: 'SUCCESS', startedAt: LATER },
   ]), true, 'every entry at the latest start time succeeded')
