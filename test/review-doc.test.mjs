@@ -247,6 +247,18 @@ test('the review document scopes a reviewer waiver to the round it was approved 
   assert.match(row, /仍须结论为 `pass`/)
 })
 
+test('the review document scopes the readiness waiver to its round', () => {
+  const text = readFileSync(DOC_PATH, 'utf8')
+  const line = text.split('\n').find((entry) => entry.startsWith('就绪度（readiness）要求：'))
+  assert.ok(line, 'the document keeps the readiness paragraph')
+  assert.match(line, /豁免只跳过被豁免那一轮与那个对象上的“报告”检查/)
+  assert.match(line, /该轮仍须通过 verdict 检查/)
+  assert.match(line, /之后的轮次或改绑到新对象的同一轮须有自己的通过报告/)
+  assert.match(line, /覆盖缺口标记保留/)
+  assert.match(line, /没有轮次的旧豁免按覆盖每一轮处理/)
+  assert.doesNotMatch(line, /跳过“报告与 verdict”检查/)
+})
+
 test('the review document and README state the apply brief base scope', () => {
   const text = readFileSync(DOC_PATH, 'utf8')
   assert.match(text, /base tree/)
