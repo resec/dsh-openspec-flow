@@ -1108,6 +1108,40 @@ test('a user may waive the reviewer again for a later round', async () => {
   assert.equal(saved.state, 'passed')
 })
 
+test('an abandoned review reports the abandonment before the mode gates', async () => {
+  // The tool must not answer an abandoned record with "this action belongs to
+  // the other mode": the mode gate would point the model at an action the same
+  // change then refuses, which is the dead end the change exists to remove.
+  const refusal = /draft review was abandoned; start a new change or remove its review record/
+
+  const reviewerRoot = fixture()
+  const reviewerMode = externalSetup(reviewerRoot)
+  await call(reviewerMode.fake, 'openspec_review', {
+    action: 'start', change: CHANGE, intent: 'Add a theme selector.',
+  })
+  await call(reviewerMode.fake, 'openspec_review', {
+    action: 'abandon', change: CHANGE, reason: 'superseded',
+  })
+  await assert.rejects(
+    call(reviewerMode.fake, 'openspec_review', { action: 'self-report', change: CHANGE, report: report() }),
+    refusal,
+  )
+
+  const selfRoot = fixture()
+  const selfMode = setup(selfRoot)
+  await call(selfMode, 'openspec_review', {
+    action: 'start', change: CHANGE, intent: 'Add a theme selector.',
+  })
+  await call(selfMode, 'openspec_review', { action: 'abandon', change: CHANGE, reason: 'superseded' })
+  for (const args of [
+    { action: 'retry' },
+    { action: 'replace', reason: 'stuck' },
+    { action: 'waive-reviewer', waiver: 'accepted', approvedBy: 'user' },
+  ]) {
+    await assert.rejects(call(selfMode, 'openspec_review', { change: CHANGE, review: 'draft', ...args }), refusal)
+  }
+})
+
 test('the reviewer preset is read-only and exported as a subpath', () => {
   const patch = readFileSync(new URL('../cordis.patch.yml', import.meta.url), 'utf8')
   assert.match(patch, /id: preset-openspec-reviewer/)
