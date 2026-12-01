@@ -37,7 +37,7 @@ function repository(change = 'demo') {
   git(root, ['config', 'user.name', 'Test'])
   mkdirSync(join(root, 'openspec', 'changes', change), { recursive: true })
   writeFileSync(join(root, 'openspec', 'changes', change, 'tasks.md'), '# Tasks\n\n- [ ] 1.1 Do it\n')
-  writeFileSync(join(root, '.gitignore'), '.cache/\nnode_modules/\n')
+  writeFileSync(join(root, '.gitignore'), 'node_modules/\n')
   writeFileSync(join(root, 'package.json'), '{"engines":{"node":">=24.9.0"}}\n')
   writeFileSync(join(root, 'package-lock.json'), '{"lockfileVersion":3,"packages":{}}\n')
   writeFileSync(join(root, 'coverage.baseline.json'), '{"node":{"version":"v24.22.2"}}\n')
@@ -282,6 +282,7 @@ test('a missing exclude file is created', async () => {
     agent: { id: 'exclude-test' }, signal: new AbortController().signal,
   })
   assert.match(readFileSync(join(root, '.git', 'info', 'exclude'), 'utf8'), /worktrees/)
+  assert.equal(git(root, ['status', '--porcelain']), '', 'the exclude keeps the checkout out of status')
 })
 
 test('a Host without a directory setter refuses before publishing state', async () => {
@@ -564,6 +565,10 @@ test('reuse skips a current record and prepares a stale one', async () => {
     signal: new AbortController().signal,
     prepareEnvironment: async () => { calls.push('first') },
   })
+  // The toolchain cache is dirt unless the repository ignores it, so this case
+  // ignores it explicitly instead of relying on the shared fixture.
+  const excludeFile = join(root, '.git', 'info', 'exclude')
+  writeFileSync(excludeFile, `${readFileSync(excludeFile, 'utf8')}.cache/\n`)
   const toolchainDir = join(first.worktree, '.cache', 'toolchain')
   mkdirSync(toolchainDir, { recursive: true })
   const node = join(toolchainDir, 'node')
