@@ -532,6 +532,36 @@ test('merge re-checks every landing gate after reviewed and never calls gh', () 
   }
 })
 
+test('merge refuses a prepared landing and a review record that does not match', () => {
+  const { root, remote } = makeRepo()
+  try {
+    const { head } = addPullRequest(root, remote)
+    const prepared = prepareLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: JSON.parse(prJson(head)) }) })
+    const tree = git(prepared.worktree, ['rev-parse', 'HEAD^{tree}'])
+    const unprepared = fakeGh({ pr: JSON.parse(prJson(head)) })
+    assert.throws(() => mergeLanding({ root, number: 12, apply: true, gh: unprepared }), /not reviewed/)
+    assert.equal(mergeCalls(unprepared).length, 0)
+    assert.equal(loadLandings(root).lands['12'].phase, 'prepared')
+    reviewRecord(root, tree)
+    reviewedLanding({ root, number: 12, apply: true })
+    reviewRecord(root, tree, 'in-review')
+    const pending = fakeGh({ pr: JSON.parse(prJson(head)) })
+    assert.throws(
+      () => mergeLanding({ root, number: 12, apply: true, gh: pending }),
+      /the pr review state is in-review, not passed/,
+    )
+    assert.equal(mergeCalls(pending).length, 0)
+    assert.equal(loadLandings(root).lands['12'].phase, 'reviewed')
+    reviewRecord(root, 'f'.repeat(40))
+    const mismatched = fakeGh({ pr: JSON.parse(prJson(head)) })
+    assert.throws(() => mergeLanding({ root, number: 12, apply: true, gh: mismatched }), /does not match/)
+    assert.equal(mergeCalls(mismatched).length, 0)
+    assert.equal(loadLandings(root).lands['12'].phase, 'reviewed')
+  } finally {
+    cleanup(root, remote)
+  }
+})
+
 test('merge calls gh pr merge with exactly --rebase', () => {
   const { root, remote } = makeRepo()
   try {
