@@ -92,6 +92,8 @@ reviewer 侧只有三个动作：`read`（读 brief、按 `round` 读历史报�
 
 策略记录 `schemaVersion: 4`。更早的 policy 按 `draft` = directory、`apply` = tree 与默认 pipeline 只读兼容读取，读取本身不重写文件；缺少某个入口段或 `pipeline` 时，只有首次 `start` 或 `resume` 且调用提供 `configPath` 才补写一次：补写记录 `schemaVersion: 4` 与新增入口的 `object`，不补 `source`，也不给已有旧段补 `object`；之后再次传入 `configPath` 不再补写。`schemaVersion: 1` 的记录按只读兼容读取，不会被改写以补 `source`。修改 `openspec/reviews.json` 只影响之后新建的变更，没有重新锁定入口。
 
+draft review 的首次 `start` 与 `resume` 的这次补写都在该 change 的评审目录锁内完成：锁被其他写入持有时，调用直接报告持有者与锁路径，不会先写 `policy.json`。draft `resume` 的意图校验与 draft `self-report` 的当前对象哈希同样在锁内读取并重算，所以比较的哈希与随后写入的记录来自同一份持锁状态。apply review 的 `start` 与 `resume` 仍在进入评审目录锁之前补写 `policy.json`（未带 apply 段的旧策略会先迁移），`replace` 迁移 `reviewerModel` 也在锁外。
+
 ## 报告与 finding
 
 draft 与 apply brief 的 `## Report` 块由同一渲染器按当前轮生成：finding id 必须匹配 `R<round>-NN`；`verifications` 状态取 `verified-fixed`、`verified-deferred`、`verified-rejected`、`still-open`、`regressed`，首轮为空，后续轮只引用本轮开始前已记录的 finding；report 的 `axis` 取下文枚举，brief 的 `## Axes` 标题只是评审提示。
