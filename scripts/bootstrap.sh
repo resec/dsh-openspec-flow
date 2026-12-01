@@ -222,7 +222,6 @@ while [ "$pending" -gt 0 ]; do
       ;;
     --deps-only)
       DEPS_ONLY=1
-      shift
       ;;
     *)
       set -- "$@" "$arg"
