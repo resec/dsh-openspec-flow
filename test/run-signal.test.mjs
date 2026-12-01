@@ -37,6 +37,13 @@ function kill(pid) {
   }
 }
 
+/** Build an error carrying a system error code. */
+function sysError(code) {
+  const error = new Error(`kill ${code}`)
+  error.code = code
+  return error
+}
+
 /** Poll until a predicate holds or the bound expires. */
 async function waitUntil(predicate, timeoutMs = 3000) {
   const deadline = Date.now() + timeoutMs
@@ -199,6 +206,69 @@ test('stopRunChild tolerates a group that is already gone', async () => {
   await stopRunChild(child)
   await stopRunChild(undefined)
   assert.equal(alive(child.pid), false)
+})
+
+test('stopRunChild waits out a group that answers EPERM until the reap', async () => {
+  const calls = []
+  let probes = 0
+  const killGroup = (pid, signal) => {
+    calls.push([pid, signal])
+    if (signal === 'SIGKILL') return true
+    probes += 1
+    throw sysError(probes === 1 ? 'EPERM' : 'ESRCH')
+  }
+  await stopRunChild({ pid: 4242 }, 'linux', killGroup)
+  assert.deepEqual(calls, [
+    [-4242, 'SIGKILL'],
+    [-4242, 0],
+    [-4242, 0],
+  ])
+  assert.equal(probes, 2, 'the second probe follows the reap')
+})
+
+test('stopRunChild waits when the group SIGKILL answers EPERM', async () => {
+  const calls = []
+  const killGroup = (pid, signal) => {
+    calls.push([pid, signal])
+    if (signal === 'SIGKILL') throw sysError('EPERM')
+    throw sysError('ESRCH')
+  }
+  await stopRunChild({ pid: 4243 }, 'linux', killGroup)
+  assert.deepEqual(calls, [
+    [-4243, 'SIGKILL'],
+    [-4243, 0],
+  ])
+})
+
+test('stopRunChild returns at the bound when the poll keeps answering EPERM', async () => {
+  let probes = 0
+  const killGroup = (pid, signal) => {
+    if (signal === 'SIGKILL') return true
+    probes += 1
+    if (probes > 500) throw new Error('the poll never checked its bound')
+    throw sysError('EPERM')
+  }
+  const started = Date.now()
+  await stopRunChild({ pid: 4244 }, 'linux', killGroup)
+  const elapsed = Date.now() - started
+  assert.ok(elapsed >= 200, `the stop waited at least the bound, got ${elapsed} ms`)
+  assert.ok(elapsed < 5000, `the stop did not hang, got ${elapsed} ms`)
+  assert.ok(probes > 1, `the stop probed more than once, got ${probes}`)
+  assert.ok(probes < 500, `the stop did not spin, got ${probes} probes`)
+})
+
+test('stopRunChild raises an error other than EPERM or ESRCH', async () => {
+  const failing = () => {
+    throw sysError('EACCES')
+  }
+  await assert.rejects(stopRunChild({ pid: 4245 }, 'linux', failing), /kill EACCES/)
+  await assert.rejects(
+    stopRunChild({ pid: 4246 }, 'linux', (pid, signal) => {
+      if (signal === 'SIGKILL') return true
+      throw sysError('EACCES')
+    }),
+    /kill EACCES/,
+  )
 })
 
 test('finishRun stops before it removes the root', async () => {

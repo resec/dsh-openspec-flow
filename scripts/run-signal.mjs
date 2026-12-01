@@ -80,12 +80,16 @@ export function signalRunChild(child, signal, platform = process.platform) {
  *
  * The wait is bounded so an unreaped process cannot hold the entrypoint. A
  * group that is already gone, and a child that never spawned, are not errors.
+ * On macOS a group whose members have exited but are not yet reaped answers
+ * `EPERM` to a group probe, so that answer is treated as "the group still
+ * exists" and polled until the reap turns it into `ESRCH`.
  *
  * @param child - the runner started by {@link spawnRunChild}, or undefined.
  * @param platform - a `process.platform` value.
+ * @param kill - the signal operation, injectable for tests.
  * @returns a promise that settles once the group is gone or the bound expires.
  */
-export async function stopRunChild(child, platform = process.platform) {
+export async function stopRunChild(child, platform = process.platform, kill = process.kill) {
   if (child === undefined || child.pid === undefined) return
   if (!usesProcessGroup(platform)) {
     try {
@@ -96,18 +100,18 @@ export async function stopRunChild(child, platform = process.platform) {
     return
   }
   try {
-    process.kill(-child.pid, 'SIGKILL')
+    kill(-child.pid, 'SIGKILL')
   } catch (error) {
     if (error.code === 'ESRCH') return
-    throw error
+    if (error.code !== 'EPERM') throw error
   }
   const deadline = Date.now() + STOP_BOUND_MS
   for (;;) {
     try {
-      process.kill(-child.pid, 0)
+      kill(-child.pid, 0)
     } catch (error) {
       if (error.code === 'ESRCH') return
-      throw error
+      if (error.code !== 'EPERM') throw error
     }
     if (Date.now() >= deadline) return
     await new Promise((resolve) => setTimeout(resolve, STOP_POLL_MS))
