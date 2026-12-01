@@ -280,8 +280,11 @@ Run the PR review watch for this repository in this fixed session:
      and finish <n> --apply --session <scheduled-session>, then stop. When the
      archive commit already exists, run archive <n> --commit <sha> --apply
      --session <scheduled-session> instead.
-   - archive-failed: read the recorded error, fix the cause, then repeat the
-     archive-pending action, then stop. Do not merge again.
+   - archive-failed: read the recorded error and fix the cause, then run
+     archive <n> --apply (or archive <n> --commit <sha> --apply when the
+     archive commit exists) again; run openspec_archive first only when that
+     command reports the change is still active. Then push and finish as in
+     archive-pending, then stop. Do not merge again.
    - archived: push main first with git push origin main, which is a no-op
      when it is already pushed, then run
      node scripts/pr-review-land.mjs push <n> --apply

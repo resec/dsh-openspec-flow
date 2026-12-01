@@ -282,6 +282,9 @@ test('landing documentation names the label, candidates, resume and every phase'
   assert.match(archived, /finish <n> --apply/, 'archived finishes the landing in the same run')
   const pushPending = prompt.slice(prompt.indexOf('   - push-pending:'), prompt.indexOf('   - pushed:'))
   assert.match(pushPending, /finish <n> --apply/, 'push-pending finishes the landing in the same run')
+  const archiveFailed = prompt.slice(prompt.indexOf('   - archive-failed:'), prompt.indexOf('   - archived:'))
+  assert.match(archiveFailed, /archive <n> --apply/, 'archive-failed retries the archive command first')
+  assert.match(archiveFailed, /only when that\s+command reports the change is still active/u, 'archive-failed archives the change only while it is active')
 })
 
 test('the prerequisites name the main-worktree landing and the advisory label', () => {
