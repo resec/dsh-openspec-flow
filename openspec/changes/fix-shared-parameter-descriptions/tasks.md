@@ -4,6 +4,7 @@
 
 - [x] 1.1 Describe `change` as `Change name.` on `openspec_inspect`, `openspec_apply_next`, `openspec_mark_task_done`, `openspec_archive`, `openspec_review` and `openspec_apply_worktree`.
 - [x] 1.2 Remove the store usage sentence from the `openspec_inspect` and `openspec_store_list` descriptions, keeping `Registered store id.` on the parameter.
+- [x] 1.3 Describe `review` and `report` the same way on `openspec_review` and `openspec_reviewer`, which the wider walk now compares.
 
 ## 2. Guard the surface
 
