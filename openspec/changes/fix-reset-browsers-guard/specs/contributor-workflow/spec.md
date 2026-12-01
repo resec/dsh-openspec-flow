@@ -6,7 +6,7 @@
 
 Bootstrap SHALL refuse `--reset-browsers` before deleting anything when the resolved browser directory is not a browser cache below `.cache` in the checkout or in the main worktree, including the repository root and `PLAYWRIGHT_BROWSERS_PATH` pointing elsewhere, and SHALL name the path, the reason and the explicit cleanup step. It SHALL leave the refused directory and its browsers untouched and SHALL exit nonzero.
 
-#### Scenario: A shared browser path is refused
+#### Scenario: A browser path outside the caches is refused
 
 - **WHEN** bootstrap runs with `--reset-browsers` and `PLAYWRIGHT_BROWSERS_PATH` names a directory outside the repository's caches
 - **THEN** it exits nonzero
@@ -59,8 +59,8 @@ Bootstrap SHALL accept `--playwright-host URL` and pass it to the Chromium insta
 - **THEN** it exits nonzero
 - **AND** the message names the conflicting options
 
-#### Scenario: An explicit browser cache path is reset
+#### Scenario: An explicit shared browser path is reset
 
-- **WHEN** bootstrap runs with `--reset-browsers` and `PLAYWRIGHT_BROWSERS_PATH` names a browser cache inside the repository
+- **WHEN** bootstrap runs with `--reset-browsers` and `PLAYWRIGHT_BROWSERS_PATH` names the repository's shared browser bucket
 - **THEN** it removes that resolved directory before installing
-- **AND** it leaves the other browser caches alone
+- **AND** it leaves the default `.cache/lab/pw-browsers` directory alone
