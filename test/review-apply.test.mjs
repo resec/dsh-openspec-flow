@@ -84,13 +84,7 @@ test('new change locks a policy and ignores later settings', async () => {
   })
 })
 
-// The locked policy enables the apply review, so the archive gate must still
-// refuse while that review has not started. This assertion fails on the
-// current implementation because the gate reads the current settings; it stays
-// a todo until #45 decides whether later settings may unlock a locked policy.
-test('a locked apply policy still gates archive after the settings disable it', {
-  todo: 'depends on the direction in issue #45',
-}, async () => {
+test('a locked apply policy keeps gating archive after the settings disable it', async () => {
   const { root, run } = gitFixture()
   const fake = setup(root, {
     draft: { enabled: false },
@@ -109,15 +103,26 @@ test('a locked apply policy still gates archive after the settings disable it', 
     reviews: { draft: { enabled: false }, apply: { enabled: false } },
     worktree: { enabled: false },
   })
-  const policy = JSON.parse(readFileSync(
-    join(reviewDirectory(root, undefined, 'add-light-mode'), 'policy.json'),
-    'utf8',
-  ))
-  assert.equal(policy.reviews.apply.enabled, true)
+  const policyPath = join(reviewDirectory(root, undefined, 'add-light-mode'), 'policy.json')
+  assert.equal(JSON.parse(readFileSync(policyPath, 'utf8')).reviews.apply.enabled, true)
+
+  // The locked policy still enables the apply review, so the archive is refused
+  // for that reason and the change stays in place.
   await assert.rejects(
     () => call(fake, 'openspec_archive', { change: 'add-light-mode' }),
     /apply review has not started/,
   )
+  assert.equal(existsSync(join(root, 'openspec', 'changes', 'add-light-mode')), true)
+
+  // Releasing the gate in the locked policy is the only change, and the same
+  // archive then goes through, so the refusal above came from that policy and
+  // not from a validation, lifecycle or dirt check.
+  const released = JSON.parse(readFileSync(policyPath, 'utf8'))
+  released.reviews.apply.enabled = false
+  writeFileSync(policyPath, `${JSON.stringify(released, null, 2)}\n`)
+  const archived = await call(fake, 'openspec_archive', { change: 'add-light-mode' })
+  assert.equal(archived.archived, true)
+  assert.equal(existsSync(join(root, 'openspec', 'changes', 'add-light-mode')), false)
 })
 
 test('a no-git project locks apply review off even when settings enable it', async () => {
