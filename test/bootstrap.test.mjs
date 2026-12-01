@@ -603,7 +603,7 @@ test('bootstrap resolves the explicit or default browser path', () => {
 
 test('the browser step forwards --playwright-host to the installer', () => {
   const root = mkdtempSync(join(tmpdir(), 'bootstrap-host-'))
-  const browsers = join(root, 'pw-browsers')
+  const browsers = join(root, '.cache', 'pw-browsers')
   let seen
   try {
     runBrowserStep(
@@ -625,7 +625,7 @@ test('the browser step forwards --playwright-host to the installer', () => {
 
 test('the bootstrap browser step contends on the same shared lock', () => {
   const root = mkdtempSync(join(tmpdir(), 'bootstrap-lock-'))
-  const browsers = join(root, 'pw-browsers')
+  const browsers = join(root, '.cache', 'pw-browsers')
   const marker = join(browsers, 'chrome', 'chrome')
   let installs = 0
   mkdirSync(join(browsers, 'chrome'), { recursive: true })
