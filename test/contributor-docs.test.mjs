@@ -48,15 +48,16 @@ const NODE_MAJOR_CUES = [
 /**
  * Drop lines that describe the environment a measurement was taken in.
  *
- * A measured Node patch or an older CLI used for a past benchmark is a record
- * of that run, not a statement of the supported baseline.
+ * A measured Node patch, or an older CLI used for a past benchmark or a
+ * re-measurement, is a record of that run, not a statement of the supported
+ * baseline.
  * @param markdown - document contents.
  * @returns the remaining lines.
  */
 function versionClaims(markdown) {
   return markdown
     .split('\n')
-    .filter((line) => !/测得|实测|measured/i.test(line))
+    .filter((line) => !/测得|实测|复测|measured/i.test(line))
     .join('\n')
 }
 
