@@ -1254,6 +1254,12 @@ Every directory entry's review SHALL check every delta requirement description a
 - **THEN** the length gate runs before the round opens
 - **AND** a blocking result refuses the round
 
+#### Scenario: Lengths are counted in UTF-16 code units
+
+- **WHEN** the gate measures an ADDED or MODIFIED requirement description
+- **THEN** it counts UTF-16 code units
+- **AND** a character outside the Basic Multilingual Plane counts as two
+
 ### Requirement: Plan-change waiver paths are normalized
 
 A plan-change waiver's `files` SHALL be normalized to POSIX paths relative to the change directory. Change-relative, project-relative and absolute paths under the change directory SHALL be accepted; an entry SHALL be refused when it escapes the change directory (a `..` path, an absolute path outside it, or a project-relative `openspec/` path outside it) or names another change. Start and resume SHALL compare the normalized set, and repeated waivers SHALL normalize before merging.
