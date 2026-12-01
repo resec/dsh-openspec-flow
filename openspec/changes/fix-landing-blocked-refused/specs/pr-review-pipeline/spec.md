@@ -8,7 +8,7 @@
 
 #### Scenario: Eligible labeled pull request
 
-- **WHEN** an open pull request carries `mergeable`, its watch entry records the current head as `commented`, every candidate gate passes, no other landing is unfinished and its own landing is not in the `review-failed` phase
+- **WHEN** an open pull request carries `mergeable`, its watch entry records the current head as `commented`, every candidate gate passes, no other landing is unfinished and its own landing is not in a stopped phase
 - **THEN** `candidates` lists it with its number, head, change, base, behind-main state and same-repository flag
 
 #### Scenario: Behind same-repository candidate
