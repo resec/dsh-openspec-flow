@@ -23,6 +23,7 @@ const CLI_VERSION_CUES = [
   /OpenSpec (\d+\.\d+\.\d+)/g,
   /openspec@(\d+\.\d+\.\d+)/g,
   /OpenSpec\/blob\/v(\d+\.\d+\.\d+)/g,
+  /\btag v(\d+\.\d+\.\d+)\b/g,
   /精确版本 `(\d+\.\d+\.\d+)`/g,
   /`version` 为 `(\d+\.\d+\.\d+)`/g,
   /`@fission-ai\/openspec` (\d+\.\d+\.\d+)/g,
@@ -240,16 +241,34 @@ test('AGENTS.md excludes local pull requests from the scheduled watch', () => {
   assert.match(AGENTS, /never reviews, prepares, comments on, retargets, lands or merges it/)
 })
 
-test('README and AGENTS state the pinned CLI version', () => {
-  const pinned = MANIFEST.dependencies['@fission-ai/openspec']
-  assert.match(pinned, /^\d+\.\d+\.\d+$/)
-  for (const [name, markdown] of VERSION_DOCS) {
+/**
+ * Compare every CLI version literal in the documents with the pin.
+ * @param docs - document name and contents pairs.
+ * @param pinned - the pinned version.
+ */
+function assertCliVersions(docs, pinned) {
+  for (const [name, markdown] of docs) {
     const stated = captures(versionClaims(markdown), CLI_VERSION_CUES)
     assert.ok(stated.length > 0, `${name} must state the OpenSpec CLI version`)
     for (const version of stated) {
       assert.equal(version, pinned, `${name} states OpenSpec ${version}; package.json pins ${pinned}`)
     }
   }
+}
+
+test('README and AGENTS state the pinned CLI version', () => {
+  const pinned = MANIFEST.dependencies['@fission-ai/openspec']
+  assert.match(pinned, /^\d+\.\d+\.\d+$/)
+  assertCliVersions(VERSION_DOCS, pinned)
+})
+
+test('a stale version label fails on the document that states it', () => {
+  const pinned = MANIFEST.dependencies['@fission-ai/openspec']
+  const staleTag = README.replaceAll(`tag v${pinned}`, 'tag v1.2.3')
+  assert.notEqual(staleTag, README, 'README.md must carry a visible tag label to drift')
+  assert.throws(() => assertCliVersions([['README.md', staleTag]], pinned), /README\.md states OpenSpec 1\.2\.3/)
+  const staleProse = AGENTS.replace(`\`@fission-ai/openspec\` ${pinned}`, '`@fission-ai/openspec` 1.2.3')
+  assert.throws(() => assertCliVersions([['AGENTS.md', staleProse]], pinned), /AGENTS\.md states OpenSpec 1\.2\.3/)
 })
 
 test('README and AGENTS state the primary Node major', () => {

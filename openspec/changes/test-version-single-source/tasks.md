@@ -6,7 +6,7 @@
 
 ## 2. Bind the documentation literals
 
-- [x] 2.1 Scan `README.md` and `AGENTS.md` for every CLI version and Node major literal and compare each with `package.json` and `coverage.config.json`.
+- [x] 2.1 Scan `README.md` and `AGENTS.md` for every CLI version literal, including the visible `tag vX.Y.Z` labels, and compare each with `package.json`.
 - [x] 2.2 Compare the `engines.node` range in `README.md` with `package.json`.
 - [x] 2.3 Update the CLI upgrade guide so it no longer tells maintainers to edit the derived assertion.
 
