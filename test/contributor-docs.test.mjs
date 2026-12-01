@@ -29,6 +29,13 @@ const CLI_VERSION_CUES = [
   /`@fission-ai\/openspec` (\d+\.\d+\.\d+)/g,
 ]
 
+/** Documents that restate the Node baseline or the engines range. */
+const NODE_DOCS = [
+  ['README.md', README],
+  ['AGENTS.md', AGENTS],
+  ['CONTRIBUTING.md', CONTRIBUTING],
+]
+
 /** Phrases that introduce the primary Node major. */
 const NODE_MAJOR_CUES = [
   /Node (\d{1,2})(?:\.\d+){0,2}/g,
@@ -271,16 +278,13 @@ test('a stale version label fails on the document that states it', () => {
   assert.throws(() => assertCliVersions([['AGENTS.md', staleProse]], pinned), /AGENTS\.md states OpenSpec 1\.2\.3/)
 })
 
-test('README and AGENTS state the primary Node major', () => {
-  const major = CONFIG.primaryNodeMajor
-  const rangeMajor = /^>=(\d+)\./.exec(MANIFEST.engines.node)
-  assert.ok(rangeMajor, 'package.json engines.node must be a >= range')
-  assert.equal(
-    Number(rangeMajor[1]),
-    major,
-    'coverage.config.json primaryNodeMajor must match the engines.node major',
-  )
-  for (const [name, markdown] of VERSION_DOCS) {
+/**
+ * Compare every Node major literal in the documents with the configured major.
+ * @param docs - document name and contents pairs.
+ * @param major - the primary Node major.
+ */
+function assertNodeMajors(docs, major) {
+  for (const [name, markdown] of docs) {
     const stated = captures(versionClaims(markdown), NODE_MAJOR_CUES)
     assert.ok(stated.length > 0, `${name} must state the primary Node major`)
     for (const found of stated) {
@@ -291,17 +295,31 @@ test('README and AGENTS state the primary Node major', () => {
       )
     }
   }
+}
+
+test('README, AGENTS and CONTRIBUTING state the primary Node major', () => {
+  const major = CONFIG.primaryNodeMajor
+  const rangeMajor = /^>=(\d+)\./.exec(MANIFEST.engines.node)
+  assert.ok(rangeMajor, 'package.json engines.node must be a >= range')
+  assert.equal(
+    Number(rangeMajor[1]),
+    major,
+    'coverage.config.json primaryNodeMajor must match the engines.node major',
+  )
+  assertNodeMajors(NODE_DOCS, major)
 })
 
-test('README states the engines.node range', () => {
-  const stated = captures(versionClaims(README), [/>=\s*(\d+\.\d+\.\d+)/g])
-  assert.ok(stated.length > 0, 'README.md must state the engines.node range')
-  for (const range of stated) {
-    assert.equal(
-      `>=${range}`,
-      MANIFEST.engines.node,
-      `README.md states >=${range}; package.json requires ${MANIFEST.engines.node}`,
-    )
+test('README and CONTRIBUTING state the engines.node range', () => {
+  for (const [name, markdown] of [['README.md', README], ['CONTRIBUTING.md', CONTRIBUTING]]) {
+    const stated = captures(versionClaims(markdown), [/>=\s*(\d+\.\d+\.\d+)/g])
+    assert.ok(stated.length > 0, `${name} must state the engines.node range`)
+    for (const range of stated) {
+      assert.equal(
+        `>=${range}`,
+        MANIFEST.engines.node,
+        `${name} states >=${range}; package.json requires ${MANIFEST.engines.node}`,
+      )
+    }
   }
 })
 
