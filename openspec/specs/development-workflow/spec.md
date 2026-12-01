@@ -885,21 +885,6 @@ The repository SHALL keep review round numbers, extra-round tokens, finding ids,
 - **THEN** the rewrite follows `Repository content and history exclude host paths`
 - **AND** this requirement does not block it
 
-### Requirement: Labeled pull-request landing
-
-The landing command SHALL merge a labeled external pull request with `gh pr merge --rebase`, and the session SHALL archive on main only when the merged tree equals the reviewed tree. It SHALL NOT archive a change whose reviewed tree differs from the merged tree.
-
-#### Scenario: A labeled pull request lands
-
-- **WHEN** the `mergeable` label is present and the final review is ready
-- **THEN** the landing command merges with `gh pr merge --rebase` and the session archives on main after the tree matches
-
-#### Scenario: The merged tree differs
-
-- **WHEN** the merged tree differs from the reviewed tree
-- **THEN** the PR checkout and its apply state are removed first
-- **AND** the maintainer runs another apply review on the merged tree before archive
-
 ### Requirement: In-process CLI calls await asynchronous command completion
 
 The in-process CLI runner SHALL wait for the asynchronous command action to settle when the CLI module exposes an awaitable program entry, and SHALL end such a call early only through the configured deadline or the call's abort. A module without that entry SHALL keep the output-based polling path as a fallback. Exit-code reporting SHALL be preserved on both paths.
