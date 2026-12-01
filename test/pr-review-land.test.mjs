@@ -663,6 +663,26 @@ test('merge refuses when origin/main moved after prepare', () => {
   assert.equal(loadLandings(root).lands['12'].phase, 'failed')
 })
 
+test('merge refuses when GitHub reports a different base tip', () => {
+  const { root, remote } = makeRepo()
+  const { head } = addPullRequest(root, remote)
+  const fake = fakeGh({ pr: JSON.parse(prJson(head)) })
+  const prepared = prepareLanding({ root, number: 12, apply: true, gh: fake })
+  const tree = git(prepared.worktree, ['rev-parse', 'HEAD^{tree}'])
+  reviewRecord(root, tree)
+  reviewedLanding({ root, number: 12, apply: true })
+  // Main has not moved: the only differing input is the base tip GitHub names,
+  // which the merge-time fetch cannot rewrite.
+  const reported = 'c'.repeat(40)
+  const stale = fakeGh({ pr: prAtBase(head, reported) })
+  assert.throws(
+    () => mergeLanding({ root, number: 12, apply: true, gh: stale }),
+    new RegExp(`recorded main at ${prepared.preMergeMain}, but GitHub reports ${reported}; run sync and review again`),
+  )
+  assert.equal(mergeCalls(stale).length, 0)
+  assert.equal(loadLandings(root).lands['12'].phase, 'failed')
+})
+
 test('merge records failed when the PR head moved after reviewed', () => {
   const { root, remote } = makeRepo()
   const { head } = addPullRequest(root, remote)
