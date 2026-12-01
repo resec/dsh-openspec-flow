@@ -64,6 +64,14 @@ test('the apply worktree document names the root of every reported path', () => 
   }
 })
 
+test('the apply worktree document does not offer stashing as a reuse remedy', () => {
+  const doc = readFileSync(join(ROOT, 'docs', 'apply-worktree.md'), 'utf8')
+  assert.match(doc, /Stashing is not a remedy/)
+  assert.doesNotMatch(doc, /can commit, stash/u)
+  const skill = readFileSync(join(ROOT, 'skills', 'openspec-apply-change', 'SKILL.md'), 'utf8')
+  assert.match(skill, /Do not stash/)
+})
+
 test('the apply worktree document names the seal, the ref and the land copy handling', () => {
   const doc = readFileSync(join(ROOT, 'docs', 'apply-worktree.md'), 'utf8')
   for (const text of [
