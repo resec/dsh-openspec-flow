@@ -305,7 +305,7 @@ bootstrap 把 Node、pnpm 与 Chromium 准备到共享的按版本分桶目录�
 - 只支持 CLI 内置的 `spec-driven` schema。自定义 schema，或项目、用户目录中同名覆盖 `spec-driven` 的 schema，都会被 change 作用域的工具拒绝；`openspec_schemas` 不列出这些 schema，`openspec_new_change` 在写入前拒绝创建。
 - 五份技能正文与 OpenSpec 2.2.0 对齐；升级 CLI 需要重新核对每个命令引用。
 - 项目内残留的其他官方技能会被 provider 的 rank 50 覆盖；`openspec-sync-specs` 已不再提供，残留副本不会被覆盖，必须删除。
-- store 模式会透传 `--store`，但端到端未在本机验证（本机无 store fixture）。
+- store 模式会透传 `--store`；非 worktree 的 apply 链路已有工具级用例覆盖（`test/review-serial.test.mjs`：实现锁与 store 锁的路径、第二个项目被拒、持有方归档后两把锁释放），worktree 模式的 store apply 与 store 内 specs 读取仍未验证。
 - 缓存是进程内的派生视图，跨进程不持久；DSH 重启后第一次 mark 会重跑一次 apply 取数。
 - 文件写入是直接覆盖，不是原子替换。
 - Windows 下通过 `process.execPath` 运行插件自带的 JS 入口，未在 Windows 实机验证。
