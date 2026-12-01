@@ -7,7 +7,8 @@
 ## What Changes
 
 - Record every fake-gh invocation and expose the `pr merge` argument lists to the tests.
-- Add a matrix case per landing gate, run through both `plan`/`prepare` and the `merge` re-check, asserting the refusal message, that no merge was attempted and that the landing phase is unchanged.
+- Add a matrix case per landing gate, run through both `plan`/`prepare` and the `merge` re-check, including the non-main base and the zero or two active changes, asserting the refusal message, that no merge was attempted and that the landing phase is unchanged.
+- Cover the two refusals `merge` performs before it reads the pull request: a landing that is not `reviewed` and a review record whose state or tree no longer matches.
 - Assert the success path calls `gh pr merge <n> --rebase` exactly once, with no `--admin`, `--squash`, `--merge` or `--force`.
 - Cover the `prepare` single-landing guard and the `reviewed`, `archive` and `finish` re-checks of the recorded heads.
 

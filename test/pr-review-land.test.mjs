@@ -503,6 +503,17 @@ test('merge re-checks every landing gate after reviewed and never calls gh', () 
     { override: { state: 'CLOSED' }, error: /PR #12 is closed/ },
     { override: { isDraft: true }, error: /PR #12 is a draft/ },
     { override: { labels: [{ name: 'owner-review' }] }, error: /no mergeable label/ },
+    { override: { baseRefName: 'release' }, error: /targets release, not main/ },
+    { override: { files: [{ path: 'README.md' }] }, error: /exactly one active change; found none/ },
+    {
+      override: {
+        files: [
+          { path: 'openspec/changes/widget/proposal.md' },
+          { path: 'openspec/changes/gadget/proposal.md' },
+        ],
+      },
+      error: /exactly one active change; found widget, gadget/,
+    },
     { override: { mergeable: 'CONFLICTING' }, error: /not mergeable: CONFLICTING/ },
     { override: { mergeStateStatus: 'DIRTY' }, error: /merge state is DIRTY/ },
     { override: { mergeStateStatus: 'CONFLICTING' }, error: /merge state is CONFLICTING/ },
