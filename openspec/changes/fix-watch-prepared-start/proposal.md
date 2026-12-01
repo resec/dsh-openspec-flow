@@ -6,7 +6,7 @@ A head that was prepared and never reviewed was still reported as resumable. `fi
 
 ## What Changes
 
-- Classify a re-emitted head from the shared apply review record: `resume` is true only when a recorded round reviewed the prepared head's tree.
+- Classify a re-emitted head from the `pr` review record (`pr-review.json`): `resume` is true only when a recorded `pr` round reviewed the prepared head's tree.
 - Keep re-emitting a prepared or failed head, and emit a head without a record for its first start instead of a resume.
 - Document the prepared-without-record branch in the `docs/pr-review.md` session flow so the session starts the first round instead of recording a failure.
 - Qualify the `Same-head idempotency and new-head rounds` requirement so the retry of an unpublished head names the condition under which it resumes.

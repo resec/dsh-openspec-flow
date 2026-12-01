@@ -145,7 +145,7 @@ function reviewRecord(root, change, rounds, name = `local#${change}`, extra = {}
   const common = git(root, ['rev-parse', '--path-format=absolute', '--git-common-dir'])
   const directory = join(common, 'openspec-flow', 'review', name)
   mkdirSync(directory, { recursive: true })
-  writeFileSync(join(directory, 'apply-review.json'), JSON.stringify({ state: 'in-review', rounds, ...extra }))
+  writeFileSync(join(directory, 'pr-review.json'), JSON.stringify({ state: 'in-review', change, review: 'pr', rounds, ...extra }))
 }
 
 test('active change extraction and CI filtering are strict', () => {
@@ -833,10 +833,18 @@ test('the review record is matched by change name and reviewed tree', () => {
     reviewRecord(root, 'gadget', [{ round: 1, treeSha: tree }], 'store-1#gadget')
     assert.equal(hasReviewRound(root, 'gadget', head), true)
     const common = git(root, ['rev-parse', '--path-format=absolute', '--git-common-dir'])
-    writeFileSync(join(common, 'openspec-flow', 'review', 'local#widget', 'apply-review.json'), '{not json')
+    const widgetDirectory = join(common, 'openspec-flow', 'review', 'local#widget')
+    rmSync(join(widgetDirectory, 'pr-review.json'))
+    writeFileSync(join(widgetDirectory, 'apply-review.json'), JSON.stringify({
+      change: 'widget',
+      review: 'apply',
+      rounds: [{ round: 1, treeSha: tree }],
+    }))
+    assert.equal(hasReviewRound(root, 'widget', head), false)
+    writeFileSync(join(widgetDirectory, 'pr-review.json'), '{not json')
     assert.throws(
       () => hasReviewRound(root, 'widget', head),
-      /apply review record .*local#widget\/apply-review\.json for widget is unreadable/u,
+      /pr review record .*local#widget\/pr-review\.json for widget is unreadable/u,
     )
   } finally {
     cleanup(root, outside)
