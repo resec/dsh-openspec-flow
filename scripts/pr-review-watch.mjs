@@ -1616,12 +1616,21 @@ export function cleanupClosedPullRequests({ root = process.cwd(), gh = ghRead } 
   const states = readPullRequestStates({ root, numbers, gh })
   const cleaned = []
   for (const [key, entry] of Object.entries(state.prs)) {
-    // A recorded ownerReview head means the advisory label is still on the pull
-    // request; keep the entry so the next reconcile retries a failed removal.
-    if (entry.ownerReview !== undefined) continue
     const prState = states.get(Number(key))
     if (prState === undefined) throw new Error(`gh pr view ${key} failed`)
     if (prState === 'OPEN') continue
+    // A recorded ownerReview head means the advisory label is still on the pull
+    // request: keep the entry so the next reconcile retries the removal, but the
+    // checkout and apply state go now; reconcile rebuilds its work from the entry.
+    if (entry.ownerReview !== undefined) {
+      cleaned.push(retainTrackedPullRequest({
+        root,
+        number: entry.number,
+        change: entry.change,
+        worktree: entry.worktree,
+      }))
+      continue
+    }
     cleaned.push(forgetPullRequest({ root, number: entry.number, change: entry.change, worktree: entry.worktree }))
   }
   const localResult = cleanupLocalEntries({ root, gh, states })
@@ -1631,6 +1640,25 @@ export function cleanupClosedPullRequests({ root = process.cwd(), gh = ghRead } 
     ...localResult.removed,
     ...localResult.retained.map((entry) => ({ ...entry, local: true, retained: true })),
   ]
+}
+
+/**
+ * Remove a retained PR's checkout and apply state, keeping its watch entry.
+ *
+ * The entry alone is what the next reconcile reads to retry a failed label
+ * removal, so the checkout and the apply state are not kept for it.
+ * @param options - root, number, change, worktree.
+ * @returns cleanup result flagged as retained.
+ */
+export function retainTrackedPullRequest({ root = process.cwd(), number, change, worktree } = {}) {
+  const n = Number(number)
+  if (!Number.isInteger(n) || n < 1 || typeof change !== 'string' || change === '') {
+    throw new Error('retain needs a PR number and change')
+  }
+  const path = worktree ?? join(resolvePaths(root).worktrees, `pr-${n}`)
+  const stateFile = removeApplyState(root, change, path)
+  removeWorktree(root, n, path)
+  return { number: n, change, worktree: path, applyState: stateFile ?? null, retained: true }
 }
 
 /**

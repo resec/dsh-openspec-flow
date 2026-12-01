@@ -661,11 +661,13 @@ test('reconcile retries a closed PR label removal that failed after cleanup', ()
     assert.equal(first.errors.length, 1)
     assert.match(first.errors[0].error, /label removal denied/)
 
-    cleanupClosedPullRequests({ root, gh })
+    const skipped = cleanupClosedPullRequests({ root, gh })
     assert.ok(loadState(root).prs['13'], 'cleanup must keep the entry')
     assert.deepEqual(loadState(root).prs['13'].ownerReview, { head: HEAD, at: 't' })
-    assert.equal(existsSync(checkout), true, 'cleanup must keep the checkout')
-    assert.equal(existsSync(applyState), true, 'cleanup must keep the apply state')
+    assert.equal(skipped.length, 1)
+    assert.equal(skipped[0].retained, true)
+    assert.equal(existsSync(checkout), false, 'the retained entry drops its checkout')
+    assert.equal(existsSync(applyState), false, 'the retained entry drops its apply state')
 
     denyRemoval = false
     const second = reconcileOwnerReview({ root, apply: true, gh })
