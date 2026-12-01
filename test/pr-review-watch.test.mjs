@@ -251,9 +251,9 @@ test('checksGreen keeps a status context apart from a same-named check run', () 
     { context: 'verify', state: 'SUCCESS', createdAt: LATER },
   ]), false, 'the successful status context is a separate group and leaves the check run failed')
   assert.equal(checksGreen([
-    { name: 'verify', workflowName: 'ci', conclusion: 'SUCCESS', startedAt: EARLIER },
-    { context: 'verify', state: 'FAILURE', createdAt: LATER },
-  ]), false, 'a failed status context is not superseded by the check run with the same name')
+    { name: 'verify', workflowName: 'ci', conclusion: 'SUCCESS', startedAt: LATER },
+    { context: 'verify', state: 'FAILURE', createdAt: EARLIER },
+  ]), false, 'a failed status context stays apart from the newer check run with the same name')
 })
 
 test('checksGreen falls back from startedAt to createdAt', () => {
