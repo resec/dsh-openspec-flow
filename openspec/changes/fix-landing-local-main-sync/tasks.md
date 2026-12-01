@@ -17,5 +17,5 @@
 
 ## 4. Verify
 
-- [x] 4.1 Run `node --test test/pr-review-land.test.mjs` (28 tests, 28 pass); with `scripts/pr-review-land.mjs` stashed, the two new cases fail.
-- [x] 4.2 Run `/tmp/b3/gates.sh fix-landing-local-main-sync` (strict validation, `openspec:check` 116 passed, requirement length, generated skills, `check:pr`, `npm run verify` 1333 passed with line 98.63%, branch 93.61%, function 99.21% and no violation).
+- [x] 4.1 Run `node --test test/pr-review-land.test.mjs` (83 tests, 83 pass); with `MAIN_SYNC_FAILED_PHASE` removed from `OPEN_PHASES` in `scripts/pr-review-land.mjs`, the listing case fails.
+- [x] 4.2 Run `npm run verify -- --base refs/remotes/origin/main` on Node 24 (1857 tests, 1857 pass, plugin line 98.71%, branch 93.74%, function 99.29%, no violation), plus `node --test test/pr-review-watch.test.mjs test/pr-publish.test.mjs` for the open-phase sets (100 tests, 100 pass).
