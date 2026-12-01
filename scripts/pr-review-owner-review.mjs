@@ -30,8 +30,8 @@ import {
 export const OWNER_REVIEW_LABEL = 'owner-review'
 /** Maintainer authorization label, never written by this command. */
 export const MERGEABLE_LABEL = 'mergeable'
-/** Maximum open labeled pull requests one listing returns. */
-export const PR_LIST_LIMIT = 200
+/** GitHub's ceiling on one `gh pr list` page; the documented entry bound. */
+export const PR_LIST_LIMIT = 1000
 /** Fields read from one pull request. */
 const PR_FIELDS = [
   'number',
