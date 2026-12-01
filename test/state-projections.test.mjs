@@ -17,6 +17,7 @@ import {
   projectSupportedSchemas,
   projectValidate,
   projectValidationReport,
+  rootField,
 } from '../lib/state.js'
 
 test('projectPath makes project paths relative and keeps outside paths', () => {
@@ -164,6 +165,13 @@ test('projectNewChange and projectArchive project paths relative to the root', (
   assert.equal(empty.totals, undefined)
   assert.equal(empty.warnings, undefined)
   assert.equal(empty.root, undefined)
+})
+
+test('rootField reports a base only for a resolved root', () => {
+  assert.deepEqual(rootField('/project', 'nearest'), { root: { path: '/project', source: 'nearest' } })
+  assert.deepEqual(rootField('/project', undefined), { root: { path: '/project', source: '' } })
+  assert.deepEqual(rootField('', 'nearest'), {}, 'an empty root is not a path base')
+  assert.deepEqual(rootField(undefined, 'nearest'), {})
 })
 
 test('projectApply handles an empty next task and absent optional fields', () => {
