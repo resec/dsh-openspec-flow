@@ -190,7 +190,7 @@ export function npmEnvFor({ cache = NPM_CACHE, registry } = {}) {
  * @param overrides - browser path, npm environment and install seam.
  * @returns `{ installed, reused }`.
  */
-export function runBrowserStep(options, { browsersPath: path = browsersPath(), root = ROOT, npmEnv = {}, install, lockOptions = {} } = {}) {
+export function runBrowserStep(options, { browsersPath: path = browsersPath(), root = ROOT, mainRoot = ENVIRONMENT.mainRoot, npmEnv = {}, install, lockOptions = {} } = {}) {
   const prepare = install ?? (({ browsersPath: browser, host }) => installChromium({
     browsersPath: browser,
     host,
@@ -200,6 +200,7 @@ export function runBrowserStep(options, { browsersPath: path = browsersPath(), r
     browsersPath: path,
     reset: options.resetBrowsers,
     root,
+    mainRoot,
     host: options.playwrightHost,
     cwd: ROOT,
     install: prepare,
@@ -399,7 +400,7 @@ function main() {
     return
   }
 
-  if (options.resetBrowsers) assertResettableBrowsersPath({ browsersPath: browsersPath(), root: ROOT })
+  if (options.resetBrowsers) assertResettableBrowsersPath({ browsersPath: browsersPath(), root: ROOT, mainRoot: ENVIRONMENT.mainRoot })
 
   assertCurrentNode()
 

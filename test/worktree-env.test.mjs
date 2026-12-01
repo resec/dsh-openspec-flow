@@ -190,6 +190,38 @@ test('a browser reset follows a symlinked cache directory out of the checkout', 
   }
 })
 
+test('a reset accepts the shared browser bucket below the main worktree', () => {
+  const main = mkdtempSync(join(tmpdir(), 'dsh-reset-main-'))
+  const worktree = mkdtempSync(join(tmpdir(), 'dsh-reset-worktree-'))
+  const bucket = join(main, '.cache', 'openspec-flow', 'shared', 'browsers', 'playwright-1.2.3')
+  const installations = []
+  const install = ({ browsersPath }) => {
+    installations.push(browsersPath)
+    mkdirSync(browsersPath, { recursive: true })
+  }
+  try {
+    mkdirSync(bucket, { recursive: true })
+    writeFileSync(join(bucket, 'stale'), 'old')
+    assert.equal(
+      assertResettableBrowsersPath({ browsersPath: bucket, root: worktree, mainRoot: main }),
+      realpathSync(bucket),
+    )
+    assert.deepEqual(
+      prepareChromium({ browsersPath: bucket, reset: true, root: worktree, mainRoot: main, install }),
+      { installed: true, reused: false },
+    )
+    assert.equal(existsSync(join(bucket, 'stale')), false)
+    assert.equal(installations.length, 1)
+    assert.throws(
+      () => assertResettableBrowsersPath({ browsersPath: bucket, root: worktree }),
+      /refusing to remove/,
+    )
+  } finally {
+    rmSync(main, { recursive: true, force: true })
+    rmSync(worktree, { recursive: true, force: true })
+  }
+})
+
 test('a reset refuses a shared browser directory and leaves it alone', () => {
   const repository = mkdtempSync(join(tmpdir(), 'dsh-reset-repo-'))
   const shared = mkdtempSync(join(tmpdir(), 'dsh-reset-shared-'))
