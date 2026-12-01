@@ -313,8 +313,12 @@ test('the archive skill reads the returned archive context and guidance first', 
     section: '## Archive inputs',
   })
   assert.match(archive, /both are absent[\s\S]{0,20}continue/, 'archive continues when both fields are absent')
+  const readIndex = archive.indexOf('artifact: "archive"')
+  const callIndex = archive.search(/-\s+Call `openspec_archive`/)
+  assert.ok(readIndex >= 0, 'archive names the archive artifact')
+  assert.ok(callIndex >= 0, 'archive calls openspec_archive from its own bullet')
   assert.ok(
-    archive.indexOf('artifact: "archive"') < archive.indexOf('`openspec_archive`'),
+    readIndex < callIndex,
     'archive reads the archive instructions before it calls openspec_archive',
   )
 })
