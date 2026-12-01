@@ -419,12 +419,18 @@ test('a live change lock refuses before the dirt and branch checks', async () =>
   const holder = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { stdio: 'ignore' })
   try {
     mkdirSync(lock, { recursive: true })
-    writeFileSync(join(lock, 'owner'), `${JSON.stringify({ pid: holder.pid, token: 'foreign-token', what: 'apply:demo' })}\n`)
+    // A second process reads the active state, so the token it observes is the
+    // recorded one while the pid belongs to the live holder.
+    const recorded = readApplyState(root, null, 'demo')
+    writeFileSync(join(lock, 'owner'), `${JSON.stringify({ pid: holder.pid, token: recorded.lockToken, what: 'apply:demo' })}\n`)
     await assert.rejects(createOrReuseApplyWorktree(fake, options), (error) => {
-      assert.match(error.message, new RegExp(`held by another session \\(pid ${String(holder.pid)}, token foreign-token\\)`))
+      assert.match(error.message, new RegExp(`held by another session \\(pid ${String(holder.pid)}, token ${String(recorded.lockToken)}\\)`))
       assert.doesNotMatch(error.message, /uncommitted changes/u, 'the dirty tree belongs to the live session')
       return true
     })
+    assert.deepEqual(readApplyState(root, null, 'demo'), recorded, 'the refusal leaves the state untouched')
+    assert.equal(readFileSync(join(lock, 'owner'), 'utf8').includes(String(holder.pid)), true, 'the live lock survives')
+    assert.equal(existsSync(join(state.worktree, 'dirty.txt')), true, 'the holder worktree is untouched')
   } finally {
     holder.kill()
   }
