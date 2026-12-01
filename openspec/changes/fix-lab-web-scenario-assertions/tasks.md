@@ -26,4 +26,4 @@
 
 - [x] 5.1 Run `node --test test/lab-web-helpers.test.mjs test/lab-doc.test.mjs`.
 - [x] 5.2 Confirm the new assertions fail with the implementation reverted.
-- [x] 5.3 Run `/tmp/b3/gates.sh fix-lab-web-scenario-assertions`; strict validation, `openspec:check`, the requirement-length gate, generated skills, `check:pr` and `npm run verify` pass.
+- [x] 5.3 Run `npm run openspec:check`, `npm run check:requirement-length`, `npm run check:skills`, `npm run check:pr` and `npm run verify`.
