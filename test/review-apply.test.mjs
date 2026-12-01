@@ -1352,6 +1352,32 @@ test('apply start fails closed when a locked policy needs a reviewer but the ser
   )
 })
 
+test('apply status reads the pipeline beforeApply record when the entry is renamed', async () => {
+  const { root, run } = gitFixture()
+  const fake = setup(root)
+  await passDraft(fake, root, run)
+  const directory = reviewDir(root)
+  const draftRecord = JSON.parse(readFileSync(join(directory, 'review.json'), 'utf8'))
+  writeFileSync(join(directory, 'planning-review.json'), `${JSON.stringify({ ...draftRecord, review: 'planning' }, null, 2)}\n`)
+  rmSync(join(directory, 'review.json'))
+  const policyPath = join(directory, 'policy.json')
+  const policy = JSON.parse(readFileSync(policyPath, 'utf8'))
+  const model = policy.reviews.apply.reviewerModel
+  policy.reviews.planning = { object: 'directory', enabled: true, reviewers: 0, waitMinutes: 15, reviewerModel: model }
+  policy.reviews.pr = { object: 'tree', enabled: true, reviewers: 0, waitMinutes: 15, reviewerModel: model }
+  policy.pipeline = { beforeApply: 'planning', beforeArchive: 'pr' }
+  writeFileSync(policyPath, `${JSON.stringify(policy, null, 2)}\n`)
+  await call(fake, 'openspec_review', { action: 'start', change: CHANGE, review: 'apply' })
+  const tasksPath = join(root, 'openspec', 'changes', CHANGE, 'tasks.md')
+  writeFileSync(tasksPath, `${readFileSync(tasksPath, 'utf8')}\n- [ ] 9.9 A late plan edit\n`)
+  run(['add', `openspec/changes/${CHANGE}/tasks.md`])
+  run(['commit', '-m', 'commit a plan edit'])
+  const drift = await call(fake, 'openspec_review', { action: 'status', change: CHANGE, review: 'apply' })
+  assert.equal(drift.ready, false)
+  assert.ok(drift.reasons.some((reason) => reason.includes('tasks.md')), drift.reasons.join('; '))
+  assert.equal(drift.nextAction, 'openspec_review action=waive scope=plan-change')
+})
+
 test('apply status names the plan waiver before resume when the plan and the tree both moved', async () => {
   const { root, run } = gitFixture()
   const fake = setup(root)
