@@ -4,7 +4,7 @@
 
 - [x] 1.1 Create the change through `openspec_new_change` with draft and apply review enabled, then apply new settings and assert `policy.json` and its reviewer model are unchanged.
 - [x] 1.2 Assert the draft review still runs in the locked self mode and a change created after the edit locks the new settings.
-- [x] 1.3 Add the spec-shaped todo test for the archive gate that still reads the current settings, and name issue #45 as the blocker.
+- [x] 1.3 Assert the archive gate against the locked policy: the refusal while the apply review has not started, plus the same change archiving once that policy releases the gate, so the refusal is attributable to the policy rather than to another archive check.
 
 ## 2. Cover the store lock through the tools
 
