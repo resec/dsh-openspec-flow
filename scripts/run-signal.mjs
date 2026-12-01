@@ -76,6 +76,22 @@ export function signalRunChild(child, signal, platform = process.platform) {
 }
 
 /**
+ * Classify an error a group signal or probe raised.
+ *
+ * `ESRCH` means the group is gone; `EPERM` means it still exists but its
+ * members are unreaped or inaccessible, so the caller keeps waiting. Every
+ * other code is a real failure and is rethrown.
+ *
+ * @param error - the error the group signal or probe raised.
+ * @returns true when the group is gone.
+ */
+function groupGone(error) {
+  if (error.code === 'ESRCH') return true
+  if (error.code === 'EPERM') return false
+  throw error
+}
+
+/**
  * Kill every process in the run's group and wait for the group to disappear.
  *
  * The wait is bounded so an unreaped process cannot hold the entrypoint. A
@@ -102,16 +118,14 @@ export async function stopRunChild(child, platform = process.platform, kill = pr
   try {
     kill(-child.pid, 'SIGKILL')
   } catch (error) {
-    if (error.code === 'ESRCH') return
-    if (error.code !== 'EPERM') throw error
+    if (groupGone(error)) return
   }
   const deadline = Date.now() + STOP_BOUND_MS
   for (;;) {
     try {
       kill(-child.pid, 0)
     } catch (error) {
-      if (error.code === 'ESRCH') return
-      if (error.code !== 'EPERM') throw error
+      if (groupGone(error)) return
     }
     if (Date.now() >= deadline) return
     await new Promise((resolve) => setTimeout(resolve, STOP_POLL_MS))
