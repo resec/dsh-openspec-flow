@@ -481,17 +481,21 @@ test('reviewed refuses a non-passed record, a dirty checkout and a record tree m
 
 test('reviewed refuses a moved watch head and a moved landing head', () => {
   const { root, remote } = makeRepo()
-  const { head } = addPullRequest(root, remote)
-  const prepared = prepareLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: JSON.parse(prJson(head)) }) })
-  const tree = git(prepared.worktree, ['rev-parse', 'HEAD^{tree}'])
-  reviewRecord(root, tree)
-  setWatchHead(root, 'c'.repeat(40))
-  assert.throws(() => reviewedLanding({ root, number: 12, apply: true }), /head moved; run prepare again/)
-  assert.equal(loadLandings(root).lands['12'].phase, 'prepared')
-  setWatchHead(root, head)
-  git(prepared.worktree, ['commit', '-q', '--allow-empty', '-m', 'landing head moved'])
-  assert.throws(() => reviewedLanding({ root, number: 12, apply: true }), /landing head moved from/)
-  assert.equal(loadLandings(root).lands['12'].phase, 'prepared')
+  try {
+    const { head } = addPullRequest(root, remote)
+    const prepared = prepareLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: JSON.parse(prJson(head)) }) })
+    const tree = git(prepared.worktree, ['rev-parse', 'HEAD^{tree}'])
+    reviewRecord(root, tree)
+    setWatchHead(root, 'c'.repeat(40))
+    assert.throws(() => reviewedLanding({ root, number: 12, apply: true }), /head moved; run prepare again/)
+    assert.equal(loadLandings(root).lands['12'].phase, 'prepared')
+    setWatchHead(root, head)
+    git(prepared.worktree, ['commit', '-q', '--allow-empty', '-m', 'landing head moved'])
+    assert.throws(() => reviewedLanding({ root, number: 12, apply: true }), /landing head moved from/)
+    assert.equal(loadLandings(root).lands['12'].phase, 'prepared')
+  } finally {
+    cleanup(root, remote)
+  }
 })
 
 test('merge re-checks every landing gate after reviewed and never calls gh', () => {
