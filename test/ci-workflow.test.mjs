@@ -75,7 +75,13 @@ function ownerOf(needle) {
 
 function stepOf(job, needle) {
   const found = matches(needle).filter((entry) => entry.job === job)
-  assert.equal(found.length, 1, `the ${job} job must hold ${needle} in exactly one step`)
+  const elsewhere = matches(needle).filter((entry) => entry.job !== job)
+  const where = elsewhere.map((entry) => `${entry.job}#${String(entry.index)}`).join(', ')
+  assert.equal(
+    found.length,
+    1,
+    `the ${job} job must hold ${needle} in exactly one step; found ${found.length} there${where === '' ? '' : ` and ${String(elsewhere.length)} outside it in ${where}`}`,
+  )
   return found[0]
 }
 
@@ -167,7 +173,8 @@ test('the verify job runs the change, skill and verification gates in order', ()
     'npm run check:requirement-length',
     'npm run verify',
   ]) {
-    assert.equal(ownerOf(command).job, 'verify', `${command} must run in the verify job and nowhere else`)
+    const owner = ownerOf(command)
+    assert.equal(owner.job, 'verify', `${command} must run in the verify job and nowhere else; found it in ${owner.job}#${String(owner.index)}`)
   }
   assertOrder('verify', [
     'run: npm ci',
