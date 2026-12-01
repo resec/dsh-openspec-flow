@@ -91,7 +91,7 @@ export function writeReviewConfig(root, reviews = {}) {
 
 export function setup(root, reviews, options = {}) {
   clearCache()
-  const fake = createFakeContext({ cwd: root })
+  const fake = createFakeContext({ cwd: options.cwd ?? root })
   if (options.reviewFile === undefined) {
     if (reviews !== undefined) {
       writeReviewConfig(root, reviews)
