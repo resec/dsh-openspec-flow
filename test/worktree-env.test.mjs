@@ -190,10 +190,11 @@ test('a browser reset follows a symlinked cache directory out of the checkout', 
   }
 })
 
-test('a reset accepts the shared browser bucket below the main worktree', () => {
+test('a reset accepts the shared browser bucket below the shared root', () => {
   const main = mkdtempSync(join(tmpdir(), 'dsh-reset-main-'))
   const worktree = mkdtempSync(join(tmpdir(), 'dsh-reset-worktree-'))
-  const bucket = join(main, '.cache', 'openspec-flow', 'shared', 'browsers', 'playwright-1.2.3')
+  const shared = join(main, '.cache', 'openspec-flow', 'shared')
+  const bucket = join(shared, 'browsers', 'playwright-1.2.3')
   const installations = []
   const install = ({ browsersPath }) => {
     installations.push(browsersPath)
@@ -203,11 +204,11 @@ test('a reset accepts the shared browser bucket below the main worktree', () => 
     mkdirSync(bucket, { recursive: true })
     writeFileSync(join(bucket, 'stale'), 'old')
     assert.equal(
-      assertResettableBrowsersPath({ browsersPath: bucket, root: worktree, mainRoot: main }),
+      assertResettableBrowsersPath({ browsersPath: bucket, root: worktree, sharedRoot: shared }),
       realpathSync(bucket),
     )
     assert.deepEqual(
-      prepareChromium({ browsersPath: bucket, reset: true, root: worktree, mainRoot: main, install }),
+      prepareChromium({ browsersPath: bucket, reset: true, root: worktree, sharedRoot: shared, install }),
       { installed: true, reused: false },
     )
     assert.equal(existsSync(join(bucket, 'stale')), false)
@@ -219,6 +220,58 @@ test('a reset accepts the shared browser bucket below the main worktree', () => 
   } finally {
     rmSync(main, { recursive: true, force: true })
     rmSync(worktree, { recursive: true, force: true })
+  }
+})
+
+test('a shared root outside the repository stays resettable', () => {
+  const repository = mkdtempSync(join(tmpdir(), 'dsh-reset-override-repo-'))
+  const shared = mkdtempSync(join(tmpdir(), 'dsh-reset-override-shared-'))
+  const bucket = join(shared, 'browsers', 'playwright-1.2.3')
+  try {
+    mkdirSync(bucket, { recursive: true })
+    assert.equal(
+      assertResettableBrowsersPath({ browsersPath: bucket, root: repository, sharedRoot: shared }),
+      realpathSync(bucket),
+    )
+    assert.throws(
+      () => assertResettableBrowsersPath({ browsersPath: shared, root: repository, sharedRoot: shared }),
+      /refusing to remove/,
+    )
+  } finally {
+    rmSync(repository, { recursive: true, force: true })
+    rmSync(shared, { recursive: true, force: true })
+  }
+})
+
+test('an apply worktree below the shared root does not widen the guard', () => {
+  const main = mkdtempSync(join(tmpdir(), 'dsh-reset-apply-main-'))
+  const shared = join(main, '.cache', 'openspec-flow', 'shared')
+  const worktree = join(main, '.cache', 'openspec-flow', 'worktrees', 'key')
+  const bucket = join(shared, 'browsers', 'playwright-1.2.3')
+  try {
+    mkdirSync(join(worktree, 'docs'), { recursive: true })
+    mkdirSync(join(worktree, 'node_modules'), { recursive: true })
+    mkdirSync(bucket, { recursive: true })
+    for (const refused of [worktree, join(worktree, 'docs'), join(worktree, 'node_modules')]) {
+      assert.throws(
+        () => assertResettableBrowsersPath({ browsersPath: refused, root: worktree, sharedRoot: shared }),
+        /refusing to remove/,
+      )
+    }
+    assert.throws(
+      () => assertResettableBrowsersPath({ browsersPath: join(main, '.cache', 'openspec-flow', 'worktrees'), root: worktree, sharedRoot: shared }),
+      /refusing to remove/,
+    )
+    assert.equal(
+      assertResettableBrowsersPath({ browsersPath: bucket, root: worktree, sharedRoot: shared }),
+      realpathSync(bucket),
+    )
+    assert.equal(
+      assertResettableBrowsersPath({ browsersPath: join(worktree, '.cache', 'lab', 'pw-browsers'), root: worktree, sharedRoot: shared }),
+      join(realpathSync(worktree), '.cache', 'lab', 'pw-browsers'),
+    )
+  } finally {
+    rmSync(main, { recursive: true, force: true })
   }
 })
 
