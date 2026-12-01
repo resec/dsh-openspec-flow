@@ -889,16 +889,18 @@ export function checksGreen(rollup) {
 }
 
 /**
- * Whether an apply review round already covers one prepared head.
+ * Whether a `pr` review round already covers one prepared head.
  *
- * The plugin keeps the apply record in the shared review store, and every
- * round names the tree it reviewed. A prepared head therefore has a record
- * only when a round reviewed the tree that head commits.
+ * The plugin keeps the `pr` entry record in the shared review store, and every
+ * round names the tree it reviewed. A prepared head therefore has a round only
+ * when the `pr` record carries one that reviewed the tree that head commits.
+ * The `apply-review.json` record belongs to the local owner-managed apply
+ * review and never describes a contributor `pr` round.
  *
  * @param root - main worktree.
  * @param change - active change name.
  * @param head - prepared head SHA.
- * @returns true when a recorded round reviewed the head's tree.
+ * @returns true when a recorded `pr` round reviewed the head's tree.
  */
 export function hasReviewRound(root, change, head) {
   const commonDir = gitText(root, ['rev-parse', '--path-format=absolute', '--git-common-dir'], true)
@@ -909,13 +911,14 @@ export function hasReviewRound(root, change, head) {
   const local = `local#${change}`
   const name = names.includes(local) ? local : names.find((entry) => entry.split('@')[0].endsWith(`#${change}`))
   if (name === undefined) return false
-  const recordFile = join(directory, name, 'apply-review.json')
+  const recordFile = join(directory, name, 'pr-review.json')
   let record
   try {
     record = readJson(recordFile)
   } catch (error) {
-    throw new Error(`the apply review record ${recordFile} for ${change} is unreadable: ${error instanceof Error ? error.message : String(error)}`)
+    throw new Error(`the pr review record ${recordFile} for ${change} is unreadable: ${error instanceof Error ? error.message : String(error)}`)
   }
+  if (typeof record?.change === 'string' && record.change !== change) return false
   const rounds = [
     ...(Array.isArray(record?.rounds) ? record.rounds : []),
     ...(Array.isArray(record?.extraRounds) ? record.extraRounds : []),
