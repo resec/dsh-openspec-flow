@@ -12,4 +12,4 @@
 
 ## 3. Verification
 
-- [x] 3.1 Run `openspec validate fix-prompt-all-phases --strict`, `npm run openspec:check`, `npm run check:requirement-length`, `npm run check:skills`, `node scripts/check-pr.mjs --base refs/remotes/origin/main` and `npm run verify -- --base refs/remotes/origin/main` on Node 24 and verify they pass.
+- [x] 3.1 Run `openspec validate fix-prompt-all-phases --strict`, `npm run openspec:check`, `npm run check:requirement-length`, `npm run layout:check`, `node scripts/check-pr-change.mjs --base refs/remotes/origin/main` and `npm run verify -- --base refs/remotes/origin/main` on Node 24 and verify they pass.
