@@ -253,8 +253,10 @@ Run the PR review watch for this repository in this fixed session:
    pass --session <scheduled-session> to every pr-review-land.mjs landing
    command, including plan. finish releases the lock; when the run stops
    without finish, run node scripts/pr-review-lock.mjs release
-   --session <scheduled-session> --token <token>. Then resume one phase of an
-   unfinished contributor landing, then stop:
+   --session <scheduled-session> --token <token>. When the recorded phase is
+   tree-mismatch, failed or blocked, report it and stop: those phases need a
+   human decision, so do not prepare or merge again. Otherwise resume one
+   phase of an unfinished contributor landing, then stop:
    - prepared: read the apply record with
      openspec_review action=status review=pr change=<change>
      worktree=<landing worktree>, then run
