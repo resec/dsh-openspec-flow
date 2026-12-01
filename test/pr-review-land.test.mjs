@@ -266,6 +266,7 @@ test('landing documentation names the label, candidates, resume and every phase'
   assert.match(doc, /archive <n> --apply/)
   assert.match(doc, /body is empty/)
   assert.match(doc, /capability directories/)
+  assert.match(doc, /completes the remaining steps of that landing/)
   const agents = readFileSync(new URL('../AGENTS.md', import.meta.url), 'utf8')
   assert.match(agents, /tolerates other changes' uncommitted planning files/)
   assert.match(agents, /subject-only commit/)
