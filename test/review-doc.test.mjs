@@ -895,7 +895,6 @@ test('the review document states the cross-change finding boundary', () => {
     'openspec/changes/<other>/',
     '不得在轮次无报告期间要求该 change 修改产物',
     '任一结构错误或范围违规都会拒绝整份报告',
-    '改记到 `outOfScope`',
     '错误会点名该 finding',
   ]) {
     assert.ok(text.includes(phrase), `the document states ${phrase}`)
@@ -903,8 +902,11 @@ test('the review document states the cross-change finding boundary', () => {
   assert.doesNotMatch(text, /任一结构错误都会拒绝整份报告/)
   // The refusal the document describes is the one the implementation raises: it
   // names the finding and points at the report field the document names.
+  // The refusal names the field, so the cross-change sentence must carry that
+  // same field: matching the field anywhere would also match the report
+  // contract's field list.
   const { field } = docValues().crossChange
-  assert.ok(text.includes(`\`${field}\``), `the document names ${field}`)
+  assert.ok(text.includes(`改记到 \`${field}\``), `the cross-change sentence names ${field}`)
 })
 
 test('the review document states the per-change lifecycle guard', () => {
