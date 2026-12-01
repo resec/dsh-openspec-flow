@@ -21,7 +21,7 @@ The packaging entrypoint SHALL publish the package manifest's published file set
 
 ### Requirement: Packaging refuses a dirty working tree
 
-The packaging entrypoint SHALL refuse to pack when uncommitted changes exist outside `openspec/`, and SHALL treat a rename by both of its paths. Uncommitted changes under `openspec/` SHALL NOT block packing, because they cannot enter the tarball: the published file list excludes that directory and the content check rejects it. The entrypoint SHALL name the blocking paths, report ignored `openspec/` paths, and exit nonzero only when a blocking path exists.
+The entrypoint SHALL refuse to pack when uncommitted changes exist outside `openspec/`, and SHALL treat a rename by both of its paths. Uncommitted changes under `openspec/` SHALL NOT block packing: the published set excludes that directory and the content check rejects it. It SHALL name the blocking paths, report ignored `openspec/` paths, and exit nonzero only when one exists. The metadata `dirty` flag SHALL be true exactly when the tarball carries an untracked path.
 
 #### Scenario: A clean tree is accepted
 
@@ -43,6 +43,11 @@ The packaging entrypoint SHALL refuse to pack when uncommitted changes exist out
 - **WHEN** a tracked published file is renamed into `openspec/` and nothing else is uncommitted
 - **THEN** the entrypoint packs nothing, names the published side of the rename and exits nonzero
 
+#### Scenario: An ignored file enters the tarball
+
+- **WHEN** a `files` directory glob packs a path the repository does not track and no other path is uncommitted
+- **THEN** the entrypoint packs the tarball and writes the metadata with `dirty` true
+
 ### Requirement: Packaging replaces an artifact pair only on request
 
 The packaging entrypoint SHALL refuse to overwrite an existing tarball or metadata file for the same version unless the caller passes `--force`. With `--force` it SHALL replace both files and record the new `HEAD` revision, so a fixed artifact can be republished under the same version.
@@ -59,11 +64,11 @@ The packaging entrypoint SHALL refuse to overwrite an existing tarball or metada
 
 ### Requirement: Packaging verifies the packed content
 
-After packing into a temporary destination, the entrypoint SHALL verify the tarball against an unconditional core set plus the manifest's `files` expansion, and SHALL fail when a required path is missing or the tarball carries a test, OpenSpec or script path. The core set SHALL be independent of `files`. A failed check SHALL leave `dist/` unchanged for both a rejected first pack and a rejected `--force` repack.
+After packing into a temporary destination, the entrypoint SHALL verify the tarball against an unconditional core set plus the manifest's `files` expansion, and SHALL fail when a required path is missing or the tarball carries a test, OpenSpec or script path. The core set and the `files` globs SHALL come from the tracked paths, so an ignored or untracked file is never required. A failed check SHALL leave `dist/` unchanged for a rejected first pack and a rejected `--force` repack.
 
 #### Scenario: A complete tarball passes
 
-- **WHEN** the tarball carries `package.json`, the manifest's `main` and `exports` targets, `cordis.patch.yml`, `icon.svg`, every `lib/` file, every skill and the locale resources, and omits the tests and OpenSpec artifacts
+- **WHEN** the tarball carries `package.json`, the manifest's `main` and `exports` targets, `cordis.patch.yml`, `icon.svg`, every tracked `lib/` file, every tracked skill and the locale resources, and omits the tests and OpenSpec artifacts
 - **THEN** the entrypoint moves it into `dist/` and writes the metadata
 
 #### Scenario: The core set does not depend on the file list
@@ -73,8 +78,13 @@ After packing into a temporary destination, the entrypoint SHALL verify the tarb
 
 #### Scenario: A missing runtime file fails
 
-- **WHEN** the tarball omits `index.js`, a `lib/` file, a shipped skill or a locale file, whether or not the `files` list names it
+- **WHEN** the tarball omits `index.js`, a tracked `lib/` file, a shipped skill or a locale file, whether or not the `files` list names it
 - **THEN** the entrypoint fails, names the missing path, and leaves `dist/` without the rejected tarball or a new metadata file
+
+#### Scenario: An ignored file is not required
+
+- **WHEN** a file under `lib/` is ignored or untracked and the tarball omits it
+- **THEN** the content check passes and names no missing path for it
 
 #### Scenario: A forced repack fails the content check
 
