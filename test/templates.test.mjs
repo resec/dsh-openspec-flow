@@ -102,6 +102,12 @@ test('the templates list check:requirement-length among the self checks', () => 
   for (const path of TEMPLATES) assert.match(readTemplate(path), /npm run check:requirement-length/)
 })
 
+test('the pull request template still states the restricted paths', () => {
+  const markdown = readTemplate(TEMPLATES[0])
+  assert.match(markdown, /No restricted path changed/u)
+  assert.match(markdown, /CONTRIBUTING\.md/u)
+})
+
 test('every npm run command in a template exists in package.json scripts', () => {
   for (const path of TEMPLATES) assertCommandsExist(path, readTemplate(path), SCRIPTS)
 })
