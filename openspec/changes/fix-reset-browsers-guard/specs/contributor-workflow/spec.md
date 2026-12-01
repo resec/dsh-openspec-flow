@@ -4,7 +4,7 @@
 
 ### Requirement: Bootstrap confines a browser reset to the repository caches
 
-Bootstrap SHALL refuse `--reset-browsers` before deleting anything when the resolved browser directory is not a browser cache below `.cache` in the checkout or in the main worktree, including the repository root and `PLAYWRIGHT_BROWSERS_PATH` pointing elsewhere, and SHALL name the path, the reason and the explicit cleanup step. It SHALL leave the refused directory and its browsers untouched and SHALL exit nonzero.
+Bootstrap SHALL refuse `--reset-browsers` before deleting anything when the resolved browser directory is neither a cache below the checkout's `.cache` nor a cache below the resolved shared root, including the repository root and `PLAYWRIGHT_BROWSERS_PATH` pointing elsewhere, and SHALL name the path, the reason and the explicit cleanup step. It SHALL leave the refused directory and its browsers untouched and SHALL exit nonzero.
 
 #### Scenario: A browser path outside the caches is refused
 
@@ -34,7 +34,7 @@ Bootstrap SHALL refuse `--reset-browsers` before deleting anything when the reso
 
 ### Requirement: Bootstrap exposes download and browser recovery options
 
-Bootstrap SHALL accept `--playwright-host URL` and pass it to the Chromium installer as the download host. It SHALL accept `--reset-browsers` to remove the resolved browser cache below `.cache` in the checkout or in the main worktree before installing, so a stale lock does not block the run. A reset SHALL run the Chromium installation even when a browser is already present. It SHALL refuse `--reset-browsers` when the browser installation is skipped.
+Bootstrap SHALL accept `--playwright-host URL` and pass it to the Chromium installer as the download host. It SHALL accept `--reset-browsers` to remove the resolved browser cache below the checkout's `.cache` or below the shared root before installing, so a stale lock does not block the run. A reset SHALL run the Chromium installation even when a browser is already present. It SHALL refuse `--reset-browsers` when the browser installation is skipped.
 
 #### Scenario: The download host is redirected
 
@@ -61,6 +61,6 @@ Bootstrap SHALL accept `--playwright-host URL` and pass it to the Chromium insta
 
 #### Scenario: An explicit shared browser path is reset
 
-- **WHEN** bootstrap runs with `--reset-browsers` and `PLAYWRIGHT_BROWSERS_PATH` names the repository's shared browser bucket
+- **WHEN** bootstrap runs with `--reset-browsers` and `PLAYWRIGHT_BROWSERS_PATH` names a bucket below the shared root
 - **THEN** it removes that resolved directory before installing
 - **AND** it leaves the default `.cache/lab/pw-browsers` directory alone

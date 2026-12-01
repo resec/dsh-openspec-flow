@@ -409,48 +409,63 @@ function canonicalPath(path) {
 }
 
 /**
+ * Report whether one canonical path lies strictly below another.
+ * @param target - the canonical target.
+ * @param root - the canonical directory that must contain it.
+ * @returns whether the target is a strict descendant.
+ */
+function isBelow(target, root) {
+  const relativePath = relative(root, target)
+  return relativePath !== '' && relativePath !== '..' && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath)
+}
+
+/**
  * Report whether a canonical path lies strictly below one root's cache.
  * @param target - the canonical target.
  * @param root - the canonical repository root.
  * @returns whether the target is inside `<root>/.cache`.
  */
 function isBelowCache(target, root) {
-  const cache = canonicalPath(join(root, CACHE_DIRECTORY))
-  const relativePath = relative(cache, target)
-  return relativePath !== '' && relativePath !== '..' && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath)
+  return isBelow(target, canonicalPath(join(root, CACHE_DIRECTORY)))
 }
 
 /**
  * Refuse a browser directory that a reset must not remove.
  *
  * `--reset-browsers` deletes the directory recursively, so it may only touch a
- * browser cache this repository owns: a directory below `.cache` in the
- * checkout or in the main worktree, such as the default `.cache/lab/pw-browsers`
- * or the shared `browsers` bucket in `<main>/.cache/openspec-flow/shared`.
- * `PLAYWRIGHT_BROWSERS_PATH` can name a cache shared with other projects or
- * with the host, and removing that would delete browsers this repository does
- * not own. Both the target and the caches are canonicalized, so a symlinked
+ * browser cache this repository owns: a directory below the checkout's `.cache`,
+ * such as the default `.cache/lab/pw-browsers`, or below the resolved shared
+ * root, which carries the shared `browsers` bucket and any
+ * `OPENSPEC_FLOW_SHARED_ROOT` override. The whole repository is never accepted:
+ * a plugin-created apply worktree lives at
+ * `<main>/.cache/openspec-flow/worktrees/<key>`, so allowing `<main>/.cache`
+ * would accept that worktree's root, tracked files and `node_modules` too.
+ * `PLAYWRIGHT_BROWSERS_PATH` can name a cache shared with other projects or with
+ * the host, and removing that would delete browsers this repository does not
+ * own. Both the target and the accepted roots are canonicalized, so a symlinked
  * parent cannot redirect the deletion, and a tracked directory such as `docs` is
  * refused even though it is inside the repository.
- * @param options - browser path, the checkout root and the main worktree root.
+ * @param options - browser path, the checkout root and the resolved shared root.
  * @returns the resolved browser path when a reset may remove it.
- * @throws when the path is a root, a non-cache directory or outside both caches.
+ * @throws when the path is a root, a non-cache directory or outside the accepted caches.
  */
-export function assertResettableBrowsersPath({ browsersPath, root, mainRoot }) {
+export function assertResettableBrowsersPath({ browsersPath, root, sharedRoot }) {
   const target = canonicalPath(browsersPath)
   const repository = canonicalPath(root)
-  const roots = [...new Set([repository, ...(mainRoot === undefined || mainRoot === null ? [] : [canonicalPath(mainRoot)])])]
-  if (roots.some((entry) => isBelowCache(target, entry))) return target
-  const relativePath = relative(repository, target)
   const cache = join(repository, CACHE_DIRECTORY)
+  const shared = sharedRoot === undefined || sharedRoot === null ? undefined : canonicalPath(sharedRoot)
+  if (isBelowCache(target, repository)) return target
+  if (shared !== undefined && isBelow(target, shared)) return target
+  const relativePath = relative(repository, target)
   const outside = relativePath === '..' || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath)
   const where = relativePath === ''
     ? 'is the repository root itself'
     : outside
-      ? `is outside the repository at ${repository}`
+      ? `is outside the repository at ${repository} and the shared root`
       : `is repository content but not a browser cache below ${cache}`
+  const sharedNote = shared === undefined ? '' : ` or below the shared root ${shared}`
   throw new Error(
-    `refusing to remove ${target}: --reset-browsers only removes a browser cache below ${cache}${roots.length === 1 ? '' : ' or the main worktree'}, and ${target} ${where}. Remove that directory yourself, or run --reset-browsers with PLAYWRIGHT_BROWSERS_PATH unset to reset the repository's own browser bucket.`,
+    `refusing to remove ${target}: --reset-browsers only removes a browser cache below ${cache}${sharedNote}, and ${target} ${where}. Remove that directory yourself, or run --reset-browsers with PLAYWRIGHT_BROWSERS_PATH unset to reset the repository's own browser bucket.`,
   )
 }
 
@@ -463,7 +478,7 @@ export function prepareChromium({
   browsersPath,
   reset = false,
   root = process.cwd(),
-  mainRoot,
+  sharedRoot,
   host,
   install = installChromium,
   cwd = process.cwd(),
@@ -473,7 +488,7 @@ export function prepareChromium({
   timeoutMs,
   pollMs,
 } = {}) {
-  if (reset) assertResettableBrowsersPath({ browsersPath, root, mainRoot })
+  if (reset) assertResettableBrowsersPath({ browsersPath, root, sharedRoot })
   const lockPath = installLockPath(browsersPath)
   const markerPath = join(browsersPath, '.complete.json')
   return withInstallLockSync(lockPath, 'chromium', () => {
