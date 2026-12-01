@@ -153,7 +153,7 @@ test('a blocked report stops the watch', async () => {
   assert.equal(messages.length, before)
 })
 
-test('a round opened after a waiver arms its own watch', async () => {
+test('a round refreshed after a waiver arms its own watch', async () => {
   const root = fixture()
   const { fake, messages } = externalSetup(root, undefined, { seedAgents: [{ id: 'review-test' }] })
   const { factory, watchers } = fakeWatchFactory()

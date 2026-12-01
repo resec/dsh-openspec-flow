@@ -9,7 +9,7 @@
 ## 2. Guard the behavior
 
 - [x] 2.1 Assert in `test/review-unit.test.mjs` that the waiver covers its own round and object only, that a later `blocked` or `changes-requested` verdict and a later missing report fail readiness, and that a waiver without a recorded round keeps its scope.
-- [x] 2.2 Assert in `test/review-reviewer.test.mjs`, `test/review-wait.test.mjs` and `test/review-watch.test.mjs` that a round opened after a waiver wakes the reviewer, arms its own watch, waits and times out, and that its blocked or changes-requested report keeps `openspec_apply_next` refused.
+- [x] 2.2 Assert the refreshed round after a waiver in `test/review-reviewer.test.mjs` (a blocked or changes-requested report keeps `openspec_apply_next` refused), `test/review-wait.test.mjs` (the wait waits and the deadline wakes the changer) and `test/review-watch.test.mjs` (the refreshed round arms its own watch). `resume` refreshes the same round instead of opening a new one, so no test opens round 2 after a waiver.
 - [x] 2.3 Confirm the new assertions fail against the previous implementation.
 
 ## 3. Sync the documents
