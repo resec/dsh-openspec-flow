@@ -236,6 +236,7 @@ test('landing documentation names the label, candidates, resume and recovery', (
   assert.doesNotMatch(doc, /- pushed: node scripts\/pr-review-land\.mjs finish/)
   assert.match(doc, /landing is review-failed: <error>/)
   assert.match(doc, /abandon <n> --apply to clear the landing/)
+  assert.match(doc, new RegExp(`capped at ${PR_LIST_LIMIT}`), 'the documented listing cap is the constant')
   assert.match(doc, /every five minutes/)
   assert.match(doc, /archive <n> --apply/)
   assert.match(doc, /body is empty/)
