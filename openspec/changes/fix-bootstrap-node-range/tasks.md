@@ -16,6 +16,7 @@
 - [x] 3.2 Add a shell test where the host satisfies `engines.node`: no download, and the host runtime runs `bootstrap.mjs`.
 - [x] 3.3 Add `qualifies` command tests for satisfying, failing, a host outside the primary major, malformed and unsupported-range input.
 - [x] 3.4 Add a shell test where `engines.node` cannot be evaluated: bootstrap stops with the probe status, reports it on stderr and records no download.
+- [x] 3.5 Add a shell test where a candidate reports an unparseable version (`v24.0.0-nightly…`): the run skips it and still downloads the pinned tarball.
 
 ## 4. Verify
 
