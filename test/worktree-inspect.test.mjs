@@ -85,7 +85,46 @@ test('worktree inspection is read-only and reports ready state', async () => {
   assert.equal('cache' in result, false)
   assert.equal('profile' in result, false)
   assert.equal('port' in result, false)
+  assert.equal('root' in result, false, 'no OpenSpec root means no path base')
+  assert.equal(existsSync(result.state.path), true, 'the state path stays absolute without a root')
   assert.equal(readFileSync(applyStatePath(root, null, 'demo'), 'utf8'), before)
+})
+
+test('a failing root resolution keeps the inspection ready and absolute', async () => {
+  const root = repository()
+  mkdirSync(join(root, 'openspec', 'changes'), { recursive: true })
+  mkdirSync(join(root, 'worktree'))
+  writeApplyState(root, null, 'demo', state(root))
+  const fake = setup(root)
+  // An aborted CLI call stands in for an unhealthy one: the resolver sees the
+  // failure, the inspection must still report the state it can read.
+  const result = await fake.tools.get('openspec_inspect').execute(
+    { action: 'worktree', change: 'demo' },
+    { agent: { id: 'worktree-test' }, signal: AbortSignal.abort(new Error('OpenSpec CLI is unavailable')) },
+  )
+  assert.equal(result.status, 'ready', 'the diagnosis still runs when the CLI fails')
+  assert.equal(result.state.valid, true)
+  assert.equal('root' in result, false, 'a failed resolution reports no path base')
+  assert.equal(existsSync(result.state.path), true, 'the state path stays absolute')
+  assert.equal(result.repair.action, 'none')
+  assert.match(result.repair.message, /did not resolve a project root: OpenSpec CLI is unavailable/)
+})
+
+test('inspection resolves the root above the session directory', async () => {
+  const root = repository()
+  mkdirSync(join(root, 'openspec', 'changes'), { recursive: true })
+  mkdirSync(join(root, 'worktree'))
+  writeApplyState(root, null, 'demo', state(root))
+  const session = join(root, 'src')
+  mkdirSync(session)
+  const fake = setup(session)
+  const result = await call(fake, 'openspec_inspect', { action: 'worktree', change: 'demo' })
+  assert.equal(result.root.path, root, 'the root is resolved, not the session directory')
+  assert.equal(result.root.source, 'nearest')
+  assert.equal(result.state.worktree, 'worktree')
+  assert.equal(result.worktree.path, 'worktree')
+  assert.equal(existsSync(join(root, result.state.path)), true, 'the state path is relative to the root')
+  for (const lock of result.locks) assert.equal(lock.path.startsWith('/'), false, 'lock paths are relative to the root')
 })
 
 test('a missing worktree is a manual repair and writes nothing', async () => {
