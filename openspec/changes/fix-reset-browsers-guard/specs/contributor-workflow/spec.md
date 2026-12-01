@@ -2,13 +2,13 @@
 
 ## ADDED Requirements
 
-### Requirement: Bootstrap confines a browser reset to the repository
+### Requirement: Bootstrap confines a browser reset to the repository caches
 
-Bootstrap SHALL refuse `--reset-browsers` before deleting anything when the resolved browser directory is the repository root or lies outside it, and SHALL name the path, the reason and the explicit cleanup step in the message. It SHALL leave the refused directory and its browsers untouched and SHALL exit nonzero.
+Bootstrap SHALL refuse `--reset-browsers` before deleting anything when the resolved browser directory is not a browser cache below `.cache` in the checkout or in the main worktree, including the repository root and `PLAYWRIGHT_BROWSERS_PATH` pointing elsewhere, and SHALL name the path, the reason and the explicit cleanup step. It SHALL leave the refused directory and its browsers untouched and SHALL exit nonzero.
 
 #### Scenario: A shared browser path is refused
 
-- **WHEN** bootstrap runs with `--reset-browsers` and `PLAYWRIGHT_BROWSERS_PATH` names a directory outside the repository
+- **WHEN** bootstrap runs with `--reset-browsers` and `PLAYWRIGHT_BROWSERS_PATH` names a directory outside the repository's caches
 - **THEN** it exits nonzero
 - **AND** the message names that directory, says it is outside the repository and names the manual removal
 - **AND** the directory and the browsers in it remain
@@ -19,16 +19,22 @@ Bootstrap SHALL refuse `--reset-browsers` before deleting anything when the reso
 - **THEN** it exits nonzero before deleting anything
 - **AND** the message names the repository root as the refused target
 
+#### Scenario: A tracked directory is refused
+
+- **WHEN** bootstrap runs with `--reset-browsers` and `PLAYWRIGHT_BROWSERS_PATH` names a tracked directory inside the repository, such as `docs`
+- **THEN** it exits nonzero before deleting anything
+- **AND** the message says the directory is not a browser cache
+
 #### Scenario: The default directory is still reset
 
 - **WHEN** bootstrap runs with `--reset-browsers` and `PLAYWRIGHT_BROWSERS_PATH` is unset
-- **THEN** the repository's `.cache/lab/pw-browsers` directory is removed before the install
+- **THEN** the repository's own browser bucket is removed before the install
 
 ## MODIFIED Requirements
 
 ### Requirement: Bootstrap exposes download and browser recovery options
 
-Bootstrap SHALL accept `--playwright-host URL` and pass it to the Chromium installer as the download host. It SHALL accept `--reset-browsers` to remove the resolved browser directory inside the repository (`PLAYWRIGHT_BROWSERS_PATH` when set, otherwise `.cache/lab/pw-browsers`) before installing, so a stale lock does not block the run. A reset SHALL run the Chromium installation even when a browser is already present. It SHALL refuse `--reset-browsers` when the browser installation is skipped.
+Bootstrap SHALL accept `--playwright-host URL` and pass it to the Chromium installer as the download host. It SHALL accept `--reset-browsers` to remove the resolved browser cache below `.cache` in the checkout or in the main worktree before installing, so a stale lock does not block the run. A reset SHALL run the Chromium installation even when a browser is already present. It SHALL refuse `--reset-browsers` when the browser installation is skipped.
 
 #### Scenario: The download host is redirected
 
@@ -37,13 +43,13 @@ Bootstrap SHALL accept `--playwright-host URL` and pass it to the Chromium insta
 
 #### Scenario: A stale lock blocks the browser install
 
-- **WHEN** bootstrap runs with `--reset-browsers`
+- **WHEN** bootstrap runs with `--reset-browsers` and the resolved path is a browser cache inside the repository
 - **THEN** the resolved browser directory is removed before the install
 - **AND** the install proceeds
 
 #### Scenario: A browser is already installed
 
-- **WHEN** bootstrap runs with `--reset-browsers` and a browser executable already exists
+- **WHEN** bootstrap runs with `--reset-browsers`, the resolved path is a browser cache inside the repository, and a browser executable already exists
 - **THEN** the resolved browser directory is removed
 - **AND** the Chromium installation runs again
 
@@ -53,8 +59,8 @@ Bootstrap SHALL accept `--playwright-host URL` and pass it to the Chromium insta
 - **THEN** it exits nonzero
 - **AND** the message names the conflicting options
 
-#### Scenario: An explicit shared browser path is reset
+#### Scenario: An explicit browser cache path is reset
 
-- **WHEN** bootstrap runs with `--reset-browsers` and `PLAYWRIGHT_BROWSERS_PATH` names a directory inside the repository
+- **WHEN** bootstrap runs with `--reset-browsers` and `PLAYWRIGHT_BROWSERS_PATH` names a browser cache inside the repository
 - **THEN** it removes that resolved directory before installing
-- **AND** it leaves the default `.cache/lab/pw-browsers` directory alone
+- **AND** it leaves the other browser caches alone
