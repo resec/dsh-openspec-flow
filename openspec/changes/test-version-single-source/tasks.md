@@ -14,4 +14,4 @@
 
 - [x] 3.1 Run `node --test test/skills.test.mjs test/contributor-docs.test.mjs`.
 - [x] 3.2 Temporarily bump the `@fission-ai/openspec` dependency, `engines.node` and `coverage.config.json` `primaryNodeMajor` by one; confirm the CLI and Node assertions fail; restore all three files. The permanent negative tests in `test/contributor-docs.test.mjs` cover the document drift without touching the manifest.
-- [x] 3.3 Run `/tmp/b3/gates.sh test-version-single-source`.
+- [x] 3.3 Run `node --test test/skills.test.mjs test/contributor-docs.test.mjs`, `npm run openspec:check` and `npm run verify`.
