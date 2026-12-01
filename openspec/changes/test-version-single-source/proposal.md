@@ -19,7 +19,7 @@ None.
 
 ### Modified Capabilities
 
-None. The `project-invariants` `Consumers reference these values` requirement already requires consumers to reference the single source and to bind a documented restatement by a test; only the binding was missing, so this change sets `skip_specs: true`.
+None. The `project-invariants` `Consumers reference these values` requirement binds only the CONTRIBUTING.md coverage-floor snapshot; it says nothing about README/AGENTS restatements of the CLI pin or the Node baseline, so this change adds a test-only obligation and sets `skip_specs: true`. A requirement would have to bind every future restatement in every document, which the change deliberately leaves out of scope.
 
 ## Impact
 
