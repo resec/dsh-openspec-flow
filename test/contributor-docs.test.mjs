@@ -310,6 +310,13 @@ test('README, AGENTS and CONTRIBUTING state the primary Node major', () => {
   assertNodeMajors(NODE_DOCS, major)
 })
 
+test('a stale Node major fails on the document that states it', () => {
+  const major = CONFIG.primaryNodeMajor
+  const stale = CONTRIBUTING.replace(`Node ${major}`, 'Node 18')
+  assert.notEqual(stale, CONTRIBUTING, 'CONTRIBUTING.md must state the Node major to drift')
+  assert.throws(() => assertNodeMajors([['CONTRIBUTING.md', stale]], major), /CONTRIBUTING\.md states Node 18/)
+})
+
 test('README and CONTRIBUTING state the engines.node range', () => {
   for (const [name, markdown] of [['README.md', README], ['CONTRIBUTING.md', CONTRIBUTING]]) {
     const stated = captures(versionClaims(markdown), [/>=\s*(\d+\.\d+\.\d+)/g])
