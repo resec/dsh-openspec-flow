@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ROOT } from '../scripts/lab/core/paths.mjs'
-import { createLab, runScenarios } from '../scripts/lab/index.mjs'
+import { buildRunReport, createLab, runScenarios } from '../scripts/lab/index.mjs'
 
 const fakePlugin = {
   tarball: join(ROOT, 'missing.tgz'),
@@ -147,4 +147,57 @@ test('a passing scenario still reaches the summary report', async () => {
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+const REPORT_METADATA = {
+  model: 'mock',
+  dsh: { version: '1.0.0', source: 'cache', cacheKey: 'k', cacheHit: true },
+  plugin: { name: 'plugin', version: '1.0.0', sha512: 'sha', dirty: false, head: 'head' },
+}
+
+test('the report keeps the web counts and every screenshot apart', () => {
+  const report = buildRunReport({
+    ...REPORT_METADATA,
+    state: {
+      web: { errors: ['console boom'], pageErrors: ['Error: boom'], failures: ['GET http://127.0.0.1:1/x.js'] },
+      screenshots: ['artifacts/web.png', 'shot.png'],
+      checks: [{ name: 'web', status: 'ok', evidence: 'web.log' }],
+      store: undefined,
+    },
+    failure: undefined,
+    hostOk: true,
+    verdict: true,
+  })
+  assert.equal(report.ok, true)
+  assert.deepEqual(report.web, { consoleErrors: 1, pageErrors: 1, failedRequests: 1 })
+  assert.deepEqual(report.screenshots, ['artifacts/web.png', 'shot.png'])
+  assert.deepEqual(report.checks.map((check) => check.name), ['web', 'host-guard', 'scenario'])
+  assert.deepEqual(report.checks.map((check) => check.status), ['ok', 'ok', 'ok'])
+})
+
+test('the report omits the web counts when no page opened', () => {
+  const report = buildRunReport({
+    ...REPORT_METADATA,
+    state: { screenshots: [], checks: [], store: undefined },
+    failure: undefined,
+    hostOk: true,
+    verdict: true,
+  })
+  assert.equal(report.web, undefined)
+})
+
+test('a page error fails the reported scenario with its message', () => {
+  const failure = new Error('uncaught error: Error: boom')
+  const report = buildRunReport({
+    ...REPORT_METADATA,
+    state: { screenshots: [], checks: [], store: undefined },
+    failure,
+    hostOk: true,
+    verdict: false,
+  })
+  assert.equal(report.ok, false)
+  assert.match(report.error, /uncaught error: Error: boom/)
+  assert.equal(report.checks.at(-1).status, 'fail')
+  assert.match(report.checks.at(-1).detail, /uncaught error/)
+  assert.deepEqual(report.screenshots, [])
 })
