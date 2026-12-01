@@ -62,8 +62,9 @@ test('a missing browser binary names the install command', (t) => {
   assert.match(formatDoctor(result).join('\n'), /FAIL browser-binary/)
 })
 
-test('a missing pnpm fails the doctor with the pinned install command', () => {
-  const result = runDoctor({ version: '0.0.0-test', env: { PATH: '/definitely/missing' }, deps: deps({ pnpm: undefined }) })
+test('a missing pnpm fails the doctor with the pinned install command', (t) => {
+  const root = tempDir(t, 'openspec-doctor-pnpm-')
+  const result = runDoctor({ version: '0.0.0-test', root, env: { PATH: '/definitely/missing' }, deps: deps({ pnpm: undefined }) })
   const pnpm = result.checks.find((check) => check.name === 'pnpm')
   assert.equal(pnpm.status, 'fail')
   assert.ok(pnpm.detail.includes(`run ./scripts/bootstrap.sh --deps-only or install pnpm@${PNPM_VERSION} and retry`))
