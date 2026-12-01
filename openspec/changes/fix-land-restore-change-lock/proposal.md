@@ -6,9 +6,9 @@ Land releases the apply session's change lock before it takes the lifecycle lock
 
 ## What Changes
 
-- After a failure before the merge that leaves land without the fresh change lock, land re-creates the released change lock under its original owner record, without waiting.
+- When the handover fails before a fresh change lock is taken, land re-creates the released change lock under its original owner record, without waiting. A restore that cannot run is appended to the handover failure instead of replacing it, so the reported error still names why the merge stopped.
 - A change lock that was missing before the handover stays missing; the state is not rewritten, because land never left `active` on this path.
-- State the restored lock in the requirement and its failed-handover scenario.
+- State the restored lock in the requirement and its failed-handover scenario, and keep a failure after the handover, which keeps the fresh lock, in its own requirement.
 
 ## Capabilities
 
@@ -18,11 +18,11 @@ None.
 
 ### Modified Capabilities
 
-- `apply-worktree`: `Land takes over the apply lock` says that the restored change lock keeps its token and that land does not wait for it.
+- `apply-worktree`: `Land takes over the apply lock` says that the restored change lock keeps its token and that land does not wait for it; a new `Land keeps the fresh change lock when the merge fails` requirement states the branch that keeps the fresh lock.
 
 ## Impact
 
 - `lib/worktree/land.js`: one restore step in the handover's `finally`.
 - `lib/worktree/lock.js`: `acquireLock` accepts `owner`, the record to publish in the lock it creates. The ordering guard and the dead-owner and corrupt-lock handling are unchanged.
-- `test/worktree-land.test.mjs`: two cases on the `readyLand` fixture.
+- `test/worktree-land.test.mjs`: three cases on the `readyLand` fixture, including one where another owner takes the released lock during the handover.
 - `docs/apply-worktree.md`: one sentence in the land paragraph.
