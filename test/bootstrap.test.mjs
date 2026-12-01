@@ -340,6 +340,15 @@ test('the shell refuses --node-mirror without a value before it resolves a runti
   assert.match(paired.stderr, /unknown bootstrap option: --bogus/)
 })
 
+test('the shell consumes --deps-only without swallowing the next option', () => {
+  const result = spawnSync('sh', [join(ROOT, 'scripts', 'bootstrap.sh'), '--deps-only', '--node-mirror'], {
+    encoding: 'utf8',
+  })
+  assert.equal(result.status, 2, result.stderr)
+  assert.match(result.stderr, /--node-mirror needs a value/)
+  assert.doesNotMatch(result.stdout, /downloading Node/)
+})
+
 test('the shell forwards a pre-separator option value without splitting it', () => {
   const result = spawnSync(
     'sh',
