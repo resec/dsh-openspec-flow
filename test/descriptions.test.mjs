@@ -5,6 +5,7 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { apply } from '../index.js'
 import { resolveBundledCli } from '../lib/openspec.js'
+import { assertCreatedChangeSchema, assertNewChangeSchema } from '../lib/schema.js'
 import { createFakeContext } from './fake-context.mjs'
 import { CLI_COMMAND } from './cli-command.mjs'
 import {
@@ -174,7 +175,21 @@ test('tool errors name no CLI command and no internal change name', async () => 
     action: 'status', change: CHANGE,
   }))
 
-  for (const [label, message] of [['archive', archiveError], ['custom schema', customError], ['shadowed schema', shadowError]]) {
+  // The two create-time rejections need the project schema they name, so they
+  // are driven through the exported checks rather than a full create call.
+  const configuredRoot = fixture()
+  mkdirSync(join(configuredRoot, 'openspec'), { recursive: true })
+  writeFileSync(join(configuredRoot, 'openspec', 'config.yaml'), 'schema: custom\n')
+  const newChangeError = await rejection(Promise.resolve().then(() => assertNewChangeSchema(configuredRoot, CHANGE)))
+  const createdSchemaError = await rejection(Promise.resolve().then(() => assertCreatedChangeSchema('custom', CHANGE)))
+
+  for (const [label, message] of [
+    ['archive', archiveError],
+    ['custom schema', customError],
+    ['shadowed schema', shadowError],
+    ['configured schema', newChangeError],
+    ['created schema', createdSchemaError],
+  ]) {
     assert.doesNotMatch(message, /\bCLI\b/i, `the ${label} error must not mention the CLI: ${message}`)
     assert.doesNotMatch(message, CLI_COMMAND, `the ${label} error must not name a command: ${message}`)
     assert.doesNotMatch(message, INTERNAL_CHANGE, `the ${label} error must not name an internal change: ${message}`)
@@ -184,5 +199,7 @@ test('tool errors name no CLI command and no internal change name', async () => 
   assert.match(archiveError, /abandon=true/u, 'the archive error names the full abandon call')
   assert.match(archiveError, /ships with the plugin build/u, 'the archive error names the deployment dependency')
   assert.match(customError, /openspec_new_change/u, 'the custom-schema error names the create tool')
+  assert.match(newChangeError, /openspec_new_change/u, 'the configured-schema error names the create tool')
+  assert.match(createdSchemaError, /openspec_new_change/u, 'the created-schema error names the create tool')
   assert.match(shadowError, /Remove that schema directory/u, 'the shadowed-schema error names the fix')
 })
