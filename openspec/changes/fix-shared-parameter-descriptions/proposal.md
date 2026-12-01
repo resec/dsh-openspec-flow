@@ -8,7 +8,8 @@
 
 - Describe `change` as `Change name.` on every tool that accepts it, matching the short noun-phrase tone of `Registered store id.`.
 - Remove the store usage sentence from the `openspec_inspect` and `openspec_store_list` tool descriptions; the parameter keeps the single `Registered store id.` description.
-- Derive shared parameter names in `test/descriptions.test.mjs` from tools that expose the same name more than three times, assert one identical description per shared name, and assert no tool-level description carries `Pass store` or `Use it before asking for a store id`.
+- Derive shared parameter names in `test/descriptions.test.mjs` from every name exposed by more than one tool except the ones the requirement keeps per-tool, assert one identical description per shared name, and assert no schema description carries `Pass store` or `Use it before asking for a store id`.
+- Record the boundary in the spec: the uniformity rule covers parameters that keep the same meaning, and `action`, `scope`, `name`, `reason` and `approvedBy` stay per-tool because their accepted values or meaning differ.
 
 ## Capabilities
 
@@ -18,7 +19,7 @@ None.
 
 ### Modified Capabilities
 
-None. The tool-surface spec already requires a uniform shared description and forbids repeated store guidance in the schema; only the implementation and its test lagged, so this change sets `skip_specs: true`.
+- `tool-surface`: the uniformity requirement now covers parameters that keep the same meaning across tools, and names the parameters that stay per-tool (`action`, `scope`, `name`, `reason`, `approvedBy`). The archived text covered every parameter accepted by more than one tool, but three tools describe `action` and `scope` differently on purpose, so the requirement and its guard disagreed.
 
 ## Impact
 
