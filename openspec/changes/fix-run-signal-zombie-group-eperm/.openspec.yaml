@@ -1,0 +1,7 @@
+schema: spec-driven
+created: 2026-12-01
+goal: On macOS, killing a test runner leaves a zombie-only process group whose
+  kill(-pgid, 0) probe answers EPERM until the parent reaps it; stopRunChild
+  throws that EPERM and fails the run-signal test under load. Treat EPERM as
+  "the group still exists", keep polling until ESRCH or the bound, and pin the
+  behavior with an injected-kill regression test.
