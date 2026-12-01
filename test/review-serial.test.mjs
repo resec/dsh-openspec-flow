@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import {
-  cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync,
+  cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -515,7 +515,9 @@ test('a store change takes the store lock through the apply entry', async () => 
         /team#add-dark-mode/,
       )
       assert.equal(existsSync(join(store.root, 'openspec', 'changes', CHANGE)), true)
-      assert.equal(existsSync(join(store.root, 'openspec', 'changes', 'archive', CHANGE)), false)
+      const storeArchive = join(store.root, 'openspec', 'changes', 'archive')
+      const archivedNames = existsSync(storeArchive) ? readdirSync(storeArchive) : []
+      assert.equal(archivedNames.some((name) => name.endsWith(`-${CHANGE}`)), false)
 
       // The owning project archives the change and releases its own locks.
       await call(fake, 'openspec_review', {
