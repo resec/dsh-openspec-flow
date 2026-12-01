@@ -63,4 +63,4 @@ Bootstrap SHALL accept `--playwright-host URL` and pass it to the Chromium insta
 
 - **WHEN** bootstrap runs with `--reset-browsers` and `PLAYWRIGHT_BROWSERS_PATH` names a bucket below the shared root
 - **THEN** it removes that resolved directory before installing
-- **AND** it leaves the default `.cache/lab/pw-browsers` directory alone
+- **AND** it leaves the default Playwright-version bucket alone
