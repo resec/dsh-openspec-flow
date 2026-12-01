@@ -215,6 +215,20 @@ function unqualifiedActions(section, kind) {
 }
 
 /**
+ * The section under a `## ` heading, up to the next heading.
+ * @param text - skill body.
+ * @param heading - heading line, for example `## Archive inputs`.
+ * @returns the section body.
+ */
+function sectionText(text, heading) {
+  const start = text.indexOf(`${heading}\n`)
+  assert.ok(start >= 0, `${heading} must exist`)
+  const rest = text.slice(start + heading.length)
+  const end = rest.search(/\n##\s/)
+  return end < 0 ? rest : rest.slice(0, end)
+}
+
+/**
  * Split a block into sentences so a directive cannot borrow a field from a
  * neighbouring sentence.
  * @param block - paragraph or list group.
@@ -238,9 +252,11 @@ const DIRECTIVE_VERB = /\b(?:follow|follows|apply|applies|use|uses|honou?rs?|res
  * @param text - skill body.
  * @param options - label, expected fields, tools, section and extra markers.
  */
-function assertFollowsReturned(text, { label, fields, tools, markers = [] }) {
-  const scope = text
-  const blocks = scope.split(/\n\s*\n/).filter((block) => block.trim() !== '')
+function assertFollowsReturned(text, { label, fields, tools, markers = [], section }) {
+  const scope = section === undefined ? text : sectionText(text, section)
+  const blocks = section === undefined
+    ? scope.split(/\n\s*\n/).filter((block) => block.trim() !== '')
+    : [scope]
   const directed = blocks.filter((block) =>
     sentences(block).some(
       (sentence) =>
@@ -294,6 +310,7 @@ test('the archive skill reads the returned archive context and guidance first', 
     fields: ['context', 'guidance'],
     tools: ['openspec_inspect'],
     markers: [/action: "instructions"/, /artifact: "archive"/],
+    section: '## Archive inputs',
   })
   assert.match(archive, /both are absent[\s\S]{0,20}continue/, 'archive continues when both fields are absent')
   assert.ok(
