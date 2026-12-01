@@ -1352,6 +1352,23 @@ test('apply start fails closed when a locked policy needs a reviewer but the ser
   )
 })
 
+test('an open finding keeps the dispose action while the plan also drifted', async () => {
+  const { root, run } = gitFixture()
+  const fake = setup(root)
+  await passDraft(fake, root, run)
+  await call(fake, 'openspec_review', { action: 'start', change: CHANGE, review: 'apply' })
+  await call(fake, 'openspec_review', {
+    action: 'self-report', change: CHANGE, review: 'apply',
+    report: report({ verdict: 'changes-requested', findings: [majorFinding()] }),
+  })
+  const tasksPath = join(root, 'openspec', 'changes', CHANGE, 'tasks.md')
+  writeFileSync(tasksPath, `${readFileSync(tasksPath, 'utf8')}\n- [ ] 9.9 A late plan edit\n`)
+  const status = await call(fake, 'openspec_review', { action: 'status', change: CHANGE, review: 'apply' })
+  assert.equal(status.ready, false)
+  assert.ok(status.reasons.some((reason) => reason.includes('tasks.md')), status.reasons.join('; '))
+  assert.equal(status.nextAction, 'openspec_review action=dispose review=apply')
+})
+
 test('apply status reads the pipeline beforeApply record when the entry is renamed', async () => {
   const { root, run } = gitFixture()
   const fake = setup(root)
