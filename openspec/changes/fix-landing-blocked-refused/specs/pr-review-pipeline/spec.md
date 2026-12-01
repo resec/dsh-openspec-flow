@@ -4,7 +4,7 @@
 
 ### Requirement: Landing candidate discovery
 
-`candidates` SHALL be read-only and list open pull requests that carry `mergeable`, whose watch entry records the current head as `commented`, that satisfy every landing gate other than the latest-main preparation gate, with no other unfinished landing and no own landing in a stopped phase, refused with its phase, error and recovery. It SHALL mark a behind same-repository entry syncable, refuse a behind fork entry for author update, and report the first refusal and a dirty worktree once.
+`candidates` SHALL be read-only and list open pull requests that carry `mergeable`, whose watch entry records the current head as `commented`, that satisfy every landing gate other than the latest-main preparation gate, with no other unfinished landing and no own landing in a stopped phase. It SHALL report behind-`main` and same-repository flags, mark a behind same-repository entry syncable, refuse a behind fork entry for author update, and report the first refusal and a dirty worktree once.
 
 #### Scenario: Eligible labeled pull request
 
@@ -41,6 +41,22 @@
 - **WHEN** a pull request's own landing is in the `review-failed` phase
 - **THEN** `candidates` does not list it and reports the recorded failure
 
+#### Scenario: Dirty main worktree
+
+- **WHEN** a path outside every `openspec/changes/` directory is uncommitted in the main worktree
+- **THEN** `candidates` reports the blocked worktree once and lists no pull request
+
+#### Scenario: Listing writes nothing
+
+- **WHEN** `candidates` runs
+- **THEN** it writes no watch or landing state and leaves the pull request unchanged
+
+## ADDED Requirements
+
+### Requirement: Stopped landing refusal
+
+`candidates` SHALL refuse a pull request whose own landing records a phase outside the open landing phases, reporting the phase, the recorded error and the action that clears it, and SHALL NOT evaluate that pull request's landing gates or list it.
+
 #### Scenario: Own landing blocked by a rebase conflict
 
 - **WHEN** a pull request's own landing is in the `blocked` phase
@@ -55,13 +71,3 @@
 
 - **WHEN** a pull request's own landing records a phase the listing does not know as open
 - **THEN** `candidates` does not list it and reports the recorded phase
-
-#### Scenario: Dirty main worktree
-
-- **WHEN** a path outside every `openspec/changes/` directory is uncommitted in the main worktree
-- **THEN** `candidates` reports the blocked worktree once and lists no pull request
-
-#### Scenario: Listing writes nothing
-
-- **WHEN** `candidates` runs
-- **THEN** it writes no watch or landing state and leaves the pull request unchanged
