@@ -186,15 +186,28 @@ export function globalCandidateRoots({ home = homedir(), platform = process.plat
 
 /**
  * Answer whether one version satisfies the repository's Node requirements.
+ *
+ * The two unusable-input causes stay distinguishable, because they call for
+ * opposite reactions. A version the comparators cannot parse (`24.9`, or the
+ * `v24.0.0-nightly…` string an RC or nightly install reports) belongs to one
+ * candidate, so the shell skips it and keeps looking; only an unusable
+ * `engines.node` or `coverage.config.json` means no candidate can qualify.
  * @param argv - command and version, as `qualifies <version>`.
  * @param root - repository root holding package.json and coverage.config.json.
- * @returns process exit code: 0 satisfies, 1 does not, 2 unusable input.
+ * @returns process exit code: 0 satisfies, 1 does not, 2 unusable requirement,
+ * 3 unusable candidate version.
  */
 export function runQualifiesCommand(argv, root = ROOT) {
   const [command, version] = argv
   if (command !== 'qualifies' || version === undefined) {
     process.stderr.write('usage: bootstrap-lib.mjs qualifies <version>\n')
     return 2
+  }
+  try {
+    parseVersion(version)
+  } catch (error) {
+    process.stderr.write(`bootstrap: ${error.message}\n`)
+    return 3
   }
   try {
     return qualifiesHostVersion(version, readNodeRequirements(root)) ? 0 : 1
