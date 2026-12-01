@@ -15,6 +15,8 @@ What caused the behavior, and why this change addresses it.
 
 What changed. What did not change.
 
+No restricted path changed (`.githooks/`, `.github/workflows/`, `coverage.baseline.json`, `dist/`, `openspec/changes/archive/`, `package.json` dependency fields, `package-lock.json`); see [CONTRIBUTING.md](../CONTRIBUTING.md), Restricted paths.
+
 ## Evidence
 
 Commands and results from the commit in this pull request:
