@@ -1,5 +1,4 @@
 schema: spec-driven
 created: 2026-11-24
-skip_specs: true
-goal: Refuse a finding disposition on a verified or waived finding and
-  leave the review record unchanged.
+goal: Refuse a finding disposition on a closed finding, keep the record
+  unchanged and record the rule in the specs.
