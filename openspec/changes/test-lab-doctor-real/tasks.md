@@ -15,7 +15,7 @@
 
 ## 3. Verify
 
-- [x] 3.1 Run `node --test test/lab-doctor.test.mjs test/lab-web-helpers.test.mjs test/lab-env.test.mjs test/lab-discovery.test.mjs`: 23 pass, 0 fail.
+- [x] 3.1 Run `node --test test/lab-doctor.test.mjs test/lab-web-helpers.test.mjs test/lab-env.test.mjs test/lab-discovery.test.mjs`: 24 pass, 0 fail.
 - [x] 3.2 Reword the `checkBrowser` message to `no Playwright chromium under` and confirm `test/lab-doctor.test.mjs` fails two cases, then restore the file.
 - [x] 3.3 Invert `checkDisk`'s free-space comparison and confirm `checkDisk measures free space under a real directory` fails, then restore the file.
 - [x] 3.4 Run `npm run openspec:check`, `npm run check:requirement-length`, `npm run layout:check`, `npm run check:pr` and `npm run verify`: all pass.
