@@ -365,7 +365,7 @@ test('the qualifies command reports the engines.node verdict', (t) => {
   assert.equal(fixture.qualify('v24.9.0').status, 0)
   assert.equal(fixture.qualify('v24.8.0').status, 1)
   const malformed = fixture.qualify('24.9')
-  assert.equal(malformed.status, 2)
+  assert.equal(malformed.status, 3)
   assert.match(malformed.stderr, /unsupported Node version/)
 })
 
@@ -398,6 +398,19 @@ test('the shell stops on an unevaluable engines.node instead of downloading', (t
   assert.match(result.stderr, /cannot evaluate package\.json engines\.node/)
   assert.match(result.stderr, /unsupported engines\.node comparator/)
   assert.deepEqual(fixture.downloads(), [])
+})
+
+test('the shell skips a candidate whose own version is unusable', (t) => {
+  // An RC or nightly install reports `v24.0.0-nightly…`, which node-version.mjs
+  // cannot parse. That is one unusable candidate, not an unusable requirement:
+  // the run must keep going and fall back to the pinned tarball.
+  const fixture = shellFixture({ engines: '>=24.9.0', hostVersion: '24.0.0-nightly20240101' })
+  t.after(() => rmSync(fixture.root, { recursive: true, force: true }))
+  const result = fixture.shell(['--node-mirror', 'https://mirror.test/node'])
+  assert.equal(result.status, 22, result.stderr)
+  assert.doesNotMatch(result.stderr, /cannot evaluate package\.json engines\.node/)
+  assert.equal(fixture.downloads().length, 1)
+  assert.ok(fixture.downloads()[0].includes(`https://mirror.test/node/v${BASELINE}/`), fixture.downloads()[0])
 })
 
 test('the shell forwards options after the separator', () => {
