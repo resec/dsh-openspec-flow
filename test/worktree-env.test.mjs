@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
@@ -138,16 +138,22 @@ test('resolves the lab browser path from root and environment', () => {
 test('a browser reset is confined to a cache inside the repository', () => {
   const repository = mkdtempSync(join(tmpdir(), 'dsh-reset-guard-'))
   const host = mkdtempSync(join(tmpdir(), 'dsh-reset-host-'))
+  const canonical = realpathSync(repository)
   const shared = join(host, 'pw-browsers')
   try {
     const browsers = join(repository, '.cache', 'lab', 'pw-browsers')
     assert.equal(assertResettableBrowsersPath({ browsersPath: browsers, root: repository }), browsers)
+    mkdirSync(join(repository, 'docs'), { recursive: true })
+    assert.throws(
+      () => assertResettableBrowsersPath({ browsersPath: join(repository, 'docs'), root: repository }),
+      /not a browser cache below/,
+    )
     assert.throws(
       () => assertResettableBrowsersPath({ browsersPath: shared, root: repository }),
       (error) => {
         assert.match(error.message, /refusing to remove/)
         assert.ok(error.message.includes(shared), error.message)
-        assert.ok(error.message.includes(`outside the repository at ${repository}`), error.message)
+        assert.ok(error.message.includes(`outside the repository at ${canonical}`), error.message)
         assert.match(error.message, /Remove that directory yourself/)
         assert.match(error.message, /PLAYWRIGHT_BROWSERS_PATH unset/)
         return true
@@ -157,6 +163,27 @@ test('a browser reset is confined to a cache inside the repository', () => {
       () => assertResettableBrowsersPath({ browsersPath: repository, root: repository }),
       /is the repository root itself/,
     )
+  } finally {
+    rmSync(repository, { recursive: true, force: true })
+    rmSync(host, { recursive: true, force: true })
+  }
+})
+
+test('a browser reset follows a symlinked cache directory out of the checkout', () => {
+  const repository = mkdtempSync(join(tmpdir(), 'dsh-reset-link-'))
+  const host = mkdtempSync(join(tmpdir(), 'dsh-reset-link-host-'))
+  const outside = join(host, 'pw-browsers')
+  const marker = join(outside, 'chromium-9999', 'chrome')
+  mkdirSync(join(repository, '.cache'), { recursive: true })
+  mkdirSync(join(outside, 'chromium-9999'), { recursive: true })
+  writeFileSync(marker, 'other project')
+  symlinkSync(outside, join(repository, '.cache', 'lab'))
+  try {
+    assert.throws(
+      () => assertResettableBrowsersPath({ browsersPath: join(repository, '.cache', 'lab', 'pw-browsers'), root: repository }),
+      /refusing to remove/,
+    )
+    assert.equal(readFileSync(marker, 'utf8'), 'other project')
   } finally {
     rmSync(repository, { recursive: true, force: true })
     rmSync(host, { recursive: true, force: true })
@@ -186,7 +213,7 @@ test('a reset refuses a shared browser directory and leaves it alone', () => {
 
 test('prepareChromium installs once, reuses the browser and resets under the lock', () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-chromium-'))
-  const browsers = join(root, 'pw-browsers')
+  const browsers = join(root, '.cache', 'pw-browsers')
   const installations = []
   const install = ({ browsersPath }) => {
     installations.push(browsersPath)
@@ -235,7 +262,7 @@ test('a Chromium bucket writes a marker and an unmarked bucket is not reused', (
 
 test('a stale install lock is reclaimed and a live lock times out with the owner', () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-lock-'))
-  const browsers = join(root, 'pw-browsers')
+  const browsers = join(root, '.cache', 'pw-browsers')
   const lock = installLockPath(browsers)
   mkdirSync(lock, { recursive: true })
   writeFileSync(join(lock, 'owner.json'), `${JSON.stringify({ schema: 1, token: 'dead', pid: 2_147_483_647, what: 'old' })}\n`)
@@ -388,7 +415,7 @@ test('the published install lock carries its owner and leaves no staging directo
 
 test('two worktree preparations serialize and one Chromium install wins', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-prepare-'))
-  const browsers = join(root, 'pw-browsers')
+  const browsers = join(root, '.cache', 'pw-browsers')
   const counter = join(root, 'installs.txt')
   const worker = join(root, 'worker.mjs')
   writeFileSync(worker, `
@@ -425,7 +452,7 @@ test('two worktree preparations serialize and one Chromium install wins', async 
 
 test('a reset blocks on the held lock and keeps the browser until release', () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-reset-'))
-  const browsers = join(root, 'pw-browsers')
+  const browsers = join(root, '.cache', 'pw-browsers')
   const marker = join(browsers, 'chrome', 'chrome')
   let installs = 0
   mkdirSync(join(browsers, 'chrome'), { recursive: true })
