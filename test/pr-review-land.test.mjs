@@ -918,7 +918,7 @@ test('archive refuses an archive commit that is not HEAD', () => {
       /is not HEAD/,
     )
     assert.equal(loadLandings(root).lands['12'].phase, 'archive-failed')
-    assert.equal(archiveLanding({ root, number: 12, apply: true }).phase, 'archived')
+    assert.equal(archiveLanding({ root, number: 12, apply: true, commit: git(root, ['rev-parse', 'HEAD']) }).phase, 'archived')
   } finally {
     cleanup(root, remote)
   }
@@ -935,7 +935,7 @@ test('finish refuses a pushed head that no longer matches HEAD', () => {
     mergeLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: JSON.parse(prJson(head)), onMerge }) })
     git(root, ['mv', 'openspec/changes/widget', 'openspec/changes/archive/2026-01-01-widget'])
     git(root, ['commit', '-qm', 'archive widget'])
-    archiveLanding({ root, number: 12, apply: true })
+    archiveLanding({ root, number: 12, apply: true, commit: git(root, ['rev-parse', 'HEAD']) })
     git(root, ['push', '-q', 'origin', 'main'])
     assert.equal(pushLanding({ root, number: 12, apply: true }).phase, 'pushed')
     writeFileSync(join(root, 'README.md'), 'local commit after push\n')
