@@ -168,9 +168,9 @@ function waitMinutesBounds() {
  */
 function extendMinutesBounds() {
   const source = readFileSync(join(ROOT, 'lib', 'tools', 'review.js'), 'utf8')
-  const match = /minutes < (\d+) \|\| minutes > (\d+)/u.exec(source)
-  assert.ok(match, 'extendReview still bounds minutes')
-  return { min: Number(match[1]), max: Number(match[2]) }
+  const matches = [...source.matchAll(/minutes < (\d+) \|\| minutes > (\d+)/gu)]
+  assert.equal(matches.length, 1, 'extendReview still bounds minutes in exactly one place')
+  return { min: Number(matches[0][1]), max: Number(matches[0][2]) }
 }
 
 /**
