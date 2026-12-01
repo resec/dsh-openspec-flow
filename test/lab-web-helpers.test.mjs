@@ -216,7 +216,7 @@ test('a page error fails the open check and keeps no screenshot', async () => {
   page.emit('console', { type: () => 'error', text: () => 'console boom' })
   page.emit('pageerror', new Error('boom'))
   page.emit('requestfailed', { method: () => 'GET', url: () => 'http://127.0.0.1:1/x.js' })
-  assert.deepEqual(watched.errors, ['console boom', 'Error: boom'])
+  assert.deepEqual(watched.errors, ['console boom'])
   assert.deepEqual(watched.pageErrors, ['Error: boom'])
   assert.deepEqual(watched.failures, ['GET http://127.0.0.1:1/x.js'])
   assert.doesNotThrow(() => assertNoPageError([]))
