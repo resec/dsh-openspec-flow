@@ -47,8 +47,12 @@ export const LANDINGS_FILE = 'landings.json'
 export const MANIFEST_DIRECTORY = 'landings'
 /** Local landing branch prefix. */
 export const LANDING_BRANCH_PREFIX = 'pr-land/'
-/** Phases that keep a landing open or awaiting a retry. */
-const OPEN_PHASES = new Set(['prepared', REVIEW_FAILED_PHASE, 'reviewed', 'archive-pending', 'archive-failed', 'archived', 'push-pending', 'pushed'])
+/**
+ * Phases that keep a landing open or awaiting a retry.
+ * `pushed` is deliberately absent: main is already pushed and only the cleanup
+ * of `finish` remains, so a failed cleanup must not block another landing.
+ */
+const OPEN_PHASES = new Set(['prepared', REVIEW_FAILED_PHASE, 'reviewed', 'archive-pending', 'archive-failed', 'archived', 'push-pending'])
 /** Phases that may be forgotten by the operator. */
 const TERMINAL_PHASES = new Set(['pushed', 'failed', 'blocked', 'tree-mismatch'])
 /** Pre-merge phases that may be abandoned without losing merged work. */
@@ -96,6 +100,11 @@ function gitMaybe(cwd, args) {
   })
   if (result.error || result.status !== 0) return undefined
   return result.stdout.trim()
+}
+
+/** Whether `ancestor` is reachable from `descendant`. */
+function isAncestor(root, ancestor, descendant) {
+  return gitMaybe(root, ['merge-base', '--is-ancestor', ancestor, descendant]) !== undefined
 }
 
 /** Whether one `gh` invocation mutates GitHub. */
@@ -1004,7 +1013,14 @@ export function finishLanding({ root = mainWorktree(), number, apply = false, se
   if (entry === undefined) throw new Error(`PR #${n} has no landing state`)
   if (entry.phase !== 'pushed') throw new Error(`PR #${n} landing phase is ${entry.phase}, not pushed`)
   if (!apply) return { dryRun: true, entry }
-  if (entry.pushedHead !== git(root, ['rev-parse', 'HEAD'])) throw new Error('the pushed head does not match HEAD')
+  const head = git(root, ['rev-parse', 'HEAD'])
+  if (!isAncestor(root, entry.pushedHead, head)) {
+    throw new Error(`the pushed head ${entry.pushedHead} is not contained in HEAD ${head}; run state --forget ${n} --apply to drop the entry`)
+  }
+  const originMain = gitMaybe(root, ['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main'])
+  if (originMain !== undefined && !isAncestor(root, entry.pushedHead, originMain)) {
+    throw new Error(`the pushed head ${entry.pushedHead} is not contained in origin/main ${originMain}; run state --forget ${n} --apply to drop the entry`)
+  }
   if (existsSync(join(root, 'openspec', 'changes', entry.change))) throw new Error(`the change ${entry.change} is still active`)
   const manifest = {
     number: n,
