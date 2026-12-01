@@ -18,7 +18,8 @@ None.
 
 ### Modified Capabilities
 
-- `change-review`: the delta adds the requirement "An abandoned review stays abandoned". The main spec only requires `resume` to refuse an abandoned review; the dispositions and submit requirements sit at the 500-character description limit, so the contract is added as one requirement instead of growing them.
+- `change-review`: the delta adds the requirement "An abandoned review stays abandoned" and modifies "Draft readiness treats a blocked attempt as unreported", so the blocked-report rule that names a draft `resume` covers non-abandoned records only. The dispositions and submit requirements sit at the 500-character description limit, so the new contract is a requirement of its own rather than more prose in them.
+- `tool-surface`: the delta modifies "Review next actions name the round entry", so an abandoned record names `openspec_new_change` instead of `dispose` or a draft `resume`.
 
 ## Impact
 
