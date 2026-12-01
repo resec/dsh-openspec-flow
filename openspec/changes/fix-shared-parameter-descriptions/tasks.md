@@ -17,5 +17,5 @@
 
 ## 3. Verify
 
-- [x] 3.1 Run `node --test test/descriptions.test.mjs`: 4 passed, 0 failed.
-- [x] 3.2 Run `openspec validate fix-shared-parameter-descriptions --strict` (valid), `npm run openspec:check` (119 passed, 0 failed) and `npm run verify` (1432 passed, 0 failed; line 98.63%, branch 93.72%, function 99.21%; new code 100.00% line).
+- [x] 3.1 Run `node --test test/descriptions.test.mjs`: 6 passed, 0 failed.
+- [x] 3.2 Run `openspec validate fix-shared-parameter-descriptions --strict` (valid), `npm run openspec:check` (163 passed, 0 failed) and `npm run verify -- --base refs/remotes/origin/main` (1857 passed, 0 failed; line 98.71%, branch 93.72%, function 99.29%; new code 100.00% line).
