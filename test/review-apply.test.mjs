@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import {
-  CHANGE, fixture, setup, call, reviewDir, writePolicy, report, majorFinding, minorFinding, gitFixture, passDraft, passDraftConstructing, captureSpawn, cleanupFixtures,
+  CHANGE, fixture, setup, call, reviewDir, writePolicy, writeReviewConfig, report, majorFinding, minorFinding, gitFixture, passDraft, passDraftConstructing, captureSpawn, cleanupFixtures,
 } from './review-fixtures.mjs'
-import { apply } from '../index.js'
+import { clearCache } from '../lib/cache.js'
 import { reviewDirectory } from '../lib/review/store.js'
 import { readApplyState } from '../lib/worktree/state.js'
 import { buildSealCommit, pinSeal, sealBranchName, sealRefName } from '../lib/worktree/seal.js'
@@ -46,20 +46,19 @@ test('new change locks a policy and ignores later settings', async () => {
   })
 
   // The user edits the settings after the change was created.
-  apply(fake.ctx, {
-    timeoutMs: 30_000,
-    reviews: {
-      draft: {
-        enabled: false,
-        reviewers: 1,
-        reviewerModel: {
-          source: 'explicit', provider: 'deepseek', model: 'other-model', reasoningEffort: 'max',
-        },
+  writeReviewConfig(root, {
+    draft: {
+      enabled: false,
+      reviewers: 1,
+      reviewerModel: {
+        source: 'explicit', provider: 'deepseek', model: 'other-model', reasoningEffort: 'max',
       },
-      apply: { enabled: false, reviewers: 1 },
     },
-    worktree: { enabled: false },
+    apply: { enabled: false, reviewers: 1 },
   })
+  // The edit lands on disk outside a tool call, so drop the parsed
+  // configuration the process already holds, as a new process would.
+  clearCache()
 
   // The locked policy, including the reviewer model, did not change.
   assert.equal(readFileSync(policyPath, 'utf8'), lockedText)
@@ -100,11 +99,8 @@ test('a locked apply policy keeps gating archive after the settings disable it',
   )
   run(['add', 'openspec/changes/add-light-mode'])
   run(['commit', '-m', 'the new change'])
-  apply(fake.ctx, {
-    timeoutMs: 30_000,
-    reviews: { draft: { enabled: false }, apply: { enabled: false } },
-    worktree: { enabled: false },
-  })
+  writeReviewConfig(root, { draft: { enabled: false }, apply: { enabled: false } })
+  clearCache()
   const policyPath = join(reviewDirectory(root, undefined, 'add-light-mode'), 'policy.json')
   assert.equal(JSON.parse(readFileSync(policyPath, 'utf8')).reviews.apply.enabled, true)
 
