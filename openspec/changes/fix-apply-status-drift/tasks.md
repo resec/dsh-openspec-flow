@@ -18,6 +18,8 @@
 - [x] 3.4 Confirm the new assertions fail with `lib/tools/review.js` and `lib/review/readiness.js` stashed.
 - [x] 3.5 Assert that a committed plan edit plus a moved tree names the waiver, that the recorded waiver keeps the review ready while the tree has not moved, and that it then names `resume review=apply` once the tree moves.
 - [x] 3.6 Assert that status reports a readiness reason and the status re-check action instead of throwing when a required plan artifact is missing.
+- [x] 3.7 Assert that an open finding keeps `openspec_review action=dispose` while a plan file also drifted, and list the drifted file in the reasons.
+- [x] 3.8 Assert that status reads the record of `pipeline.beforeApply` when the entry is renamed, so an unwaived drift still names the waiver on the `planning`/`pr` policy shape.
 
 ## 4. Describe the behavior
 
