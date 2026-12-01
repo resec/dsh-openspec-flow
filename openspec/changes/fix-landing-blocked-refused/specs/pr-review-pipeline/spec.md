@@ -38,21 +38,23 @@
 
 #### Scenario: Own landing recorded review-failed
 
+- **WHEN** a pull request's own landing is in the `review-failed` phase
+- **THEN** `candidates` does not list it and reports the recorded failure
+
 #### Scenario: Own landing blocked by a rebase conflict
 
 - **WHEN** a pull request's own landing is in the `blocked` phase
 - **THEN** `candidates` does not list it and reports the recorded rebase conflict with the recovery of rerunning `prepare` after resolving it or removing the label
+
 #### Scenario: Own landing stopped before the merge
 
 - **WHEN** a pull request's own landing is in the `failed` or `tree-mismatch` phase
 - **THEN** `candidates` does not list it and reports that phase with its recorded error
+
 #### Scenario: Unnamed stopped phase
 
 - **WHEN** a pull request's own landing records a phase the listing does not know as open
 - **THEN** `candidates` does not list it and reports the recorded phase
-
-- **WHEN** a pull request's own landing is in the `review-failed` phase
-- **THEN** `candidates` does not list it and reports the recorded failure
 
 #### Scenario: Dirty main worktree
 
