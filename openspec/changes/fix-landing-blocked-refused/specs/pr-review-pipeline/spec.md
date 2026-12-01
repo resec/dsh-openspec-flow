@@ -60,7 +60,7 @@
 #### Scenario: Own landing blocked by a rebase conflict
 
 - **WHEN** a pull request's own landing is in the `blocked` phase
-- **THEN** `candidates` does not list it and reports the recorded rebase conflict with the recovery of rerunning `prepare` after resolving it or removing the label
+- **THEN** `candidates` does not list it and reports the recorded rebase conflict with the recovery of updating the branch so it contains `main` and running `prepare` again, or removing the label to give up
 
 #### Scenario: Own landing stopped before the merge
 
