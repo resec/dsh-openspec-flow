@@ -2,7 +2,7 @@
 
 ## Why
 
-`test/ci-workflow.test.mjs` searched the whole workflow text for most steps, so a command passed the suite no matter which job ran it or where it sat in that job. Moving the CJK font install after `npm run lab -- doctor`, or moving `npx playwright install --with-deps chromium` into the verify job, left every test green. Nothing asserted the two job timeouts, the concurrency cancellation or that CI grants only `contents: read`.
+`test/ci-workflow.test.mjs` searched the whole workflow text for most steps, so a command passed the suite no matter which job ran it or where it sat in that job. Moving the CJK font install after `npm run lab -- doctor`, or moving `npx playwright install --with-deps chromium` into the verify job, left every test green. Nothing asserted the two job timeouts, a job-level `permissions:` block that would replace the workflow default, the `write-all`/`read-all` shorthand, or that CI grants only `contents: read`.
 
 ## What Changes
 
