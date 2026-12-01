@@ -5,12 +5,14 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 
+import { resolveBundledCli } from '../lib/openspec.js'
 import { main } from '../scripts/check-pre-push.mjs'
 import { cleanupTempDirs, tempDir } from './temp.mjs'
 
 test.after(cleanupTempDirs)
 
 const SCRIPT = fileURLToPath(new URL('../scripts/check-pre-push.mjs', import.meta.url))
+const MAIN_SPEC = fileURLToPath(new URL('../openspec/specs/development-workflow/spec.md', import.meta.url))
 const PURPOSE = 'Defines the capability behavior that the pre-push validation test needs.'
 
 /**
@@ -283,4 +285,40 @@ test('a resolver failure reports the missing bundled CLI before spawning', () =>
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('a main-only push accepts an in-progress change whose delta the full check rejects', () => {
+  const root = makeProject()
+  try {
+    writeFile(root, 'openspec/changes/widget/specs/cap/spec.md', [
+      '## ADDED Requirements',
+      '',
+      '### Requirement: Broken',
+      '',
+      'This delta has no scenario.',
+      '',
+    ].join('\n'))
+    const full = spawnSync(process.execPath, [resolveBundledCli(), 'validate', '--all', '--strict'], {
+      cwd: root,
+      encoding: 'utf8',
+    })
+    assert.notEqual(full.status, 0, 'the fixture delta must fail the full check')
+    assert.match(full.stderr, /change\/widget/u)
+    assert.match(full.stderr, /must include at least one scenario/u)
+
+    const gate = runScript(root)
+    assert.equal(gate.status, 0, gate.stderr)
+    assert.match(gate.stdout, /pre-push gate: ok/u)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('the push gate requirements stay in the main spec', () => {
+  const text = readFileSync(MAIN_SPEC, 'utf8')
+  assert.match(text, /### Requirement: Strict artifact validation gate/)
+  assert.match(text, /### Requirement: Coverage stamp verification/)
+  assert.match(text, /coverage-gate/)
+  assert.match(text, /any other stamp outcome SHALL run verification/i)
+  assert.match(text, /#### Scenario: Coverage is skipped but the lab gate runs/)
 })
