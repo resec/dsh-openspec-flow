@@ -449,6 +449,10 @@ test('the collapsed summary counts every recorded finding by severity', async ()
     ],
   }
   assert.equal(cardSummary(base), '评审汇报 · draft · 第 4 轮 · pass · critical 1 · major 1 · minor 2 · nit 1')
+  assert.equal(
+    cardSummary({ ...base, roundToken: 'E1', round: 4 }),
+    '评审汇报 · draft · 第 E1 轮 · pass · critical 1 · major 1 · minor 2 · nit 1',
+  )
   assert.equal(cardSummary({ ...base, change: 'demo' }), '评审汇报 · demo · draft · 第 4 轮 · pass · critical 1 · major 1 · minor 2 · nit 1')
   assert.equal(cardSummary({ ...base, change: '  ' }), '评审汇报 · draft · 第 4 轮 · pass · critical 1 · major 1 · minor 2 · nit 1')
   assert.equal(cardSummary({ ...base, findings: undefined }), '评审汇报 · draft · 第 4 轮 · pass · critical 0 · major 0 · minor 0 · nit 0')
