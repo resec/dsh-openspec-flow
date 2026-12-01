@@ -7,7 +7,7 @@
  * `openspec_review` action list, the review defaults, the record layout and the
  * README link. Numbers and field names the document states are compared with the
  * implementation itself (the length constant, the accepted wait and extend
- * bounds, the brief's base sources, the stale-round fields and the cross-change
+ * bounds, the brief's base sources, the stale-notice fields and the cross-change
  * refusal), not with a literal copy of them. A negative case proves a stale
  * name or number is reported by name.
  */
@@ -26,11 +26,11 @@ import {
   DEFAULT_REVIEW_CONFIG,
   DEFAULT_REVIEWER_MODEL,
   DEFAULT_TREE_PROFILE,
-  normalizeReviews,
+  DEFAULT_DRAFT_REVIEW,
+  normalizeReviewDocument,
 } from '../lib/review/config.js'
 import { MAX_REQUIREMENT_DESCRIPTION } from '../lib/review/length.js'
 import { assertReport } from '../lib/review/report.js'
-import { closeStaleRound } from '../lib/review/submit.js'
 import { APPLY_REVIEW_FILE, DRAFT_REVIEW_FILE } from '../lib/review/record.js'
 import { LOCK_DIRECTORY_NAME, LOCK_FIELDS, LOCK_FILE_NAME } from '../lib/review/apply-lock.js'
 import { REVIEW_DIRECTORY, REVIEW_IGNORE_LINE } from '../lib/review/store.js'
@@ -134,14 +134,15 @@ function applyBriefLine(pattern, extra) {
 }
 
 /**
- * The three base sources. `line` is the wording the brief renders and `phrase`
- * the wording the document lists; the document translates the brief, so the
- * pair lives here while the rendered line is read from the brief.
+ * The base sources. `line` is the wording the brief renders and `phrase` the
+ * wording the document lists; the document translates the brief, so the pair
+ * lives here while the rendered line is read from the brief.
  */
 const BASE_SOURCES = [
   { baseSource: 'seal', line: 'seal commit', phrase: '封存 commit' },
   { baseSource: 'explicit', line: 'explicit base', phrase: '显式 `base`' },
   { line: 'merge-base', phrase: 'merge-base' },
+  { baseSource: 'rebase', line: 'the current fork', phrase: '重取后的 `rebase` fork' },
 ]
 
 /**
@@ -149,7 +150,11 @@ const BASE_SOURCES = [
  * @returns `{ min, max }` from the diagnostic the configuration writes.
  */
 function waitMinutesBounds() {
-  const { issues } = normalizeReviews({ draft: { waitMinutes: 0 } })
+  const { issues } = normalizeReviewDocument({
+    profiles: { probe: { ...DEFAULT_DRAFT_REVIEW, object: 'directory', waitMinutes: 0 } },
+    reviews: { draft: 'probe' },
+    pipeline: { beforeApply: 'draft', beforeArchive: 'apply' },
+  })
   const message = issues.map((issue) => issue.message).join('; ')
   const match = /between (\d+) and (\d+)/u.exec(message)
   assert.ok(match, `reviews.draft.waitMinutes is bounded: ${message}`)
@@ -187,33 +192,18 @@ function validationLineFormat() {
 }
 
 /**
- * Close a stale round and read the fields it records.
- * @returns the cause the document quotes and the two hash fields.
+ * Read the names the stale watch records on the round and on the record.
+ *
+ * The model is a notice on the round plus one on the record, written from the
+ * watch code; reading the assignments there keeps a rename from leaving the
+ * document stale without starting the watcher in a test.
+ * @returns the notice field names.
  */
-function staleRoundFields() {
-  const root = mkdtempSync(join(tmpdir(), 'review-doc-stale-'))
-  const directory = join(root, 'review')
-  try {
-    mkdirSync(join(directory, 'round-1'), { recursive: true })
-    const opened = { round: 1, seq: 1, objectHash: 'from-hash' }
-    const openedKeys = new Set(Object.keys(opened))
-    const { record } = closeStaleRound({
-      directory,
-      record: { state: 'in-review', findings: [], rounds: [opened] },
-      currentHash: 'to-hash',
-    })
-    const round = record.rounds.at(-1)
-    const added = Object.keys(round).filter((key) => !openedKeys.has(key))
-    const causes = added.filter((key) => round[key] === 'stale-object')
-    const from = added.filter((key) => round[key] === 'from-hash')
-    const to = added.filter((key) => round[key] === 'to-hash')
-    assert.equal(causes.length, 1, 'the stale round records one cause')
-    assert.equal(from.length, 1, 'the stale round records the hash it left')
-    assert.equal(to.length, 1, 'the stale round records the hash it found')
-    return { cause: `${causes[0]}: "stale-object"`, fields: [from[0], to[0]] }
-  } finally {
-    rmSync(root, { recursive: true, force: true })
-  }
+function staleNoticeFields() {
+  const source = readFileSync(join(ROOT, 'lib', 'tools', 'review.js'), 'utf8')
+  const fields = [...new Set([...source.matchAll(/(?:current|latest)\.(staleNotice|notices)\b/gu)].map((match) => match[1]))].sort()
+  assert.deepEqual(fields, ['notices', 'staleNotice'], 'the stale watch still records a notice on the round and on the record')
+  return fields
 }
 
 /**
@@ -258,7 +248,7 @@ function crossChangeRefusal() {
  *
  * Each entry is what the code does now: the length gate's constant, the bounds
  * the settings and `extend` accept, the base sources the brief renders, the
- * validation line format, the stale-round fields and the field a cross-change
+ * validation line format, the stale-notice fields and the field a cross-change
  * refusal points at.
  * @returns the values and the document phrases they map to.
  */
@@ -273,7 +263,7 @@ function docValues() {
       return source.phrase
     }),
     validationLine: validationLineFormat(),
-    stale: staleRoundFields(),
+    stale: staleNoticeFields(),
     crossChange: crossChangeRefusal(),
   }
 }
@@ -329,12 +319,18 @@ export function checkDocument(text, spec) {
     problems.push(`stale requirement length limit: ${limit[1]}, expected ${String(spec.values.requirementLengthLimit)}`)
   }
   for (const kind of ['draft', 'apply']) {
-    const row = new RegExp(`^\\| \`reviews\\.${kind}\\.waitMinutes\` \\| \`[^\`]+\` \\|([^|]*)\\|`, 'mu').exec(text)
-    if (row === null) continue // the defaults table above reports the missing row
+    // The settings moved into named profiles, so the bound lives on the profile
+    // the entry names rather than on a `reviews.<kind>.waitMinutes` row.
+    const profile = DEFAULT_REVIEW_CONFIG.reviews[kind]
+    const row = new RegExp(`^\\| \`profiles\\.${profile}\\.waitMinutes\` \\| \`[^\`]+\` \\|([^|]*)\\|`, 'mu').exec(text)
+    if (row === null) {
+      problems.push(`missing the wait bound row for profiles.${profile}.waitMinutes`)
+      continue
+    }
     const bound = /(\d+)–(\d+)/u.exec(row[1])
     const expected = `${String(spec.values.waitMinutes.min)}–${String(spec.values.waitMinutes.max)}`
-    if (bound === null) problems.push(`missing the wait bound for reviews.${kind}.waitMinutes`)
-    else if (bound[0] !== expected) problems.push(`stale wait bound for reviews.${kind}.waitMinutes: ${bound[0]}, expected ${expected}`)
+    if (bound === null) problems.push(`missing the wait bound for profiles.${profile}.waitMinutes`)
+    else if (bound[0] !== expected) problems.push(`stale wait bound for profiles.${profile}.waitMinutes: ${bound[0]}, expected ${expected}`)
   }
   const extend = /`minutes` (\d+–\d+)/u.exec(text)
   const extendExpected = `${String(spec.values.extendMinutes.min)}–${String(spec.values.extendMinutes.max)}`
@@ -344,17 +340,16 @@ export function checkDocument(text, spec) {
   if (listed === null) {
     problems.push('missing the apply brief base sources')
   } else {
-    const items = listed[1].split(/[、或]/u).map((item) => item.trim()).filter((item) => item !== '')
+    const items = listed[1].split(/[、，或]/u).map((item) => item.trim()).filter((item) => item !== '')
     if (items.join('|') !== spec.values.baseSources.join('|')) {
       problems.push(`stale base sources: ${items.join('、')}, expected ${spec.values.baseSources.join('、')}`)
     }
   }
   if (!text.includes(spec.values.validationLine)) problems.push(`missing validation line ${spec.values.validationLine}`)
-  if (!text.includes(`\`${spec.values.stale.cause}\``)) problems.push(`missing stale round cause ${spec.values.stale.cause}`)
-  for (const field of spec.values.stale.fields) {
-    if (!text.includes(field)) problems.push(`missing stale round field ${field}`)
+  for (const field of spec.values.stale) {
+    if (!text.includes(`\`${field}\``)) problems.push(`missing stale notice field ${field}`)
   }
-  if (!text.includes(`\`${spec.values.crossChange.field}\``)) {
+  if (!text.includes(`改记到 \`${spec.values.crossChange.field}\``)) {
     problems.push(`missing cross-change refusal field ${spec.values.crossChange.field}`)
   }
   if (text.includes('maxRounds')) problems.push('names the removed round cap maxRounds')
@@ -662,7 +657,10 @@ test('a stale number or bound in the document is reported by name', () => {
     extendProblems.join('; '),
   )
 
-  const droppedSource = checkDocument(text.replace('、显式 `base` 或 merge-base', '、merge-base'), spec)
+  const droppedSource = checkDocument(
+    text.replace('显式 `base`、merge-base，或重取后的 `rebase` fork', 'merge-base'),
+    spec,
+  )
   assert.ok(
     droppedSource.some((problem) => problem.startsWith('stale base sources')),
     droppedSource.join('; '),
@@ -882,13 +880,12 @@ test('the review document states the blocked-attempt refresh and the qualified r
   assert.match(text, /原地刷新同一轮/)
   assert.match(text, /round-<n>\/revisions\/<mm>\//)
   assert.match(text, /轮号不变/)
-  assert.match(text, /先把该轮记为 `blocked`/)
   assert.match(text, /监视是尽力而为/)
-  // The cause and the two hash fields are checked against the record the
-  // implementation writes by `checkDocument`, not against a literal here.
-  const { cause, fields } = docValues().stale
-  assert.ok(text.includes(cause), `the document names ${cause}`)
-  for (const field of fields) assert.ok(text.includes(field), `the document names ${field}`)
+  // The notice fields are read from the watch code, so a rename fails here
+  // instead of leaving the document stale.
+  for (const field of docValues().stale) {
+    assert.ok(text.includes(`\`${field}\``), `the document names ${field}`)
+  }
 })
 
 test('the review document states the cross-change finding boundary', () => {
@@ -896,9 +893,9 @@ test('the review document states the cross-change finding boundary', () => {
   for (const phrase of [
     '另一个 change 的规划工件',
     'openspec/changes/<other>/',
-    '改记到 `outOfScope`',
     '不得在轮次无报告期间要求该 change 修改产物',
     '任一结构错误或范围违规都会拒绝整份报告',
+    '改记到 `outOfScope`',
     '错误会点名该 finding',
   ]) {
     assert.ok(text.includes(phrase), `the document states ${phrase}`)
