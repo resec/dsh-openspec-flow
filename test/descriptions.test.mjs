@@ -5,6 +5,7 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { apply } from '../index.js'
 import { resolveBundledCli } from '../lib/openspec.js'
+import { registerReviewerTool } from '../lib/review/reviewer-tool.js'
 import { assertBuiltinSchema, assertCreatedChangeSchema, assertNewChangeSchema } from '../lib/schema.js'
 import { createFakeContext } from './fake-context.mjs'
 import { CLI_COMMAND } from './cli-command.mjs'
@@ -94,6 +95,7 @@ test('no tool description names the CLI', () => {
 test('shared parameter descriptions are uniform', () => {
   const fake = createFakeContext({ cwd: process.cwd() })
   apply(fake.ctx, { timeoutMs: 30_000, reviews: { draft: { enabled: true }, apply: { enabled: true } } })
+  registerReviewerTool(fake.ctx)
 
   // Collect every parameter name exposed by more than one tool. The walk is
   // derived rather than named so a new tool cannot join with a divergent
@@ -134,14 +136,20 @@ test('shared parameter descriptions are uniform', () => {
   assert.equal(exposed.get('store').values().next().value, 'Registered store id.')
 })
 
-test('tool descriptions do not repeat store usage guidance', () => {
+test('no schema description repeats store usage guidance', () => {
   const fake = createFakeContext({ cwd: process.cwd() })
   apply(fake.ctx, { timeoutMs: 30_000, reviews: { draft: { enabled: true }, apply: { enabled: true } } })
+  registerReviewerTool(fake.ctx)
   assert.ok(fake.tools.size > 0, 'the plugin registers tools')
 
   for (const [name, tool] of fake.tools) {
-    assert.doesNotMatch(tool.description, /Pass store/i, `${name}.description must not repeat store usage`)
-    assert.doesNotMatch(tool.description, /Use it before asking for a store id/i, `${name}.description must not repeat store usage`)
+    const entries = [{ path: name, text: tool.description }]
+    entries.push(...collect(tool.parameters, `${name}.parameters`))
+    entries.push(...collect(tool.output, `${name}.output`))
+    for (const entry of entries) {
+      assert.doesNotMatch(entry.text, /Pass store/i, `${entry.path} must not repeat store usage`)
+      assert.doesNotMatch(entry.text, /Use it before asking for a store id/i, `${entry.path} must not repeat store usage`)
+    }
   }
 })
 
