@@ -7,9 +7,12 @@
 
 ## 2. Guard the surface
 
-- [x] 2.1 Derive shared parameter names from tools that expose the same name in more than three tools and assert one identical description per name.
-- [x] 2.2 Assert no tool-level description repeats `Pass store` or `Use it before asking for a store id`.
-- [x] 2.3 Confirm the guard fails when one `change` description is reverted: restoring `Change name; required for the change lock scope.` on `openspec_apply_worktree` failed `shared parameter descriptions are uniform` with `openspec_apply_worktree.parameters.change differs from openspec_inspect.parameters.change` (3 pass / 1 fail).
+- [x] 2.1 Derive shared parameter names from every name exposed by more than one tool, minus the per-tool set the requirement names, and assert one identical description per shared name.
+- [x] 2.2 Assert each per-tool name still has at least two distinct descriptions, so the exclusion list cannot hide a drifted shared description.
+- [x] 2.3 Assert no schema description repeats `Pass store` or `Use it before asking for a store id`, walking the tool description, every parameter and every output field.
+- [x] 2.4 Register `openspec_reviewer` in both walks so its `change` and `store` descriptions count and its schema is scanned for store guidance.
+- [x] 2.5 Record the boundary as a `MODIFIED` `Shared parameter descriptions stay uniform and short` requirement, with a scenario for the per-tool parameters.
+- [x] 2.6 Confirm the guard fails when one `change` description is reverted: restoring `Change name; required for the change lock scope.` on `openspec_apply_worktree` failed `shared parameter descriptions are uniform` with `openspec_apply_worktree.parameters.change differs from openspec_inspect.parameters.change`.
 
 ## 3. Verify
 

@@ -49,6 +49,12 @@ function addSchema(root, name) {
 }
 
 /**
+ * Parameters the tool-surface requirement keeps per-tool: their accepted values
+ * or their meaning differ, so each tool states what it accepts.
+ */
+const PER_TOOL_PARAMETERS = new Set(['action', 'scope', 'name', 'reason', 'approvedBy'])
+
+/**
  * Collect every description in a JSON Schema fragment.
  * @param node - schema node.
  * @param path - location used in a failure message.
@@ -89,9 +95,10 @@ test('shared parameter descriptions are uniform', () => {
   const fake = createFakeContext({ cwd: process.cwd() })
   apply(fake.ctx, { timeoutMs: 30_000, reviews: { draft: { enabled: true }, apply: { enabled: true } } })
 
-  // Derive the shared set instead of naming it: a parameter exposed by more
-  // than three tools is shared. Three is the count where per-tool enums such
-  // as action and scope differ in meaning, so they stay out of the set.
+  // Collect every parameter name exposed by more than one tool. The walk is
+  // derived rather than named so a new tool cannot join with a divergent
+  // description, and the per-tool set below comes from the tool-surface
+  // requirement, which scopes uniformity to parameters that keep one meaning.
   const exposed = new Map()
   for (const [name, tool] of fake.tools) {
     for (const [param, schema] of Object.entries(tool.parameters?.properties ?? {})) {
@@ -100,7 +107,7 @@ test('shared parameter descriptions are uniform', () => {
     }
   }
 
-  const shared = [...exposed].filter(([, tools]) => tools.size > 3)
+  const shared = [...exposed].filter(([param, tools]) => tools.size > 1 && !PER_TOOL_PARAMETERS.has(param))
   const names = shared.map(([param]) => param)
   assert.ok(names.includes('change'), 'change is a shared parameter')
   assert.ok(names.includes('store'), 'store is a shared parameter')
@@ -111,6 +118,19 @@ test('shared parameter descriptions are uniform', () => {
       assert.equal(description, firstDescription, `${toolName}.parameters.${param} differs from ${firstTool}.parameters.${param}`)
     }
   }
+
+  // An exclusion is only legitimate while the tools really describe the name
+  // differently. If one becomes uniform it has to leave the per-tool set, so
+  // the list cannot quietly hide a drifted shared description.
+  for (const param of PER_TOOL_PARAMETERS) {
+    const tools = exposed.get(param)
+    if (tools === undefined || tools.size < 2) continue
+    assert.ok(
+      new Set(tools.values()).size > 1,
+      `${param} is listed as a per-tool parameter but every tool describes it the same way; drop it from the per-tool set and let the uniformity walk cover it`,
+    )
+  }
+
   assert.equal(exposed.get('store').values().next().value, 'Registered store id.')
 })
 
