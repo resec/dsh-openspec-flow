@@ -18,7 +18,7 @@
 
 ## 4. Document the listing
 
-- [x] 4.1 Name the label-scoped listing, the 200 entry cap and the truncation note in `docs/pr-review.md`.
+- [x] 4.1 Name the label-scoped listing, the 1000-row ceiling and the truncation note in `docs/pr-review.md`, and assert the documented cap equals `PR_LIST_LIMIT`.
 
 ## 5. Verify
 
