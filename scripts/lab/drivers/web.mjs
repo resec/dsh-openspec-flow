@@ -126,7 +126,7 @@ export async function chooseWorkspace(page, directory) {
   await page.waitForTimeout(800)
   await chip.click({ force: true, timeout: 20_000 })
 
-  const dialog = page.getByRole('dialog')
+  const dialog = page.getByRole('dialog', { name: 'Select Workspace Directory' })
   // The chip's gesture opens the browser directly when no workspace is listed,
   // and opens the workspace menu once at least one is; its add entry opens the
   // browser.
@@ -162,6 +162,13 @@ export async function chooseWorkspace(page, directory) {
     await dialog.waitFor({ state: 'detached', timeout: 20_000 })
   } catch {
     throw new Error('the workspace picker stayed open after Open')
+  }
+  // A rejected directory closes the picker too, so name the host's reason
+  // instead of blaming the chip for the missing workspace.
+  const alert = page.getByRole('alert')
+  if ((await alert.count()) > 0) {
+    const reason = String(await alert.first().innerText()).trim()
+    throw new Error(`the host rejected ${target}: ${reason === '' ? 'no reason given' : reason}`)
   }
   try {
     await chip.getByText(name).waitFor({ timeout: 15_000 })

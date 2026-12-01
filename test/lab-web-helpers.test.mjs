@@ -71,9 +71,10 @@ function pickerPage({
   open = true,
   closes = true,
   adopts = true,
+  rejects = undefined,
 } = {}) {
   const calls = []
-  const state = { dialog: false, menu: false, editing: false, draft: '', label: 'Choose workspace', crumbs: [] }
+  const state = { dialog: false, menu: false, editing: false, draft: '', label: 'Choose workspace', crumbs: [], alert: undefined }
   const waiter = (attached, label) => async ({ state: want = 'visible' } = {}) => {
     const present = await attached()
     if (want === 'detached' ? present : !present) throw new Error(`${label} never reached ${want}`)
@@ -150,6 +151,11 @@ function pickerPage({
     count: async () => (state.dialog && open ? 1 : 0),
     click: async () => {
       calls.push('click:Open')
+      if (rejects !== undefined) {
+        state.dialog = false
+        state.alert = rejects
+        return
+      }
       state.dialog = !closes
       if (adopts) state.label = 'project'
     },
@@ -157,10 +163,18 @@ function pickerPage({
       return this
     },
   }
+  const alertLocator = {
+    count: async () => (state.alert === undefined ? 0 : 1),
+    first() {
+      return this
+    },
+    innerText: async () => state.alert ?? '',
+  }
   const page = {
     calls,
     getByRole: (role, options) => {
       if (role === 'dialog') return dialogLocator
+      if (role === 'alert') return alertLocator
       if (role === 'textbox') return inputLocator
       if (options?.name === 'Open') return openLocator
       return chipLocator
@@ -254,6 +268,15 @@ test('chooseWorkspace enters the directory through the path editor and requires 
     'wait:detached:dialog',
     'wait:visible:chip label',
   ])
+})
+
+test('chooseWorkspace names the host rejection instead of the missing workspace', async () => {
+  const { page, calls } = pickerPage({ rejects: 'not a workspace directory' })
+  await assert.rejects(
+    () => chooseWorkspace(page, TARGET),
+    /the host rejected \/srv\/lab\/project: not a workspace directory/,
+  )
+  assert.ok(calls.includes('click:Open'))
 })
 
 test('chooseWorkspace opens the directory picker from the workspace menu', async () => {
