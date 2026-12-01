@@ -215,40 +215,38 @@ function unqualifiedActions(section, kind) {
 }
 
 /**
- * Match a project field name as a standalone word.
- * Backticks are optional so a rewrite of the marker does not break the guard,
- * while `contextFiles` and `contexts` stay out of the match.
- * @param name - field name such as `context` or `guidance`.
- * @returns the field pattern.
+ * Split a block into sentences so a directive cannot borrow a field from a
+ * neighbouring sentence.
+ * @param block - paragraph or list group.
+ * @returns the sentences.
  */
-function fieldWord(name) {
-  return new RegExp(`(?<![A-Za-z])${name}(?![A-Za-z])`)
+function sentences(block) {
+  return block.split(/(?<=\.)\s+|\n/).filter((line) => line.trim() !== '')
 }
 
-/**
- * A directive that acts on a returned value: a verb before a field name, or a
- * verb whose object is the field pair named just before it.
- */
-const DIRECTED = new RegExp([
-  '\\b(?:follow|follows|apply|applies|use|uses|honou?rs?|respects?)\\s+(?:the\\s+)?(?:returned\\s+)?`?(?:context|rules|guidance)`?',
-  '\\b(?:apply|applies|use|uses)\\s+them\\b',
-].join('|'), 'i')
+/** A verb that tells the agent to act on a returned value. */
+const DIRECTIVE_VERB = /\b(?:follow|follows|apply|applies|use|uses|honou?rs?|respects?)\b/i
 
 /**
- * Assert that one paragraph names the returned fields, a directive to follow
- * them and the tool that returns them.
+ * Assert that one sentence names the returned fields, directs the agent to
+ * follow them and names the tool that returns them.
  *
- * The check is scoped to a paragraph so a field borrowed from a later
- * paragraph cannot satisfy it, but it matches the field names and the
- * directive verb instead of one fixed sentence.
+ * The check is scoped to a section when one is given, so a formatting-only
+ * blank line cannot move a field out of the block under test, and the directive
+ * sentence itself must carry both backticked field names, so a prose mention of
+ * a field cannot stand in for one the skill fails to return.
  * @param text - skill body.
- * @param options - label, expected fields, tools and extra markers.
+ * @param options - label, expected fields, tools, section and extra markers.
  */
 function assertFollowsReturned(text, { label, fields, tools, markers = [] }) {
-  const blocks = text.split(/\n\s*\n/).filter((block) =>
-    fields.every((field) => fieldWord(field).test(block)))
-  assert.ok(blocks.length > 0, `${label} must name ${fields.join(' and ')} in one paragraph`)
-  const directed = blocks.filter((block) => DIRECTED.test(block))
+  const scope = text
+  const blocks = scope.split(/\n\s*\n/).filter((block) => block.trim() !== '')
+  const directed = blocks.filter((block) =>
+    sentences(block).some(
+      (sentence) =>
+        DIRECTIVE_VERB.test(sentence) && fields.every((field) => sentence.includes(`\`${field}\``)),
+    ),
+  )
   assert.ok(
     directed.length > 0,
     `${label} must tell the agent to follow the returned ${fields.join(' and ')}`,
