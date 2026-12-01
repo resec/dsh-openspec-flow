@@ -76,6 +76,8 @@ test('new change locks a policy and ignores later settings', async () => {
   ))
   assert.equal(nextPolicy.reviews.draft.enabled, false)
   assert.equal(nextPolicy.reviews.draft.reviewers, 1)
+  assert.equal(nextPolicy.reviews.apply.enabled, false)
+  assert.equal(nextPolicy.reviews.apply.reviewers, 1)
   assert.deepEqual(nextPolicy.reviews.draft.reviewerModel, {
     source: 'explicit',
     provider: 'deepseek',
