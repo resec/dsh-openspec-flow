@@ -301,6 +301,11 @@ test('the gates refuse an unfinished landing and another owner lock', () => {
       () => publishGates({ root: fixture.root, worktree: fixture.worktree, session: 'owner-1', gh: fakeGh().gh, git: runGit }),
       /already landing in phase prepared/,
     )
+    writeFileSync(landings, JSON.stringify({ schemaVersion: 1, lands: { 9: { phase: 'main-sync-failed' } } }))
+    assert.throws(
+      () => publishGates({ root: fixture.root, worktree: fixture.worktree, session: 'owner-1', gh: fakeGh().gh, git: runGit }),
+      /already landing in phase main-sync-failed/,
+    )
     rmSync(landings)
     acquireLock({ root: fixture.root, session: 'other', token: 'other-token', pr: 9 })
     assert.throws(

@@ -1746,6 +1746,16 @@ test('preflight reports online, offline, unpushed main, landings and the lock', 
 
     writeFileSync(landingsFile, JSON.stringify({
       schemaVersion: 1,
+      lands: { 7: { phase: 'prepared', mode: 'local' }, 9: { phase: 'main-sync-failed', mode: 'pr' } },
+    }))
+    const unsynced = preflight({ root, gh: onlineGh })
+    assert.deepEqual(unsynced.landings, [
+      { number: 7, phase: 'prepared', mode: 'local' },
+      { number: 9, phase: 'main-sync-failed', mode: 'pr' },
+    ], 'a main-sync-failed landing is unfinished until the operator aligns local main')
+
+    writeFileSync(landingsFile, JSON.stringify({
+      schemaVersion: 1,
       lands: {
         7: { phase: 'prepared', mode: 'local' },
         9: { phase: 'tree-mismatch' },
