@@ -9,7 +9,7 @@ The store-domain apply lock had unit tests in `test/review-lock.test.mjs` but no
 ## What Changes
 
 - Rework the policy-lock test: create the change with draft and apply review enabled, then apply new settings (`reviews.apply.enabled=false`, another reviewer count and reviewer model) and assert the locked `policy.json` and reviewer model are byte-identical, the draft review still runs in its locked self mode, and a change created after the edit locks the new values.
-- Add a spec-shaped todo test: a locked apply policy still gates `openspec_archive` after the settings disable it. It fails on the current implementation because the archive gate reads the current settings; it stays a todo until issue #45 settles the direction.
+- Assert the archive gate against the locked policy: the refusal while the apply review has not started, plus the same change archiving once that policy releases the gate, so the refusal is attributable to the policy rather than to validation, a lifecycle lock or a dirty tree.
 - Add a tool-level store-lock test: a store-backed change starts its apply review through `openspec_review`, takes the implementation and store locks at the documented paths, a second project is refused by the store lock and releases only its own lock, that project's archive is refused, and the owning project's archive releases its own locks.
 
 ## Capabilities
