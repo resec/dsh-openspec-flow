@@ -263,6 +263,8 @@ test('landing documentation names the label, candidates, resume and every phase'
   assert.match(doc, new RegExp(`capped at ${PR_LIST_LIMIT}`), 'the documented listing cap is the constant')
   assert.match(doc, /pr-<n>-land/)
   assert.match(doc, /`blocked` landing reports the rebase conflict/)
+  assert.doesNotMatch(doc, /rebases the head again/)
+  assert.match(doc, /creates `pr-land\/<n>` at the new head/)
   assert.match(doc, /every five minutes/)
   assert.match(doc, /archive <n> --apply/)
   assert.match(doc, /body is empty/)
