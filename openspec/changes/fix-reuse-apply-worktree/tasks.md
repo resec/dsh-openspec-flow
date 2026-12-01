@@ -18,5 +18,5 @@
 
 ## 4. Verify
 
-- [x] 4.1 Run `node --test test/worktree-create.test.mjs test/apply-worktree.test.mjs test/skills.test.mjs` (43 tests pass).
-- [x] 4.2 Run `/tmp/b3/gates.sh fix-reuse-apply-worktree`.
+- [x] 4.1 Run `node --test test/worktree-create.test.mjs test/apply-worktree.test.mjs test/skills.test.mjs` (47 tests, 47 pass).
+- [x] 4.2 Run `npm run verify -- --base refs/remotes/origin/main` on Node 24 (1862 tests, 1862 pass, no new-code violation) and `node --test test/apply-worktree-doc.test.mjs` (4 tests, 4 pass).
