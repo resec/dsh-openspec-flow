@@ -6,7 +6,7 @@ Two error messages point the model at a surface it cannot use. Archiving a chang
 
 ## What Changes
 
-- Rewrite the archive refusal to name the user-facing recovery: land the worktree with `openspec_apply_worktree action=land`, or abandon it with `action=remove` and the user's approval. Drop the internal change name.
+- Rewrite the archive refusal to name the user-facing recovery: land the worktree with `openspec_apply_worktree action=land` (the action ships with the plugin build that provides it), or abandon it with `action=remove abandon=true`, `approvedBy` and a reason. Only the internal change name goes: the deployment-dependency statement stays, because the `apply-worktree` requirement mandates it and this change declares no capability change.
 - Rewrite the four schema rejections to speak of the built-in `spec-driven` schema instead of the CLI's copy, and to name a tool action — `openspec_new_change` for a new change, `openspec_inspect action="status"` for the resolved root — instead of a command.
 - Add one test that drives the archive refusal and both schema rejections, and asserts their messages contain no `CLI` token, no bare `openspec <command>`, and no change name this repository tracks in `openspec/changes/archive/`.
 

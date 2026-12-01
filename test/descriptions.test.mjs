@@ -181,6 +181,8 @@ test('tool errors name no CLI command and no internal change name', async () => 
   }
   assert.match(archiveError, /openspec_apply_worktree action=land/u, 'the archive error names land')
   assert.match(archiveError, /openspec_apply_worktree action=remove/u, 'the archive error names remove')
+  assert.match(archiveError, /abandon=true/u, 'the archive error names the full abandon call')
+  assert.match(archiveError, /ships with the plugin build/u, 'the archive error names the deployment dependency')
   assert.match(customError, /openspec_new_change/u, 'the custom-schema error names the create tool')
   assert.match(shadowError, /Remove that schema directory/u, 'the shadowed-schema error names the fix')
 })
