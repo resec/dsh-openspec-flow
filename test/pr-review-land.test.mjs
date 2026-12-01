@@ -1770,6 +1770,11 @@ test('candidates refuses every landing phase documented as stopped', () => {
     assert.equal(result.refused[0].number, 12)
     assert.match(result.refused[0].reason, new RegExp(`phase ${phase}|is ${phase}:`), `${phase} must be named`)
   }
+  saveLandings(root, { schemaVersion: 1, lands: { 12: { number: 12, phase: 'mystery-phase', error: 'recorded failure' } } })
+  const unknown = listLandingCandidates({ root, gh: fake })
+  assert.deepEqual(unknown.candidates, [], 'an unknown phase must not be a candidate')
+  assert.equal(unknown.refused.length, 1, 'an unknown phase must be refused once')
+  assert.match(unknown.refused[0].reason, /mystery-phase/, 'an unknown phase must be named')
 })
 
 test('state --fail records review-failed, keeps the checkout and abandon clears it', () => {
