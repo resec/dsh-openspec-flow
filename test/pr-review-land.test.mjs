@@ -277,6 +277,8 @@ test('landing documentation names the label, candidates, resume and every phase'
     const instruction = prompt.slice(at, next === -1 ? undefined : next)
     assert.match(instruction, /then stop/, `the ${phase} phase must stop the run`)
   }
+  const archived = prompt.slice(prompt.indexOf('   - archived:'), prompt.indexOf('   - push-pending:'))
+  assert.match(archived, /git push origin main/, 'archived pushes main before recording the push')
 })
 
 test('the prerequisites name the main-worktree landing and the advisory label', () => {

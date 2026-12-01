@@ -282,9 +282,11 @@ Run the PR review watch for this repository in this fixed session:
      --session <scheduled-session> instead.
    - archive-failed: read the recorded error, fix the cause, then repeat the
      archive-pending action, then stop. Do not merge again.
-   - archived: node scripts/pr-review-land.mjs push <n> --apply
-     --session <scheduled-session> verifies local main equals origin/main and
-     records the pushed head, then stop.
+   - archived: push main first with git push origin main, which is a no-op
+     when it is already pushed, then run
+     node scripts/pr-review-land.mjs push <n> --apply
+     --session <scheduled-session> to verify local main equals origin/main
+     and record the pushed head, then stop.
    - push-pending: push main again with git push origin main, then run
      node scripts/pr-review-land.mjs push <n> --apply
      --session <scheduled-session>, then stop.
