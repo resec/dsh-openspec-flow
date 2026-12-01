@@ -805,8 +805,6 @@ export function mergeLanding({ root = mainWorktree(), number, gh: ghRunner = gh,
   if (['archive-pending', 'archive-failed', 'archived', 'push-pending', 'pushed'].includes(entry.phase)) return entry
   if (entry.phase !== 'reviewed') throw new Error(`PR #${n} landing phase is ${entry.phase}, not reviewed`)
   assertReviewRecord(root, entry)
-  const pr = readPullRequest({ root, number: n, gh: ghRunner })
-  const sameRepository = pr.isCrossRepository !== true
   const failMergeGate = (message) => {
     entry.phase = 'failed'
     entry.error = message
@@ -816,6 +814,10 @@ export function mergeLanding({ root = mainWorktree(), number, gh: ghRunner = gh,
   }
   git(root, ['fetch', 'origin', 'main'])
   git(root, ['fetch', 'origin', `+pull/${n}/head:refs/pr-review/pr-${n}`])
+  // Read the pull request after the fetches so the base tip GitHub reports is as
+  // fresh as the local ref the gate compares against.
+  const pr = readPullRequest({ root, number: n, gh: ghRunner })
+  const sameRepository = pr.isCrossRepository !== true
   const fetched = git(root, ['rev-parse', `refs/pr-review/pr-${n}`])
   if (fetched !== entry.prHead) failMergeGate(`PR #${n} head moved; prepare and review again`)
   const originMain = git(root, ['rev-parse', 'origin/main'])
@@ -826,10 +828,12 @@ export function mergeLanding({ root = mainWorktree(), number, gh: ghRunner = gh,
   const plan = planLandingChecked({ root, number: n, gh: ghRunner, checkAhead: false, session, token })
   if (plan.head !== entry.prHead) failMergeGate(`PR #${n} head moved; prepare and review again`)
   if (plan.change !== entry.change) throw new Error(`PR #${n} change changed from ${entry.change} to ${plan.change}`)
-  // GitHub reports the base tip it will merge onto; a base it names that differs from the
-  // recorded pre-merge main means main advanced elsewhere after the review.
+  // The reported base tip only cross-checks the fetch above: it can lag behind the
+  // branch, so a differing value names both commits instead of asserting a direction.
   if (pr.baseRefOid !== entry.preMergeMain) {
-    failMergeGate(`origin/main moved from ${entry.preMergeMain} to ${String(pr.baseRefOid)} on GitHub; prepare and review again`)
+    failMergeGate(sameRepository
+      ? `PR #${n} landing recorded main at ${entry.preMergeMain}, but GitHub reports ${String(pr.baseRefOid)}; run sync and review again`
+      : `PR #${n} landing recorded main at ${entry.preMergeMain}, but GitHub reports ${String(pr.baseRefOid)}; the author must update the branch`)
   }
   try {
     ghRunner(['pr', 'merge', String(n), '--rebase', '--match-head-commit', plan.head], root)
