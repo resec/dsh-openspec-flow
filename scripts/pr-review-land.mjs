@@ -39,8 +39,8 @@ export { trustedPass }
 
 /** Landing label required for authorization. */
 export const LANDING_LABEL = 'mergeable'
-/** Maximum open labeled pull requests one listing returns. */
-export const PR_LIST_LIMIT = 200
+/** GitHub's ceiling on one `gh pr list` page; the documented entry bound. */
+export const PR_LIST_LIMIT = 1000
 /** Phase recorded when the final review cannot be resumed. */
 export const REVIEW_FAILED_PHASE = 'review-failed'
 /** Landing state file. */
