@@ -12,6 +12,7 @@ import { isAbsolute, join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
+import { isArchiveDirectoryName } from '../lib/worktree/land.js'
 import { filterUnrelatedChangeStatus } from '../lib/review/store.js'
 import { assertPushRange, clearOfflineRecord } from './landed-push-guard.mjs'
 
@@ -294,6 +295,25 @@ export function resolveRepository(cwd = process.cwd()) {
   return { root, commonDir: commonDirectory }
 }
 
+/** Directory that holds archived changes. */
+const ARCHIVE_PREFIX = 'openspec/changes/archive/'
+
+/**
+ * Whether a path is inside the archive directory of one change.
+ *
+ * The archived directory name follows the rule the land step already exports:
+ * a date prefix unless the change name carries one itself, in which case the
+ * directory is the bare change name.
+ * @param path - repository-relative path.
+ * @param change - the landed change name.
+ * @returns true for the change's own archived directory.
+ */
+function isArchivedChangePath(path, change) {
+  if (!path.startsWith(ARCHIVE_PREFIX)) return false
+  const [directory] = path.slice(ARCHIVE_PREFIX.length).split('/')
+  return isArchiveDirectoryName(change, directory)
+}
+
 /**
  * Check branch, cleanliness and commit facts before the remote is contacted.
  * @param root - main worktree.
@@ -346,7 +366,7 @@ export function validateLocalState(root, manifest) {
     }
     const statusCode = line.slice(0, separator)
     const path = line.slice(separator + 1)
-    if (path.startsWith('openspec/changes/archive/') || path.startsWith('openspec/specs/')) continue
+    if (isArchivedChangePath(path, manifest.change) || path.startsWith('openspec/specs/')) continue
     if (path.startsWith(own) && statusCode === 'D') continue
     unexpected.push(`${statusCode} ${path}`)
   }
