@@ -363,6 +363,9 @@ function stoppedLandingReason(n, entry) {
   if (entry.phase === 'blocked') {
     return `PR #${n} landing is blocked${detail}; resolve the conflict and run prepare ${n} --apply again, or remove the ${LANDING_LABEL} label to give up`
   }
+  if (entry.phase === 'tree-mismatch') {
+    return `PR #${n} landing is tree-mismatch${detail}; review the merged tree, then clear it with state --forget ${n} --apply`
+  }
   return `PR #${n} landing is ${String(entry.phase)}${detail}; inspect it with state and clear it with abandon ${n} --apply`
 }
 

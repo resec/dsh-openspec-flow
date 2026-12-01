@@ -64,8 +64,13 @@
 
 #### Scenario: Own landing stopped before the merge
 
-- **WHEN** a pull request's own landing is in the `failed` or `tree-mismatch` phase
-- **THEN** `candidates` does not list it and reports that phase with its recorded error
+- **WHEN** a pull request's own landing is in the `failed` phase
+- **THEN** `candidates` does not list it and reports that phase with its recorded error and the `abandon` recovery
+
+#### Scenario: Own landing whose merged tree differs
+
+- **WHEN** a pull request's own landing is in the `tree-mismatch` phase
+- **THEN** `candidates` does not list it and reports that phase with its recorded error and the `state --forget` recovery, and never advises `abandon`
 
 #### Scenario: Unnamed stopped phase
 
