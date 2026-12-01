@@ -21,7 +21,7 @@ None.
 
 ### Modified Capabilities
 
-- `contributor-workflow`: a new requirement confines a browser reset to the repository and refuses anything else with a message that names the path and the manual cleanup; the recovery requirement now removes only a repository-internal browser directory, and its explicit-path scenario is limited to a path inside the repository.
+- `contributor-workflow`: a new requirement confines a browser reset to the repository's browser caches and refuses anything else with a message that names the path and the manual cleanup; the recovery requirement now removes only a browser cache below `.cache`, and its explicit-path scenario is limited to such a cache.
 
 ## Impact
 
