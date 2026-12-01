@@ -504,7 +504,7 @@ function openLandings(root) {
     return []
   }
   if (value === null || typeof value !== 'object' || value.lands === null || typeof value.lands !== 'object') return []
-  const open = new Set(['prepared', 'review-failed', 'reviewed', 'archive-pending', 'archive-failed', 'archived', 'push-pending'])
+  const open = new Set(['prepared', 'review-failed', 'reviewed', 'archive-pending', 'archive-failed', 'archived', 'push-pending', 'pushed'])
   return Object.entries(value.lands)
     .filter(([, entry]) => open.has(entry?.phase))
     .map(([number, entry]) => ({ number: Number(number), phase: entry.phase, mode: entry.mode ?? null }))

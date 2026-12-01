@@ -283,6 +283,9 @@ test('landing documentation names the label, candidates, resume and every phase'
   }
   const archived = prompt.slice(prompt.indexOf('   - archived:'), prompt.indexOf('   - push-pending:'))
   assert.match(archived, /git push origin main/, 'archived pushes main before recording the push')
+  assert.match(archived, /finish <n> --apply/, 'archived finishes the landing in the same run')
+  const pushPending = prompt.slice(prompt.indexOf('   - push-pending:'), prompt.indexOf('   - pushed:'))
+  assert.match(pushPending, /finish <n> --apply/, 'push-pending finishes the landing in the same run')
 })
 
 test('the prerequisites name the main-worktree landing and the advisory label', () => {

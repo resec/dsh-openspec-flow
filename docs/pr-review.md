@@ -289,10 +289,16 @@ Run the PR review watch for this repository in this fixed session:
      when it is already pushed, then run
      node scripts/pr-review-land.mjs push <n> --apply
      --session <scheduled-session> to verify local main equals origin/main
-     and record the pushed head, then stop.
+     and record the pushed head, then run
+     node scripts/pr-review-land.mjs finish <n> --apply
+     --session <scheduled-session> to write the manifest and remove the
+     landing checkout, then stop.
    - push-pending: push main again with git push origin main, then run
      node scripts/pr-review-land.mjs push <n> --apply
-     --session <scheduled-session>, then stop.
+     --session <scheduled-session>, then run
+     node scripts/pr-review-land.mjs finish <n> --apply
+     --session <scheduled-session> to write the manifest and remove the
+     landing checkout, then stop.
    - review-failed: report it, then stop.
 6. Otherwise run node scripts/pr-review-land.mjs sync-batch --apply. The
    batch is not a landing phase: it updates every eligible labeled
