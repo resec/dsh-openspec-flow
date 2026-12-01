@@ -13,6 +13,8 @@
 - [x] 2.2 Drop the literal `500 字符上限` and the literal stale-round fields from the assertions they were pinned in.
 - [x] 2.3 Add a negative case that raises each bound and expects `checkDocument` to report the stale value by name.
 
+- [x] 2.4 Record the selector change: importing `lib/review/brief.js` makes `test/affected-tests.test.mjs` select this file, so four expected lists gain `test/review-doc.test.mjs` next to `test/review-apply.test.mjs`.
+
 ## 3. Verify
 
 - [x] 3.1 Confirm the new test fails when the code moves: set the length constant to 600 and the `extend` bound to 20 and run `node --test test/review-doc.test.mjs` (3 failures); the same run against the previous test file passes 26/26.

@@ -26,4 +26,5 @@ None. `review-documentation` already requires the documentation test to fail whe
 ## Impact
 
 - `test/review-doc.test.mjs`: the live-value probes, the `checkDocument` checks that use them, and one negative case.
+- `test/affected-tests.test.mjs`: four expected selections gain `test/review-doc.test.mjs`, because the document test now imports `lib/review/brief.js` and the selector follows that import.
 - No change to `docs/review.md`, `README.md`, `lib/`, the dependencies, the workflows, the hooks, the coverage baseline or `dist/`: the document and the implementation already agree, so only the guard was strengthened.

@@ -1,5 +1,7 @@
 schema: spec-driven
 created: 2026-11-24
 skip_specs: true
-goal: Compare every number and field name docs/review.md states with the
-  implementation that owns it, so the document test fails when the code moves.
+goal: Compare the enumerated docs/review.md values (the length limit, the wait
+  and extend bounds, the four base sources, the validation line, the
+  stale-notice fields and the cross-change field) with the implementation that
+  owns them, so the document test fails when those move.
