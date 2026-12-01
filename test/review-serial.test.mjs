@@ -11,6 +11,7 @@ import { gitCommonDir, reviewDirectory } from '../lib/review/store.js'
 import { acquireLock, releaseLock } from '../lib/worktree/lock.js'
 import {
   CHANGE, PROBE_ROOT, call, cleanupFixtures, externalSetup, fixture, gitFixture, passDraft, report, setup, writePolicy,
+  writeReviewConfig,
 } from './review-fixtures.mjs'
 import { initFixtureRepo } from './git-fixture.mjs'
 
@@ -30,6 +31,7 @@ function storeFixture() {
   cpSync(PROBE_ROOT, join(root, 'openspec'), { recursive: true })
   mkdirSync(join(root, '.openspec-store'), { recursive: true })
   writeFileSync(join(root, '.openspec-store', 'store.yaml'), 'version: 1\nid: team\n')
+  writeReviewConfig(root, { draft: { enabled: false }, apply: { enabled: true, reviewers: 0 } })
   mkdirSync(join(home, 'openspec', 'stores'), { recursive: true })
   writeFileSync(
     join(home, 'openspec', 'stores', 'registry.yaml'),
