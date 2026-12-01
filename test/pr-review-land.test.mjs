@@ -1156,12 +1156,14 @@ test('an unpushed local main commit blocks archive, abandon and candidates until
   assert.match(listed.blocked, /local main leads origin\/main/)
   git(root, ['fetch', '-q', 'origin', 'main'])
   git(root, ['reset', '-q', '--hard', 'origin/main'])
-  const synced = listLandingCandidates({
+  const refusedListing = listLandingCandidates({
     root,
     gh: fakeGh({ pr: JSON.parse(prJson(head)), list: [{ number: 12, labels: [{ name: LANDING_LABEL }] }] }),
   })
-  assert.deepEqual(synced.candidates, [])
-  assert.match(synced.refused[0].reason, /already landing in phase main-sync-failed/)
+  assert.equal(refusedListing.blocked, undefined)
+  assert.deepEqual(refusedListing.candidates, [])
+  assert.deepEqual(refusedListing.refused.map((entry) => entry.number), [12])
+  assert.match(refusedListing.refused[0].reason, /already landing in phase main-sync-failed/)
   const merged = mergeLanding({
     root,
     number: 12,
