@@ -8,8 +8,10 @@ The shared Chromium install lock is created with `mkdirSync`, then the owner rec
 
 - Create the lock atomically: write the owner record into a staging directory and rename it onto the lock path, so the lock directory is only visible with its owner.
 - Treat an ownerless lock directory younger than a short grace period as still being created; reclaim one older than that by renaming it aside before deleting it, so a lock another process just created is never removed in place.
+- Release the lock through the same aside-rename the reclamation uses, so a waiter never observes an ownerless directory the holder is still deleting.
+- Sweep `<lock>.tmp-*` and `<lock>.stale-*` entries an interrupted creator left behind once they age past the grace period, and leave a fresh staging directory alone.
 - Include the owner in the timeout message, or state that the lock has no owner and when an ownerless lock is reclaimed.
-- Extend `test/worktree-env.test.mjs` with an ownerless-lock reclamation test, an atomic-publication assertion, and an owner-bearing timeout assertion.
+- Extend `test/worktree-env.test.mjs` with an ownerless-lock reclamation test, an atomic-publication assertion, an owner-bearing timeout assertion, an unreadable-owner test, a release-aside test and a debris-sweep test.
 - Document the atomic creation and ownerless reclamation in `docs/apply-worktree-dev.md`.
 
 ## Capabilities
@@ -25,6 +27,6 @@ None.
 ## Impact
 
 - `scripts/worktree-env.mjs`: lock acquisition, ownerless and dead-owner reclamation, and the timeout message.
-- `test/worktree-env.test.mjs`: three lock tests.
+- `test/worktree-env.test.mjs`: five lock tests.
 - `docs/apply-worktree-dev.md`: the Chromium lock section.
 - No dependency, workflow, hook, coverage-baseline or `dist/` change; no browser download in tests.
