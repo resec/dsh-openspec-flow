@@ -6,7 +6,8 @@
 
 ## What Changes
 
-- Add a reset guard that only accepts a browser directory inside the repository root, which covers the default `.cache/lab/pw-browsers`, and refuses the repository root itself or any path outside it.
+- Add a reset guard that only accepts a browser cache below `.cache`, in the current worktree or in the main worktree, and refuses the repository root, a tracked directory such as `docs` and any path outside those caches.
+- Keep the reset lock-serialized for the shared bucket too: the guard runs before the lock and only decides what may be removed, so `<main>/.cache/openspec-flow/shared/browsers/playwright-<version>` stays resettable under the same lock instead of forcing a manual removal.
 - Refuse before acquiring the install lock and before deleting anything, so a refused shared path is not touched and no lock file appears in it.
 - Have `prepareChromium` run the guard whenever a reset is requested, and have bootstrap check the resolved path before any install step so `--reset-browsers` with a shared path exits nonzero with the refusal instead of after `npm ci`.
 - Name the refused path, the reason and the explicit cleanup step in the message.
