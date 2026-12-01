@@ -847,6 +847,20 @@ test('prepared and failed heads are re-emitted while commented heads are skipped
   assert.equal(candidates[3].resume, false)
 })
 
+test('an old-format commented head still resumes for publication', () => {
+  const state = {
+    schemaVersion: 1,
+    prs: { 15: { head: HEAD, status: 'commented', change: 'widget', worktree: '/tmp/widget-15' } },
+  }
+  const files = [{ path: 'openspec/changes/widget/proposal.md' }]
+  const candidates = filterCandidates([
+    { number: 15, headRefOid: HEAD, baseRefOid: BASE, baseRefName: 'main', isDraft: false, statusCheckRollup: [{ conclusion: 'SUCCESS' }], files },
+  ], state, new Set(), () => false)
+  assert.equal(candidates.length, 1)
+  assert.equal(candidates[0].status, 'commented')
+  assert.equal(candidates[0].resume, true, 'a commented head publishes its report even when no pr round covers its tree')
+})
+
 test('a prepared head without a review round is emitted for its first start', () => {
   const root = makeRepository()
   try {

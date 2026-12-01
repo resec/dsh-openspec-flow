@@ -929,9 +929,15 @@ export function hasReviewRound(root, change, head) {
 
 /**
  * Filter open PRs to review candidates.
+ *
+ * A prepared or failed head is re-emitted with `resume` set from the recorded
+ * rounds, so a head nobody reviewed starts its first round. A commented head
+ * is re-emitted with `resume: true` and no round lookup: its only remaining
+ * work is publishing the report already written for it.
+ *
  * @param prs - `gh pr list` result.
  * @param state - current state.
- * @param hasRound - whether a review round covers a change and head.
+ * @param hasRound - whether a `pr` round covers a change and head; asked only for a prepared or failed head.
  * @returns candidate records.
  */
 export function filterCandidates(prs, state, localNumbers = new Set(), hasRound = () => false) {
@@ -951,6 +957,7 @@ export function filterCandidates(prs, state, localNumbers = new Set(), hasRound 
     if (recorded !== undefined && recorded.head === head) {
       if (recorded.status === 'commented' && recorded.commentFormat === CURRENT_COMMENT_FORMAT) continue
       const change = recorded.change ?? changes[0]
+      const unpublished = recorded.status === 'prepared' || recorded.status === 'failed'
       candidates.push({
         number,
         head,
@@ -959,7 +966,7 @@ export function filterCandidates(prs, state, localNumbers = new Set(), hasRound 
         change,
         worktree: recorded.worktree ?? null,
         status: recorded.status,
-        resume: hasRound(change, head),
+        resume: unpublished ? hasRound(change, head) : true,
       })
       continue
     }
