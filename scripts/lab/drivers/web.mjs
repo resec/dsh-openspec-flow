@@ -110,9 +110,9 @@ export async function dismissOnboarding(page) {
 /**
  * Select a workspace through the directory picker and require the page to adopt it.
  *
- * The picker opens at the project level, so walking from `Home` fails as soon as
- * the project lives outside the home directory; the path editor names the exact
- * directory instead. The picker reports where it landed in its breadcrumb, and
+ * The picker opens at the host home directory, so walking from `Home` only
+ * reached a project that sat under that directory; the path editor names the
+ * exact directory instead. The picker reports where it landed in its breadcrumb, and
  * the page reports the adoption by replacing the chip's placeholder label.
  * @param page - Playwright page.
  * @param directory - absolute project directory.
