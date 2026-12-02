@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-02
+skip_specs: true
+goal: Read the wait record and recompute the current object hash inside the same
+  review lock, so a commit that lands after the session write cannot be reported
+  ready.
