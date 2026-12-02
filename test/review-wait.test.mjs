@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {
-  mkdirSync, readFileSync, rmSync, writeFileSync,
+  chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -515,6 +515,29 @@ test('wait records the latest caller', async () => {
   assert.equal(JSON.parse(readFileSync(file, 'utf8')).changerSessionId, 'other-session')
   await run({ action: 'wait', change: CHANGE, review: 'draft' }, { id: 'third-session' })
   assert.equal(JSON.parse(readFileSync(file, 'utf8')).changerSessionId, 'third-session')
+})
+
+test('a write that fails for a reason other than lock contention refuses', async () => {
+  const root = fixture()
+  const { fake } = externalSetup(root)
+  const tool = fake.tools.get('openspec_review')
+  await call(fake, 'openspec_review', {
+    action: 'start', change: CHANGE, intent: 'Add a theme selector.',
+  })
+  const directory = reviewDir(root)
+  chmodSync(directory, 0o555)
+  try {
+    await assert.rejects(
+      tool.execute(
+        { action: 'wait', change: CHANGE, review: 'draft' },
+        { agent: { id: 'third-session' }, signal: new AbortController().signal },
+      ),
+      /EACCES|permission denied/i,
+    )
+    assert.doesNotMatch(fake.warnings.join(' '), /could not record the changer session/)
+  } finally {
+    chmodSync(directory, 0o755)
+  }
 })
 
 test('a held review lock still wakes the waiting caller', async () => {
