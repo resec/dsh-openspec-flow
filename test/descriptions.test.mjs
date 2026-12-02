@@ -5,7 +5,7 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { apply } from '../index.js'
 import { resolveBundledCli } from '../lib/openspec.js'
-import { assertCreatedChangeSchema, assertNewChangeSchema } from '../lib/schema.js'
+import { assertBuiltinSchema, assertCreatedChangeSchema, assertNewChangeSchema } from '../lib/schema.js'
 import { createFakeContext } from './fake-context.mjs'
 import { CLI_COMMAND } from './cli-command.mjs'
 import {
@@ -180,6 +180,9 @@ test('tool errors name no CLI command and no internal change name', async () => 
   const configuredRoot = fixture()
   mkdirSync(join(configuredRoot, 'openspec'), { recursive: true })
   writeFileSync(join(configuredRoot, 'openspec', 'config.yaml'), 'schema: custom\n')
+  const noRootError = await rejection(
+    Promise.resolve().then(() => assertBuiltinSchema('spec-driven', '', CHANGE)),
+  )
   const newChangeError = await rejection(Promise.resolve().then(() => assertNewChangeSchema(configuredRoot, CHANGE)))
   const createdSchemaError = await rejection(Promise.resolve().then(() => assertCreatedChangeSchema('custom', CHANGE)))
 
@@ -188,6 +191,7 @@ test('tool errors name no CLI command and no internal change name', async () => 
     ['custom schema', customError],
     ['shadowed schema', shadowError],
     ['configured schema', newChangeError],
+    ['no project root', noRootError],
     ['created schema', createdSchemaError],
   ]) {
     assert.doesNotMatch(message, /\bCLI\b/i, `the ${label} error must not mention the CLI: ${message}`)
@@ -202,4 +206,7 @@ test('tool errors name no CLI command and no internal change name', async () => 
   assert.match(newChangeError, /openspec_new_change/u, 'the configured-schema error names the create tool')
   assert.match(createdSchemaError, /openspec_new_change/u, 'the created-schema error names the create tool')
   assert.match(shadowError, /Remove that schema directory/u, 'the shadowed-schema error names the fix')
+  assert.match(noRootError, /the status payload carried no project root/u, 'the missing-root error states the fail-closed reason')
+  assert.match(noRootError, /run this tool from a directory that holds the change/u, 'the missing-root error names a reachable action')
+  assert.doesNotMatch(noRootError, /(?:repeat|retry|re-run|call) the status/iu, `the missing-root error must not send the caller back to the status call: ${noRootError}`)
 })
