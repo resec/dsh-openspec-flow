@@ -12,6 +12,21 @@ import { initFixtureRepo } from './git-fixture.mjs'
 
 const roots = []
 
+// Whole seconds are exactly representable both as an `mtimeMs` double and as the
+// value `utimesSync` writes, so a restored timestamp compares equal on every
+// filesystem and the tests below stay isolated to the signature component they
+// are named for.
+const PINNED_SECONDS = 1_700_000_000
+
+/**
+ * Pin an entry's timestamps to whole seconds and assert the round trip held.
+ * @param path - the `.git` file or directory.
+ */
+function pinTimestamps(path) {
+  utimesSync(path, PINNED_SECONDS, PINNED_SECONDS)
+  assert.equal(statSync(path).mtimeMs, PINNED_SECONDS * 1000)
+}
+
 function temporary() {
   const root = mkdtempSync(join(tmpdir(), 'openspec-flow-store-root-'))
   roots.push(root)
@@ -201,13 +216,14 @@ test('a rewritten .git file with the recorded mtime resolves the new repository'
   const second = repository()
   const path = join(temporary(), 'linked')
   git(first, ['worktree', 'add', '-q', path, '-b', 'linked'])
-  assert.equal(gitCommonDir(path), join(first, '.git'))
 
   const dotGit = join(path, '.git')
+  pinTimestamps(dotGit)
+  assert.equal(gitCommonDir(path), join(first, '.git'))
+
   const recorded = statSync(dotGit)
   writeFileSync(dotGit, `gitdir: ${join(second, '.git')}\n`)
-  utimesSync(dotGit, recorded.atimeMs / 1000, recorded.mtimeMs / 1000)
-  assert.equal(statSync(dotGit).mtimeMs, recorded.mtimeMs)
+  pinTimestamps(dotGit)
   assert.equal(statSync(dotGit).ino, recorded.ino)
 
   assert.equal(gitCommonDir(path), join(second, '.git'))
@@ -237,18 +253,18 @@ test('a .git directory replaced by another repository copy re-resolves', () => {
     return spawnSync(...args)
   }
   const common = git(root, ['rev-parse', '--path-format=absolute', '--git-common-dir'])
+  const dotGit = join(root, '.git')
+  pinTimestamps(dotGit)
   assert.equal(gitCommonDir(root, run), common)
   assert.equal(calls, 1)
 
-  const dotGit = join(root, '.git')
   const recorded = statSync(dotGit)
   // Keep the old directory alive, so the replacement cannot land on the same
   // inode: `rmSync` + copy reuses it on Linux, and the case would then depend
   // on the mtime alone.
   renameSync(dotGit, join(temporary(), 'previous.git'))
   cpSync(join(other, '.git'), dotGit, { recursive: true, preserveTimestamps: true })
-  utimesSync(dotGit, recorded.atimeMs / 1000, recorded.mtimeMs / 1000)
-  assert.equal(statSync(dotGit).mtimeMs, recorded.mtimeMs)
+  pinTimestamps(dotGit)
   assert.notEqual(statSync(dotGit).ino, recorded.ino)
 
   assert.equal(gitCommonDir(root, run), common)
