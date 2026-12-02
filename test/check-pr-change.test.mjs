@@ -166,17 +166,25 @@ function writeFileAt(root, path, text) {
 
 /**
  * Build a repository whose HEAD is a merge of an advanced main and a pull-request branch.
- * @param options - `{ prFiles, mainFiles, prDelete }` texts and paths.
+ * @param options - `{ prFiles, mainFiles, prDelete, baseTasks, worktree }` texts, paths and
+ * the worktree checkout: `'merge'` (default) stays on the merge, `'base'` returns to the base
+ * commit so the working tree disagrees with the pull-request head.
  * @returns `{ root, base, head }`, with the script copied under the fixture.
  */
-function makeMergeCheckout({ prFiles = {}, mainFiles = {}, prDelete = [] } = {}) {
+function makeMergeCheckout({
+  prFiles = {},
+  mainFiles = {},
+  prDelete = [],
+  baseTasks = '# Tasks\n\n- [x] 1.1 Done\n',
+  worktree = 'merge',
+} = {}) {
   const root = mkdtempSync(join(tmpdir(), 'dsh-pr-change-'))
   initFixtureRepo(root, ['-q', '-b', 'main'])
   gitRun(root, ['config', 'user.email', 'test@example.test'])
   gitRun(root, ['config', 'user.name', 'Test'])
   writeFileAt(root, 'package.json', '{"name":"widget","version":"1.0.0"}\n')
   writeFileAt(root, 'openspec/changes/widget/proposal.md', '# Widget\n')
-  writeFileAt(root, 'openspec/changes/widget/tasks.md', '# Tasks\n\n- [x] 1.1 Done\n')
+  writeFileAt(root, 'openspec/changes/widget/tasks.md', baseTasks)
   gitRun(root, ['add', '-A'])
   gitRun(root, ['commit', '-qm', 'base'])
   const base = gitRun(root, ['rev-parse', 'HEAD'])
@@ -193,6 +201,7 @@ function makeMergeCheckout({ prFiles = {}, mainFiles = {}, prDelete = [] } = {})
   gitRun(root, ['add', '-A'])
   gitRun(root, ['commit', '-qm', 'main advance'])
   gitRun(root, ['merge', '--no-ff', '--no-edit', '-q', 'pr'])
+  if (worktree === 'base') gitRun(root, ['checkout', '-q', '--detach', base])
   mkdirSync(join(root, 'scripts'), { recursive: true })
   copyFileSync(CHECK_SCRIPT, join(root, 'scripts', 'check-pr-change.mjs'))
   return { root, base, head }
@@ -220,6 +229,49 @@ test('the pull-request head excludes advanced main commits', () => {
     assert.deepEqual(changedPaths(base, head, root), ['openspec/changes/widget/proposal.md'])
     const result = spawnCheck(root, ['--base', base, '--head', head])
     assert.equal(result.status, 0, result.stderr)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('the head commit decides the task marks, not the working tree', () => {
+  const uncheckedAtHead = makeMergeCheckout({
+    prFiles: { 'openspec/changes/widget/tasks.md': '# Tasks\n\n- [x] 1.1 Done\n- [ ] 1.2 Todo\n' },
+    worktree: 'base',
+  })
+  try {
+    const result = spawnCheck(uncheckedAtHead.root, [
+      '--base',
+      uncheckedAtHead.base,
+      '--head',
+      uncheckedAtHead.head,
+    ])
+    assert.equal(result.status, 1, result.stderr)
+    assert.match(result.stderr, /unchecked tasks: 1\.2/u)
+  } finally {
+    rmSync(uncheckedAtHead.root, { recursive: true, force: true })
+  }
+
+  const checkedAtHead = makeMergeCheckout({
+    baseTasks: '# Tasks\n\n- [x] 1.1 Done\n- [ ] 1.2 Todo\n',
+    prFiles: { 'openspec/changes/widget/tasks.md': '# Tasks\n\n- [x] 1.1 Done\n- [x] 1.2 Todo\n' },
+    worktree: 'base',
+  })
+  try {
+    const result = spawnCheck(checkedAtHead.root, ['--base', checkedAtHead.base, '--head', checkedAtHead.head])
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stdout, /change check: ok/u)
+  } finally {
+    rmSync(checkedAtHead.root, { recursive: true, force: true })
+  }
+})
+
+test('a head that keeps the change but drops its tasks.md still fails', () => {
+  const { root, base, head } = makeMergeCheckout({ prDelete: ['openspec/changes/widget/tasks.md'] })
+  try {
+    const result = spawnCheck(root, ['--base', base, '--head', head])
+    assert.equal(result.status, 1, result.stderr)
+    assert.match(result.stderr, /the change widget has no tasks\.md/u)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
