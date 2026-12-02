@@ -3,14 +3,14 @@
  * Pull-request gate for the external contribution contract.
  *
  * It requires one active change, no unchecked task in that change, and no
- * restricted path. Package.json is allowed to change scripts, but not a
+ * restricted path. The tasks are read from the `--head` tree, not the working
+ * tree, so a local run reports the pull request's own state.
+ * Package.json is allowed to change scripts, but not a
  * dependency, engine or package-manager field. A maintainer-authored
  * same-repository pull request may pass `--maintainer` to skip only the
  * restricted-path refusal; every other validation still runs.
  */
 
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -227,6 +227,30 @@ export function parseMaintainer(argv) {
   return argv.includes('--maintainer')
 }
 
+/**
+ * Read one revision's tasks.md for a change, without touching the working tree.
+ * @param head - pull-request head commit, or `HEAD` for a local run.
+ * @param name - change name.
+ * @param root - repository root.
+ * @returns the tasks body, `undefined` when the revision keeps the change but
+ * has no tasks.md, or `null` when the revision removes the whole change.
+ */
+export function tasksAt(head, name, root = ROOT) {
+  const dir = `openspec/changes/${name}`
+  try {
+    return git(['show', `${head}:${dir}/tasks.md`], root)
+  } catch {
+    try {
+      git(['cat-file', '-e', `${head}:${dir}`], root)
+      // The change directory survives without its tasks.md: still an error.
+      return undefined
+    } catch {
+      // No directory means the pull request removes the whole change (a revert).
+      return null
+    }
+  }
+}
+
 function parseBase(argv) {
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
@@ -254,13 +278,7 @@ function main() {
   const paths = changedPaths(base, head)
   const tasksByChange = {}
   for (const name of activeChangeNames(paths)) {
-    try {
-      tasksByChange[name] = readFileSync(join(ROOT, 'openspec', 'changes', name, 'tasks.md'), 'utf8')
-    } catch {
-      // A missing directory means the pull request removes the whole change
-      // (a revert); a present directory without tasks.md is still an error.
-      tasksByChange[name] = existsSync(join(ROOT, 'openspec', 'changes', name)) ? undefined : null
-    }
+    tasksByChange[name] = tasksAt(head, name)
   }
   const errors = evaluateChange({
     paths,
