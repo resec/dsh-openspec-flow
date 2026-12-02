@@ -11,5 +11,5 @@
 
 ## 3. Verify
 
-- [x] 3.1 Run `node --test test/lab-web-helpers.test.mjs` and `node --test test/lab-doctor.test.mjs`.
-- [x] 3.2 Run `openspec validate fix-browser-present-assertion --strict`, `npm run openspec:check` and `npm run verify` on Node 24 after the implementation commit, and record the test summary and the coverage verdict.
+- [x] 3.1 Run `node --test test/lab-web-helpers.test.mjs` (3 pass) and `node --test test/lab-doctor.test.mjs` (10 pass) plus `npm run lint` on Node 24.
+- [x] 3.2 Run `openspec validate fix-browser-present-assertion --strict` (valid), `npm run openspec:check` (195 passed), `node scripts/check-requirement-length.mjs` (ok), `node scripts/check-generated-skills.mjs --base <base>` (ok) and `node scripts/check-pr-change.mjs --base <base>` (ok). `npm run verify` exits 1 on this host because `spawnSync ps` fails with `EPERM`, which breaks two `test/pr-review-watch.test.mjs` cases that also fail on the unmodified base; the instrumented suite reports 1950 pass, 2 fail and 98.80 % line, 93.93 % branch, 99.42 % function coverage.
