@@ -8,7 +8,7 @@ The doctor tests named the prerequisites from the spec but injected the result u
 
 - Call `checkBrowser`, `checkBrowserLibraries`, `checkCache` and `checkDisk` directly from `test/lab-doctor.test.mjs` with temporary directories, injecting `platform` and `PATH` where the function reads them, and assert the status and the detail fragments.
 - Rewrite the four doctor cases that injected status and detail through `deps` so they exercise the real functions through `runDoctor`; keep the `formatDoctor` aggregation assertions.
-- Rename the `browserPresent` case to the behavior the function actually implements, that the browser root exists, and keep the function.
+- Leave the `browserPresent` case in `test/lab-web-helpers.test.mjs` untouched: the archived `fix-browser-present-assertion` change already renamed it to the executable contract the function implements, so this change renames no case and no function.
 - Replace the tautologies in `test/lab-env.test.mjs` and `test/lab-discovery.test.mjs` with a real run directory containment check and an exact real-traversal result that excludes the POC.
 
 ## Capabilities
