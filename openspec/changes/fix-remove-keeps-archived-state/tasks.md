@@ -18,4 +18,4 @@
 ## 3. Verify
 
 - [x] 3.1 Run `node --test --test-name-pattern="remove" test/worktree-land.test.mjs`.
-- [x] 3.2 Run `npm run verify -- --base refs/remotes/origin/main`: strict validate, `npm run openspec:check`, the requirement length gate, the generated-skill check, `check:pr` and `npm run verify` (1937 tests, plugin coverage 98.81/93.92/99.42, new code 100/100/100).
+- [x] 3.2 Run `npm run verify -- --base refs/remotes/origin/main`: strict validate, `npm run openspec:check`, the requirement length gate, the generated-skill check, `check:pr` and `npm run verify` (1955 tests, plugin coverage 98.81/93.91/99.42, new code 100/100/100).
