@@ -366,6 +366,9 @@ function stoppedLandingReason(n, entry) {
   if (entry.phase === 'tree-mismatch') {
     return `PR #${n} landing is tree-mismatch${detail}; review the merged tree, then clear it with state --forget ${n} --apply`
   }
+  if (entry.phase === 'pushed') {
+    return `PR #${n} landing is pushed${detail}; finish it with finish ${n} --apply, which retries the cleanup without pushing again, or clear a record whose pushed head is gone with state --forget ${n} --apply`
+  }
   return `PR #${n} landing is ${String(entry.phase)}${detail}; inspect it with state and clear it with abandon ${n} --apply`
 }
 

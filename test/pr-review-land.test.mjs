@@ -1621,6 +1621,22 @@ test('a tree-mismatch refusal names the forget recovery and never abandon', () =
   assert.doesNotMatch(result.refused[0].reason, /abandon/)
 })
 
+test('a pushed refusal names finish and never abandon', () => {
+  const { root, remote } = makeRepo()
+  const { head } = addPullRequest(root, remote)
+  const fake = fakeGh({
+    pr: JSON.parse(prJson(head)),
+    list: [{ number: 12, labels: [{ name: LANDING_LABEL }] }],
+  })
+  saveLandings(root, { schemaVersion: 1, lands: { 12: { number: 12, change: 'add-theme', phase: 'pushed', error: 'checkout cleanup failed' } } })
+  const result = listLandingCandidates({ root, gh: fake })
+  assert.deepEqual(result.candidates, [])
+  assert.equal(result.refused.length, 1)
+  assert.match(result.refused[0].reason, /pushed: checkout cleanup failed/)
+  assert.match(result.refused[0].reason, /finish 12 --apply/)
+  assert.doesNotMatch(result.refused[0].reason, /abandon/)
+})
+
 test('candidates omits a review-failed landing and another unfinished landing', () => {
   const { root, remote } = makeRepo()
   const { head } = addPullRequest(root, remote)
