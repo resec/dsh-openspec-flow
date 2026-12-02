@@ -11,6 +11,7 @@
 - [x] 2.2 Assert that a change lock missing before the handover stays missing.
 - [x] 2.3 Assert that another owner taking the released lock during the handover keeps the handover failure as the reported error, names that owner, returns without waiting and leaves the foreign lock untouched.
 - [x] 2.4 Confirm the contention case fails against the previous `land.js`: it reported `another operation holds the change lock` and dropped the handover failure.
+- [x] 2.5 Assert that a main-move or fast-forward failure after the handover keeps the fresh change lock on disk with the active state's `lockToken` and `lockPid`.
 
 ## 3. Document
 
