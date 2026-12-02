@@ -296,6 +296,23 @@ test('recovery publishes the mutex with its owner and ignores a staging leftover
   }
 })
 
+test('a recovery mutex with a parsed owner but no token is refused as unusable', () => {
+  const root = repository()
+  const common = gitCommonDir(root)
+  const path = lockPath(common, 'change', { change: 'demo' })
+  const recovery = `${path}.recover.d`
+  mkdirSync(path, { recursive: true })
+  writeFileSync(join(path, 'owner'), `${JSON.stringify({ schema: 1, token: 'dead', pid: 2147483647 })}\n`)
+  mkdirSync(recovery)
+  writeFileSync(join(recovery, 'owner'), '{}\n')
+  assert.throws(
+    () => recoverLock(common, 'change', { change: 'demo', expectedOwner: 'dead' }),
+    /without a usable owner \(the owner file has no integer pid or token\)/,
+  )
+  assert.equal(existsSync(recovery), true)
+  assert.equal(existsSync(path), true)
+})
+
 test('recovery surfaces a mutex creation failure', () => {
   const root = repository()
   const common = gitCommonDir(root)

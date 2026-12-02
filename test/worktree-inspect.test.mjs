@@ -228,6 +228,13 @@ test('a leftover recovery mutex is reported and left in place', async () => {
   assert.match(corrupt.repair.message, /no usable owner/)
   assert.equal(corrupt.locks.find((lock) => lock.scope === 'change').recovery.state, 'corrupt')
 
+  writeFileSync(join(recovery, 'owner'), '{}\n')
+  const ownerless = await call(fake, 'openspec_inspect', { action: 'worktree', change: 'demo' })
+  assert.equal(ownerless.repair.action, 'manual')
+  assert.match(ownerless.repair.message, /no usable owner/)
+  assert.doesNotMatch(ownerless.repair.message, /undefined/)
+  assert.equal(ownerless.locks.find((lock) => lock.scope === 'change').recovery.state, 'corrupt')
+
   writeFileSync(join(recovery, 'owner'), `${JSON.stringify({ schema: 1, token: 'busy', pid: process.pid })}\n`)
   const live = await call(fake, 'openspec_inspect', { action: 'worktree', change: 'demo' })
   assert.equal(live.repair.action, 'none')
