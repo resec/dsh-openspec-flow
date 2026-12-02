@@ -1,19 +1,60 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { devNull } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { isGeneratedSkillPath } from '../scripts/check-generated-skills.mjs'
+import { cleanupTempDirs, tempDir } from './temp.mjs'
 import { PROBE_ROOT } from './review-fixtures.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const GENERATED_SKILL_IGNORE = /^\*\*\/skills\/openspec-\*\/$/m
+
+test.after(cleanupTempDirs)
+
+/**
+ * Ask git whether one path is ignored by the rules of a fixture repository.
+ * @param root - fixture repository root holding the ignore rules.
+ * @param path - repository-relative path to check; it may be absent on disk.
+ * @returns the `git check-ignore -v --no-index` result.
+ */
+function checkIgnore(root, path) {
+  return spawnSync('git', ['check-ignore', '-v', '--no-index', path], {
+    cwd: root,
+    encoding: 'utf8',
+    env: { ...process.env, GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_SYSTEM: devNull },
+  })
+}
 
 test('the root and nested ignore rules cover review records', () => {
   const rootIgnore = readFileSync(join(ROOT, '.gitignore'), 'utf8')
   assert.match(rootIgnore, /^openspec\/\.review\/$/m)
   const nestedIgnore = readFileSync(join(ROOT, 'openspec', '.gitignore'), 'utf8')
   assert.match(nestedIgnore, /^\.review\/$/m)
+})
+
+test('the root .gitignore ignores OpenSpec-generated skill copies', (t) => {
+  const rootIgnore = readFileSync(join(ROOT, '.gitignore'), 'utf8')
+  assert.match(rootIgnore, GENERATED_SKILL_IGNORE, 'the root .gitignore lost the generated skill rule')
+
+  const root = tempDir('openspec-flow-ignore-')
+  const init = spawnSync('git', ['init', '--quiet', root], { encoding: 'utf8' })
+  if (init.error || init.status !== 0) {
+    t.skip('git is unavailable')
+    return
+  }
+  writeFileSync(join(root, '.gitignore'), rootIgnore)
+
+  const generated = checkIgnore(root, '.dsh/skills/openspec-propose/SKILL.md')
+  assert.equal(generated.status, 0, `a generated skill copy is not ignored: ${generated.stderr}`)
+  const rule = /^\S+:\d+:(\*\*\/skills\/openspec-\*\/)\t/u.exec(generated.stdout)
+  assert.ok(rule, `git check-ignore reports another rule: ${generated.stdout.trim()}`)
+  assert.equal(rule[1], '**/skills/openspec-*/', 'the rule that ignores a generated copy is not the skill rule')
+
+  const own = checkIgnore(root, 'skills/openspec-propose/SKILL.md')
+  assert.equal(own.status, 1, 'the repository root skill must stay trackable')
 })
 
 test('the tracked tree carries no generated OpenSpec skill copies', (t) => {
