@@ -13,7 +13,12 @@ The landing command SHALL keep its checkout in its own worktree at `.cache/pr-re
 
 #### Scenario: Abandon keeps the review checkout
 
-- **WHEN** a prepared landing is abandoned or forgotten with the landing `state --forget` while the pull request is open
+- **WHEN** a prepared landing is abandoned while the pull request is open
+- **THEN** the landing checkout is removed, the watch entry still names `pr-<n>`, and that directory still exists
+
+#### Scenario: Forget keeps the review checkout
+
+- **WHEN** a terminal landing is forgotten with the landing `state --forget`
 - **THEN** the landing checkout is removed, the watch entry still names `pr-<n>`, and that directory still exists
 
 #### Scenario: A landing recorded on the watch checkout is rebuilt
