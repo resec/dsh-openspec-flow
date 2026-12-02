@@ -69,6 +69,51 @@ function matches(schema, value) {
   return true
 }
 
+const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+
+/**
+ * Slice one requirement out of a spec body.
+ * @param text - spec contents.
+ * @param title - requirement title.
+ * @returns the block from its heading up to the next requirement.
+ */
+function requirementBlock(text, title) {
+  const start = text.indexOf(`### Requirement: ${title}`)
+  assert.ok(start >= 0, `requirement "${title}" exists`)
+  const block = text.slice(start)
+  const end = block.indexOf('\n### Requirement:', 1)
+  return end < 0 ? block : block.slice(0, end)
+}
+
+test('the shared read scenario counts every inspect action', () => {
+  const fake = setup()
+  const actions = fake.tools.get('openspec_inspect').parameters.properties.action.enum
+  const text = readFileSync(fileURLToPath(new URL('../openspec/specs/tool-surface/spec.md', import.meta.url)), 'utf8')
+  const block = requirementBlock(text, 'Read surface is a single inspect entry')
+
+  const listed = /Its `action` parameter SHALL select one of ([^.]+)\./.exec(block)?.[1]
+  assert.ok(listed, 'the requirement lists the actions')
+  assert.deepEqual(
+    [...listed.matchAll(/`([a-z]+)`/g)].map((match) => match[1]),
+    actions,
+    'the requirement lists the registered actions in order',
+  )
+
+  const scenario = /#### Scenario: ([^\n]+)\n\n- \*\*WHEN\*\* ([^\n]+)/.exec(block)
+  assert.ok(scenario, 'the shared read scenario has a WHEN line')
+  const [, title, when] = scenario
+  assert.deepEqual(
+    [...when.matchAll(/`([a-z]+)`/g)].map((match) => match[1]),
+    actions,
+    'the scenario enumerates every action in order',
+  )
+  assert.equal(
+    NUMBER_WORDS.indexOf(title.split(' ')[0].toLowerCase()),
+    actions.length,
+    `"${title}" counts the ${actions.length} reads`,
+  )
+})
+
 test.after(() => {
   for (const root of CREATED) rmSync(root, { recursive: true, force: true })
 })
