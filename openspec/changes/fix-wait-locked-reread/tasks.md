@@ -10,7 +10,8 @@
 ## 2. Guard the behaviour
 
 - [x] 2.1 Assert that `wait` returns `ready: false`, the changed-artifacts reason, the `resume` action and a `currentObjectHash` differing from `objectHash` after `tasks.md` changes.
-- [x] 2.2 Confirm the new case fails with the recorded `objectHash` restored and with `lib/tools/review.js` stashed.
+- [x] 2.2 Assert that a missing `intent.md` falls back to the recorded hash instead of throwing.
+- [x] 2.3 Confirm the new cases fail with the recorded `objectHash` restored and with `lib/tools/review.js` stashed.
 
 ## 3. Document
 

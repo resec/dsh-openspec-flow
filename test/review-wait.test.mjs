@@ -1124,3 +1124,47 @@ test('an unreported draft round with an unchanged object points at wait', async 
   const status = await call(fake, 'openspec_review', { action: 'status', change: CHANGE })
   assert.equal(status.nextAction, 'openspec_review action=wait')
 })
+
+test('wait reports stale when the reviewed artifacts changed after the report', async () => {
+  const root = fixture()
+  const { fake } = externalSetup(root)
+  await call(fake, 'openspec_review', {
+    action: 'start', change: CHANGE, intent: 'Add a theme selector.',
+  })
+  const reviewer = createFakeContext({ cwd: root })
+  reviewerApply(reviewer.ctx)
+  await reviewer.tools.get('openspec_reviewer').execute({
+    action: 'submit', change: CHANGE, review: 'draft', report: report(),
+  }, { agent: { id: 'reviewer-1' }, signal: new AbortController().signal })
+  // The record and the report pointer are on disk; this edit stands in for a
+  // commit that lands before the wait reads the record back.
+  writeFileSync(join(root, 'openspec', 'changes', CHANGE, 'tasks.md'), '\n## 1. Edited\n\n- [ ] 1.1 Edited task\n')
+  const waited = await call(fake, 'openspec_review', {
+    action: 'wait', change: CHANGE, review: 'draft',
+  })
+  assert.equal(waited.waitState, 'ready')
+  assert.equal(waited.ready, false)
+  assert.match(waited.reasons.join(' '), /artifacts changed since the review started/)
+  assert.equal(waited.nextAction, 'openspec_review action=resume review=draft')
+  assert.notEqual(waited.currentObjectHash, waited.objectHash)
+})
+
+test('wait keeps the recorded hash when the intent is unreadable', async () => {
+  const root = fixture()
+  const { fake } = externalSetup(root)
+  await call(fake, 'openspec_review', {
+    action: 'start', change: CHANGE, intent: 'Add a theme selector.',
+  })
+  const reviewer = createFakeContext({ cwd: root })
+  reviewerApply(reviewer.ctx)
+  await reviewer.tools.get('openspec_reviewer').execute({
+    action: 'submit', change: CHANGE, review: 'draft', report: report(),
+  }, { agent: { id: 'reviewer-1' }, signal: new AbortController().signal })
+  rmSync(join(reviewDir(root), 'intent.md'))
+  const waited = await call(fake, 'openspec_review', {
+    action: 'wait', change: CHANGE, review: 'draft',
+  })
+  assert.equal(waited.waitState, 'ready')
+  assert.equal(waited.ready, true)
+  assert.equal(waited.currentObjectHash, waited.objectHash)
+})
