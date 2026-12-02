@@ -6,9 +6,9 @@
  * `PLAYWRIGHT_BROWSERS_PATH`.
  */
 
-import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, relative } from 'node:path'
+import { relative } from 'node:path'
+import { findBrowserExecutable } from '../core/doctor.mjs'
 
 /**
  * Load Playwright from the repository's development dependencies.
@@ -156,10 +156,15 @@ export async function waitForShell(page) {
 }
 
 /**
- * Check whether a browser is present at one path.
+ * Check whether a Playwright browser is installed under one path.
+ *
+ * A bucket that merely exists does not count: an empty directory, a directory
+ * holding only `node_modules` and a directory with an unrelated layout all
+ * report false. The search reuses the doctor's executable lookup so the driver
+ * and `doctor` cannot disagree about what "installed" means.
  * @param browsersPath - Playwright browser root.
- * @returns true when a Chromium binary exists.
+ * @returns true when a Chromium executable exists under the root.
  */
 export function browserPresent(browsersPath) {
-  return existsSync(join(browsersPath))
+  return findBrowserExecutable(browsersPath) !== undefined
 }
