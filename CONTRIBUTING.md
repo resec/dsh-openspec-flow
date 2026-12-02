@@ -139,7 +139,7 @@ Pass the base commit; `--head` defaults to `HEAD`:
 npm run check:pr -- --base origin/main
 ```
 
-The check compares `git diff <base>...<head>`, so `origin/main` measures your branch against the last fetched `main`. CI passes the pull request's `base.sha` and `head.sha` instead. A run without `--base` prints its usage line and exits with status 2, which is not a pass.
+The check compares `git diff <base>...<head>`, so `origin/main` measures your branch against the last fetched `main`. CI passes the pull request's `base.sha` and `head.sha` instead. The task marks are read from the `--head` commit's tree, not from your working tree, so pass the commit under review when you pre-check a pull request locally. A run without `--base` prints its usage line and exits with status 2, which is not a pass.
 
 ### Coverage gate
 
