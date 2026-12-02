@@ -14,4 +14,4 @@
 ## 3. Verify
 
 - [x] 3.1 Run `node --test test/skills.test.mjs test/skill*.test.mjs`.
-- [x] 3.2 Run `/tmp/b3/gates.sh fix-skill-body-verbatim` (strict validate, `openspec:check`, requirement-length gate, generated skills, `check:pr`, `npm run verify`) and record the test summary and the coverage verdict.
+- [x] 3.2 Run `/tmp/b3/gates.sh fix-skill-body-verbatim`: strict validate valid, `openspec:check` 190 passed, requirement-length gate ok, generated skills ok, `check:pr` ok, and `npm run verify` 1932 tests / 0 fail with coverage line 98.79%, branch 93.85%, function 99.42% and new code 100% line / 100% branch.
