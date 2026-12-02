@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process'
 import test from 'node:test'
 
 import {
+  RUN_LOCK_RECLAIM_MINUTES,
   acquireRunLock,
   activeChangeNames,
   checksGreen,
@@ -14,6 +15,7 @@ import {
   findLocalEntry,
   forgetPullRequest,
   hasTrustedMarker,
+  isStaleRunLockOwner,
   loadLocalState,
   loadState,
   localPullRequestNumbers,
@@ -2035,14 +2037,38 @@ test('a reused PID is reclaimed because its start time differs', () => {
   const root = makeRepository()
   try {
     const current = processStartTime(process.pid)
+    const lock = writeLockOwner(root, { pid: process.pid, pidStart: '1', at: new Date().toISOString() })
+    if (current === null) {
+      // This host exposes no start time, so the owner identity cannot be
+      // compared: a fresh lock is held and only the age rule may reclaim it.
+      assert.throws(() => acquireRunLock(root), /another PR review run holds/)
+      assert.equal(isStaleRunLockOwner(runLockOwner(lock), 0), false)
+      const old = new Date(Date.now() - 11 * 60_000).toISOString()
+      writeFileSync(join(lock, 'owner.json'), JSON.stringify({ pid: process.pid, pidStart: '1', at: old }))
+      const aged = acquireRunLock(root)
+      assert.equal(aged.owner.pid, process.pid)
+      assert.equal(aged.owner.pidStart, null)
+      assert.equal(releaseRunLock(root), true)
+      return
+    }
     assert.notEqual(current, '1')
-    writeLockOwner(root, { pid: process.pid, pidStart: '1', at: new Date().toISOString() })
     const acquired = acquireRunLock(root)
     assert.equal(acquired.owner.pid, process.pid)
     assert.equal(releaseRunLock(root), true)
   } finally {
     cleanup(root)
   }
+})
+
+test('a host without a start time judges the lock by its age alone', () => {
+  const reclaimAge = RUN_LOCK_RECLAIM_MINUTES * 60_000
+  const owner = { pid: process.pid, pidStart: '1', at: '2026-01-01T00:00:00.000Z' }
+  const noStart = { startTimeOf: () => null }
+  assert.equal(isStaleRunLockOwner(owner, reclaimAge, noStart), false, 'a lock at the reclaim age is held')
+  assert.equal(isStaleRunLockOwner(owner, reclaimAge + 1, noStart), true, 'a lock past the reclaim age is stale')
+  // A readable start time decides by identity, whatever the age.
+  assert.equal(isStaleRunLockOwner(owner, 0, { startTimeOf: () => '2' }), true)
+  assert.equal(isStaleRunLockOwner(owner, reclaimAge * 10, { startTimeOf: () => '1' }), false)
 })
 
 test('an owner file without identity fields age out after the reclaim age', () => {
@@ -2121,7 +2147,16 @@ test('the recorded start time is stable and, on Linux, is not the RSS field', ()
   const first = processStartTime(process.pid)
   const second = processStartTime(process.pid)
   assert.equal(first, second)
-  assert.match(String(first), /^\d+$/u)
+  if (first === null) {
+    // The host exposes no start time: a sandbox refuses `ps` with EPERM. The
+    // run lock then falls back to the ten-minute age rule.
+    assert.equal(second, null)
+    const owner = { pid: process.pid, pidStart: '1', at: new Date().toISOString() }
+    assert.equal(isStaleRunLockOwner(owner, RUN_LOCK_RECLAIM_MINUTES * 60_000), false)
+    assert.equal(isStaleRunLockOwner(owner, RUN_LOCK_RECLAIM_MINUTES * 60_000 + 1), true)
+    return
+  }
+  assert.match(first, /^\d+$/u)
   if (process.platform === 'linux') {
     const stat = readFileSync(`/proc/${process.pid}/stat`, 'utf8')
     const fields = stat.slice(stat.lastIndexOf(')') + 1).trim().split(/\s+/u)

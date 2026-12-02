@@ -653,15 +653,18 @@ export function runLockAgeMs(lock, owner, now = Date.now()) {
  * carries no usable owner identity and is older than the reclaim age.
  * @param owner - the owner file value, when readable.
  * @param ageMs - the lock age in milliseconds.
+ * @param startTimeOf - start-time reader, injected by tests to cover a host
+ *                      that exposes no start time while `/proc` and `ps` are
+ *                      both readable locally.
  * @returns whether the lock is stale.
  */
-export function isStaleRunLockOwner(owner, ageMs) {
+export function isStaleRunLockOwner(owner, ageMs, { startTimeOf = processStartTime } = {}) {
   const pid = owner?.pid
   const reclaimAge = RUN_LOCK_RECLAIM_MINUTES * 60_000
   if (!Number.isInteger(pid) || pid < 1) return ageMs > reclaimAge
   if (!processAlive(pid)) return true
   const recorded = owner?.pidStart
-  const current = processStartTime(pid)
+  const current = startTimeOf(pid)
   if (typeof recorded === 'string' && current !== null) return recorded !== current
   return ageMs > reclaimAge
 }

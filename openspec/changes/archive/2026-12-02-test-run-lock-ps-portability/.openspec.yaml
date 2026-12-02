@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-02
+skip_specs: true
+goal: Keep the run-lock tests green on hosts that expose no process start
+  time, by asserting both the identity and the ten-minute age rule.
