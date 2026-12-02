@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-02
+skip_specs: true
+goal: Read a change's tasks.md from the --head commit so the pull-request gate
+  reports the pull request's own task marks, as the contributor spec requires
+  of the change's tasks.md.
