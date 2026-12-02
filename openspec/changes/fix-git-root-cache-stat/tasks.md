@@ -15,12 +15,12 @@
 - [x] 2.2 Assert that replacing `.git` with a gitdir file for another repository
   returns the second repository's common dir and top level.
 - [x] 2.3 Assert the same-type replacements, each isolating one signature
-  component: a `.git` file rewritten to name another gitdir with the recorded
-  `mtimeMs` restored (content hash), a linked worktree removed and re-added at
-  the same path from a second repository, a `.git` directory replaced by
-  another repository's copy with the recorded `mtimeMs` restored (`ino`), and
-  a touched `.git` file and a touched `.git` directory of the same repository
-  (`mtimeMs`).
+  component: a `.git` file rewritten to name another gitdir with the entry
+  pinned to a whole-second timestamp (content hash), a linked worktree removed
+  and re-added at the same path from a second repository, a `.git` directory
+  replaced by another repository's copy with the entry pinned to the same
+  whole-second timestamp (`ino`), and a touched `.git` file and a touched
+  `.git` directory of the same repository (`mtimeMs`).
 - [x] 2.4 Confirm every new assertion fails against the previous "return on
   hit" cache and against a signature with the matching component removed.
 
