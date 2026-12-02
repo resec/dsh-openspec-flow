@@ -517,7 +517,11 @@ test('wait records the latest caller', async () => {
   assert.equal(JSON.parse(readFileSync(file, 'utf8')).changerSessionId, 'third-session')
 })
 
-test('a write that fails for a reason other than lock contention refuses', async () => {
+test('a write that fails for a reason other than lock contention refuses', async (t) => {
+  if (process.getuid?.() === 0) {
+    t.skip('root bypasses directory permissions')
+    return
+  }
   const root = fixture()
   const { fake } = externalSetup(root)
   const tool = fake.tools.get('openspec_review')
