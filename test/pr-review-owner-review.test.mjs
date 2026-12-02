@@ -679,6 +679,8 @@ test('reconcile retries a closed PR label removal that failed after cleanup', ()
     reconcileOwnerReview({ root, apply: true, gh })
     assert.equal(edits.filter((args) => args[3] === '--remove-label').length, 1)
 
+    assert.equal(gitIn(['worktree', 'add', '--detach', checkout]).status, 0)
+    writeFileSync(applyState, `${JSON.stringify({ change: 'widget', worktree: checkout })}\n`)
     assert.equal(cleanupClosedPullRequests({ root, gh }).length, 1)
     assert.equal(loadState(root).prs['13'], undefined)
     assert.equal(existsSync(checkout), false, 'the successful cleanup removes the checkout')

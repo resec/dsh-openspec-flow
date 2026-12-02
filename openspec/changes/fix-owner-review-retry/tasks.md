@@ -9,7 +9,7 @@
 
 - [x] 2.1 Add a test that fails the first remove-label on a closed pull request, runs cleanup, and asserts the next reconcile removes it exactly once.
 - [x] 2.2 Confirm the test fails when the cleanup exemption is reverted.
-- [x] 2.3 Assert that the kept entry, its checkout and the matching apply state survive the skipped cleanup, and that the successful cleanup removes all three.
+- [x] 2.3 Assert that the retained cleanup keeps the watch entry and removes its checkout and apply state, and that the successful cleanup drops the entry along with the checkout and apply state it finds.
 
 ## 3. Document and verify
 
