@@ -23,5 +23,5 @@ None. The `skill-adaptation` requirement and its scenarios already state this be
 
 ## Impact
 
-- `test/skills.test.mjs`: three document-structure tests and two helpers.
+- `test/skills.test.mjs`: three document-structure tests and three helpers (`sectionText`, `sentences`, `assertFollowsReturned`) plus the `DIRECTIVE_VERB` pattern they share.
 - No skill text, tool, dependency, workflow, hook, `coverage.baseline.json` or `dist/` change.
