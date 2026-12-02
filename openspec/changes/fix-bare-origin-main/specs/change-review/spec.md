@@ -106,3 +106,43 @@ A tree entry started with `baseline: "none"` SHALL NOT require a `beforeApply` r
 
 - **WHEN** the `beforeApply` policy is enabled and a caller starts a tree entry without `baseline` for a change with no draft review record
 - **THEN** the call fails with the existing draft requirement
+
+### Requirement: Apply review re-bases a draft diff onto the current fork
+
+When a draft-baseline round resolves its base and the seal commit's parent is an ancestor of the current fork (`git merge-base HEAD refs/remotes/origin/main`) but not the fork itself, the plugin SHALL use the fork as the base commit and a base tree that equals the fork tree overlaid with the paths the seal commit changed. It SHALL record the source as `rebase` and the seal commit as `rebasedFrom`. Otherwise the seal commit SHALL stay the base.
+
+#### Scenario: The branch is rebased onto newer main
+
+- **WHEN** a draft-baseline round starts or resumes and the seal commit's parent is an ancestor of the current fork but not the fork
+- **THEN** the base commit is the fork and the base tree is the fork tree overlaid with the paths the seal commit changed
+- **AND** the source is `rebase` and `rebasedFrom` is the seal commit
+
+#### Scenario: Main is merged into the branch
+
+- **WHEN** the branch gained the newer main through a merge commit instead of a rebase
+- **THEN** the same re-based base tree and `rebase` source are recorded
+
+#### Scenario: Main advanced without entering the branch
+
+- **WHEN** the seal commit's parent equals the current fork
+- **THEN** the seal commit stays the base and the source stays `seal`
+
+#### Scenario: The fork cannot be resolved
+
+- **WHEN** `git merge-base HEAD refs/remotes/origin/main` cannot be resolved
+- **THEN** the seal commit stays the base and no rebase is recorded
+
+#### Scenario: The overlay tree cannot be built
+
+- **WHEN** the overlaid base tree cannot be written with a temporary index, or it differs from the fork tree on a path the seal commit did not change
+- **THEN** the round fails and asks for an explicit `base`
+
+#### Scenario: An explicit base stays authoritative
+
+- **WHEN** the round receives a non-empty `base`
+- **THEN** that base is used and no re-base happens
+
+#### Scenario: A local branch shares the remote main's short name
+
+- **WHEN** only a local branch named `origin/main` exists and it points at another commit than the fetched remote main
+- **THEN** the fork cannot be resolved, the seal commit stays the base and no rebase is recorded
