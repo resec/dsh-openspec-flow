@@ -423,6 +423,26 @@ test('prepare creates the landing branch at the current head and reviewed checks
   assert.equal(again.phase, 'reviewed')
 })
 
+test('prepare leaves an existing watch checkout clean, detached and at the same head', () => {
+  const { root, remote } = makeRepo()
+  const { head, worktree: watchWorktree } = addPullRequest(root, remote)
+  mkdirSync(resolvePaths(root).worktrees, { recursive: true })
+  git(root, ['worktree', 'add', '--detach', watchWorktree, head])
+  const before = {
+    status: git(watchWorktree, ['status', '--porcelain']),
+    head: git(watchWorktree, ['rev-parse', 'HEAD']),
+    branch: git(watchWorktree, ['rev-parse', '--abbrev-ref', 'HEAD']),
+  }
+  const prepared = prepareLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: JSON.parse(prJson(head)) }) })
+  assert.equal(prepared.worktree, join(resolvePaths(root).worktrees, 'pr-12-land'))
+  assert.equal(git(watchWorktree, ['status', '--porcelain']), before.status)
+  assert.equal(git(watchWorktree, ['rev-parse', 'HEAD']), before.head)
+  assert.equal(git(watchWorktree, ['rev-parse', '--abbrev-ref', 'HEAD']), before.branch)
+  assert.equal(before.status, '')
+  assert.equal(before.head, head)
+  assert.equal(before.branch, 'HEAD')
+})
+
 test('plan and prepare refuse a behind same-repository head without a landing entry', () => {
   const { root, remote } = makeRepo()
   const { head } = addPullRequest(root, remote)
