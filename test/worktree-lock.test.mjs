@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import test from 'node:test'
 
 import { gitCommonDir } from '../lib/review/store.js'
@@ -271,6 +271,29 @@ test('a live recovery mutex still refuses recovery and is left in place', () => 
   assert.equal(inspectRecovery(path).state, 'alive')
   assert.equal(existsSync(recovery), true)
   assert.equal(existsSync(path), true)
+})
+
+test('recovery publishes the mutex with its owner and ignores a staging leftover', () => {
+  const root = repository()
+  const common = gitCommonDir(root)
+  const path = lockPath(common, 'change', { change: 'demo' })
+  const recovery = `${path}.recover.d`
+  mkdirSync(path, { recursive: true })
+  writeFileSync(join(path, 'owner'), `${JSON.stringify({ schema: 1, token: 'dead', pid: 2147483647 })}\n`)
+  // A recovery killed before its rename leaves only this staging directory.
+  const staged = `${recovery}.pending-1-1-1`
+  mkdirSync(staged)
+  try {
+    assert.deepEqual(recoverLock(common, 'change', { change: 'demo', expectedOwner: 'dead' }), {
+      recovered: true,
+      scope: 'change',
+    })
+    assert.equal(existsSync(recovery), false)
+    const leftovers = readdirSync(dirname(path)).filter((name) => name.includes('.pending-') && name !== basename(staged))
+    assert.deepEqual(leftovers, [])
+  } finally {
+    rmSync(staged, { recursive: true, force: true })
+  }
 })
 
 test('recovery surfaces a mutex creation failure', () => {
