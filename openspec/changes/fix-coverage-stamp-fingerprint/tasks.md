@@ -15,7 +15,7 @@
 
 ## 3. Verify
 
-- [x] 3.1 Run `node --test test/coverage-stamp.test.mjs` and `node --test test/coverage-gate.test.mjs`: 26/26 and 21/21 pass.
+- [x] 3.1 Run `node --test test/coverage-stamp.test.mjs` and `node --test test/coverage-gate.test.mjs`: 26/26 and 33/33 pass.
 - [x] 3.2 Run `openspec validate fix-coverage-stamp-fingerprint --strict`: Change 'fix-coverage-stamp-fingerprint' is valid.
 - [x] 3.3 Revert `scripts/coverage-stamp.mjs` with `git stash push -- scripts/coverage-stamp.mjs` and rerun the stamp test: the list case and the three new invalidation cases fail, the outside-list case still passes.
-- [x] 3.4 Run `/tmp/b3/gates.sh fix-coverage-stamp-fingerprint`: strict validation, `openspec:check` (119 passed), the length gate, the generated-skill check, `check:pr` and `npm run verify` (1435 pass, 0 fail; line 98.64%, branch 93.68%, function 99.21%; no new-code violation) all pass.
+- [x] 3.4 Run `npm run openspec:check` (189 passed, 0 failed), `npm run check:requirement-length`, `npm run layout:check`, `npm run check:pr -- --base refs/remotes/origin/main` and `npm run verify -- --base refs/remotes/origin/main` (1931 pass, 0 fail; line 98.79%, branch 93.92%, function 99.42%; no new-code violation) all pass.
