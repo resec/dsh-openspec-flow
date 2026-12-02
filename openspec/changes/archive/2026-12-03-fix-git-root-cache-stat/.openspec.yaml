@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-02
+skip_specs: true
+goal: Invalidate the cached git root when the .git entry under a project root
+  changes, so a path that becomes a different repository stops resolving to the
+  old repository's common directory.
