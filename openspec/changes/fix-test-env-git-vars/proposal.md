@@ -24,6 +24,6 @@ None.
 
 - `scripts/test-env.mjs`: the shared environment for `scripts/run-tests.mjs` and `scripts/affected-tests.mjs`.
 - `test/git-fixture.mjs`, `test/git-fixture.test.mjs`, `test/test-env.test.mjs`.
-- `test/review-fixtures.mjs` and the fixture helpers of 28 test files call `initFixtureRepo`, which also creates a bare target that does not exist yet.
+- `test/review-fixtures.mjs` and the fixture helpers of 30 test files call `initFixtureRepo`, which also creates a bare target that does not exist yet, including `test/bundle.test.mjs` and `test/worktree-land.test.mjs`.
 - No change to `scripts/coverage.mjs`: it spawns `scripts/run-tests.mjs`, whose environment is cleaned by `testEnvFor`, and its own git calls run in the repository root, where the injected `GIT_DIR` is the right directory.
 - `.githooks/pre-push` is a restricted path and stays unchanged; clearing the variables at the top of the hook needs a maintainer commit on `main`.
