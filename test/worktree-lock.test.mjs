@@ -7,8 +7,8 @@ import test from 'node:test'
 
 import { gitCommonDir } from '../lib/review/store.js'
 import {
-  acquireLock, acquireOrdered, inspectLock, inspectRecovery, isDeadLock, lockPath, reclaimRecovery,
-  recoverLock, releaseLock,
+  acquireLock, acquireOrdered, inspectLock, inspectRecovery, isDeadLock, lockPath, publishRecovery,
+  reclaimRecovery, recoverLock, releaseLock,
 } from '../lib/worktree/lock.js'
 import { startLockChild } from './fixtures/lock-child-runner.mjs'
 import { initFixtureRepo } from './git-fixture.mjs'
@@ -311,6 +311,19 @@ test('a recovery mutex with a parsed owner but no token is refused as unusable',
   )
   assert.equal(existsSync(recovery), true)
   assert.equal(existsSync(path), true)
+})
+
+test('a publish reports a mutex another recovery already took', () => {
+  const root = repository()
+  const common = gitCommonDir(root)
+  const path = lockPath(common, 'change', { change: 'demo' })
+  const recovery = `${path}.recover.d`
+  mkdirSync(recovery, { recursive: true })
+  writeFileSync(join(recovery, 'owner'), `${JSON.stringify({ schema: 1, token: 'other', pid: process.pid })}\n`)
+  assert.throws(() => publishRecovery(recovery, 'mine'), /another recovery holds .*pid \d+, token other/)
+  assert.equal(inspectRecovery(path).state, 'alive')
+  const leftovers = readdirSync(dirname(path)).filter((name) => name.includes('.pending-'))
+  assert.deepEqual(leftovers, [])
 })
 
 test('recovery surfaces a mutex creation failure', () => {
