@@ -8,8 +8,8 @@ The `flow-policy` spec already requires this: project membership is evaluated "a
 
 ## What Changes
 
-- Record the `openspec/` entry's identity (`mtimeMs`, `ino`) next to each positive cache entry, and compare it before trusting the entry; an entry whose directory is gone or no longer a directory is dropped.
-- Keep the positive probe to one `statSync` per assembly: the stat proves both that the entry is a directory and that it is the same directory the entry was recorded from, so the cache never grows a second probe chain on the hot path.
+- Drop the positive cache: `isOpenSpecProject` probes `<cwd>/openspec` on every assembly, so a removed, renamed or file-replaced root is reported as no root on the next call.
+- Keep the probe to one `statSync` per assembly: the stat answers both whether the entry exists and whether it is a directory, so no second probe chain is added to the hot path.
 - Treat a non-directory `openspec` entry as no root, matching the spec's "an `openspec/` root".
 - Cover the regression in `test/policy.test.mjs`: probe a project, delete its root (must turn false), recreate it (must turn true), and replace it with a same-named file (must stay false), plus the section text that follows the same transitions.
 
@@ -25,6 +25,6 @@ None. `flow-policy` already requires the membership test to reflect the current 
 
 ## Impact
 
-- `lib/policy.js`: `PROJECT_CACHE`, a new signature helper, and `isOpenSpecProject`.
+- `lib/policy.js`: `isOpenSpecProject`, which no longer keeps a cache. `POLICY_TEXT` is not touched.
 - `test/policy.test.mjs`: the invalidation, recreation, file-replacement and section-follow cases.
 - No public signature, payload, dependency, workflow, hook, coverage-baseline or `dist/` change. `isOpenSpecProject` keeps returning `false` for a non-string or empty directory.
