@@ -99,7 +99,7 @@ test('the pull request template requires exactly one active change', () => {
 })
 
 test('the templates list check:requirement-length among the self checks', () => {
-  for (const path of TEMPLATES) assert.match(readTemplate(path), /npm run check:requirement-length/)
+  for (const path of TEMPLATES) assert.match(readTemplate(path), /npm run check:requirement-length/, `${path} does not list npm run check:requirement-length`)
 })
 
 test('the pull request template still states the restricted paths', () => {
