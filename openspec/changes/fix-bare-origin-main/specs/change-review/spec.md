@@ -4,28 +4,28 @@
 
 ### Requirement: Apply review object is the committed git tree
 
-The apply review SHALL bind the git tree of the current `HEAD` commit. It SHALL require a git repository, a resolved commit and a working tree that is clean except for uncommitted paths under other `openspec/changes/**` directories. A project without git SHALL NOT offer apply review. Any other working-tree change after start SHALL invalidate the review, and a tree change SHALL invalidate it.
+A review entry whose profile object is `tree` SHALL bind the git tree of the current `HEAD` commit. It SHALL require a git repository, a resolved commit and a working tree that is clean except for uncommitted paths under other `openspec/changes/**` directories. A project without git SHALL NOT offer a tree entry. Any other working-tree change after start SHALL invalidate the review, and a tree change SHALL invalidate it.
 
 #### Scenario: Apply review starts on a clean commit
 
-- **WHEN** a change has a clean working tree and a commit
-- **THEN** the apply review records the commit and tree hashes
-- **AND** the base is the draft review's base commit, an explicit `base` passed to the round, or `git merge-base HEAD refs/remotes/origin/main`
+- **WHEN** a change has a clean working tree and a commit and a tree entry starts
+- **THEN** the entry records the commit and tree hashes
+- **AND** the base is the beforeApply entry's apply base commit, an explicit `base` passed to the round, or `git merge-base HEAD refs/remotes/origin/main`
 
 #### Scenario: Working tree is dirty
 
-- **WHEN** an apply review starts with uncommitted changes outside other `openspec/changes/**` directories
+- **WHEN** a tree entry starts with uncommitted changes outside other `openspec/changes/**` directories
 - **THEN** the start fails and asks for a commit
 
 #### Scenario: Another change's uncommitted artifacts are allowed
 
-- **WHEN** an apply review starts while only other `openspec/changes/**` directories have uncommitted files
+- **WHEN** a tree entry starts while only other `openspec/changes/**` directories have uncommitted files
 - **THEN** the start proceeds and records the tree
 
 #### Scenario: Project has no git
 
-- **WHEN** apply review is requested outside a git repository
-- **THEN** the start fails and reports that apply review is unavailable
+- **WHEN** a tree entry is requested outside a git repository
+- **THEN** the start fails and reports that the entry is unavailable
 
 #### Scenario: Tree changes after start
 
@@ -34,7 +34,7 @@ The apply review SHALL bind the git tree of the current `HEAD` commit. It SHALL 
 
 ### Requirement: Apply review brief names the base reference and its source
 
-The apply review brief SHALL name the base reference and identify its source as the seal commit recorded by the first `openspec_apply_next`, an explicit base passed to the round, or `git merge-base HEAD refs/remotes/origin/main`.
+The apply review brief SHALL name the base reference and identify its source as the seal commit recorded by the first `openspec_apply_next`, an explicit base passed to the round, `git merge-base HEAD refs/remotes/origin/main`, or the current fork after the branch took in newer main.
 
 #### Scenario: The base is the seal commit
 
@@ -60,16 +60,16 @@ The apply review brief SHALL name the base reference and identify its source as 
 
 ### Requirement: Standalone apply review has no draft baseline
 
-An apply review started with `baseline: "none"` SHALL NOT require a draft record, intent, plan-drift check or plan-change waiver. When the caller explicitly passes `baseline: "none"`, it SHALL require an explicit base and refuse a change that already has a draft record; the record SHALL store `none`. It SHALL reuse the apply contract. When the draft policy is disabled, an omitted baseline SHALL record `none` and keep the existing base fallback; otherwise the default keeps the draft gate.
+A tree entry started with `baseline: "none"` SHALL NOT require a `beforeApply` record, intent, plan-drift check or plan-change waiver. When the caller explicitly passes `baseline: "none"`, it SHALL require an explicit base and refuse a change that already has a `beforeApply` record; the record SHALL store `none`. When the `beforeApply` policy is disabled, an omitted baseline SHALL record `none` and keep the existing base fallback; otherwise the default keeps the draft gate.
 
 #### Scenario: A committed branch starts without a draft record
 
-- **WHEN** a change has no draft review record and a clean committed tree, and the caller starts an apply review with `baseline: "none"` and an explicit base
+- **WHEN** a change has no `beforeApply` record and a clean committed tree, and the caller starts a tree entry with `baseline: "none"` and an explicit base
 - **THEN** the round opens, records the commit, tree and base, and records `baseline: "none"`
 
 #### Scenario: The explicit base owns the diff scope
 
-- **WHEN** a no-draft apply review starts with a base commit
+- **WHEN** a no-draft tree entry starts with a base commit
 - **THEN** the brief names that base as the explicit source and the diff starts at its tree
 
 #### Scenario: No base is refused
@@ -79,30 +79,30 @@ An apply review started with `baseline: "none"` SHALL NOT require a draft record
 
 #### Scenario: A draft-disabled omitted baseline keeps the base fallback
 
-- **WHEN** the draft policy is disabled, the caller omits `baseline`, and no base is passed
+- **WHEN** the `beforeApply` entry is disabled, the caller omits `baseline`, and no base is passed
 - **THEN** the review opens and the base falls back to `git merge-base HEAD refs/remotes/origin/main`
 
 #### Scenario: An existing draft record refuses the no-draft baseline
 
-- **WHEN** a change already has a draft review record and the caller explicitly starts an apply review with `baseline: "none"`
-- **THEN** the call fails before writing a round and names the draft review and the plan-change waiver path
+- **WHEN** a change already has a `beforeApply` record and the caller explicitly starts a tree entry with `baseline: "none"`
+- **THEN** the call fails before writing a round and names that record and the plan-change waiver path
 
 #### Scenario: A draft-disabled policy records the none baseline
 
-- **WHEN** a change's policy disables the draft review and the caller starts an apply review with an omitted baseline
-- **THEN** the apply review opens and records `baseline: "none"`
+- **WHEN** a change's policy disables the `beforeApply` entry and the caller starts a tree entry with an omitted baseline
+- **THEN** the tree entry opens and records `baseline: "none"`
 
 #### Scenario: Plan drift checks are skipped
 
-- **WHEN** a no-draft apply review runs after the change artifacts were committed on the branch
+- **WHEN** a no-draft tree entry runs after the change artifacts were committed on the branch
 - **THEN** the review does not ask for a plan-change waiver and does not report draft drift
 
 #### Scenario: Readiness still requires a report
 
-- **WHEN** a no-draft apply review opens a round without a report
-- **THEN** the review is not ready and the next action is the report action for its mode
+- **WHEN** a no-draft tree entry opens a round without a report
+- **THEN** the entry is not ready and the next action is the report action for its mode
 
 #### Scenario: The default with an enabled draft policy still requires a draft
 
-- **WHEN** the draft policy is enabled and a caller starts an apply review without `baseline` for a change with no draft review record
+- **WHEN** the `beforeApply` policy is enabled and a caller starts a tree entry without `baseline` for a change with no draft review record
 - **THEN** the call fails with the existing draft requirement
