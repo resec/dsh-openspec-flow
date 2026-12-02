@@ -260,13 +260,18 @@ function assertLandingReady(root, change) {
   if (dirt.length > 0) throw new Error(`landing needs a clean main worktree:\n${dirt.join('\n')}`)
 }
 
-/** Refuse a new landing while local main carries commits origin/main does not. */
+/**
+ * Refuse a new landing while local main carries commits the remote main does not.
+ *
+ * The remote main is read through `refs/remotes/origin/main`: a local branch
+ * named `origin/main` would otherwise stand in for the fetched remote.
+ */
 function assertLocalMainNotAhead(root) {
   gitMaybe(root, ['fetch', 'origin', 'main'])
   const main = gitMaybe(root, ['rev-parse', 'main'])
-  const originMain = gitMaybe(root, ['rev-parse', 'origin/main'])
+  const originMain = gitMaybe(root, ['rev-parse', 'refs/remotes/origin/main'])
   if (main === undefined || originMain === undefined) return
-  const ahead = gitMaybe(root, ['rev-list', '--count', 'origin/main..main'])
+  const ahead = gitMaybe(root, ['rev-list', '--count', 'refs/remotes/origin/main..main'])
   if (ahead !== undefined && Number(ahead) > 0) {
     throw new Error(`local main leads origin/main by ${ahead} commit(s); run node scripts/push-landed.mjs --push (or --push --offline for a recorded offline land) before landing another pull request`)
   }
@@ -306,9 +311,14 @@ function evaluateLanding({ root, number, gh: ghRunner = gh, state = loadState(ro
   }
 }
 
-/** Whether the fetched main commit is an ancestor of the given revision. */
+/**
+ * Whether the fetched main commit is an ancestor of the given revision.
+ *
+ * The tracking ref is named in full so a same-named local branch cannot make a
+ * behind head look up to date.
+ */
 function headContainsMain(root, revision) {
-  const result = spawnSync('git', ['-C', root, 'merge-base', '--is-ancestor', 'origin/main', revision], { encoding: 'utf8' })
+  const result = spawnSync('git', ['-C', root, 'merge-base', '--is-ancestor', 'refs/remotes/origin/main', revision], { encoding: 'utf8' })
   return result.status === 0
 }
 
