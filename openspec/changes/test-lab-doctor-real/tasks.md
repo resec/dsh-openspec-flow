@@ -10,7 +10,7 @@
 ## 2. Stop injecting the result under test
 
 - [x] 2.1 Route the missing-cache, missing-browser, missing-pnpm and missing-CJK-font doctor cases through the real functions via `runDoctor`, and keep the `formatDoctor` assertions.
-- [x] 2.2 Rename the `browserPresent` case to the behavior the function implements and keep the function.
+- [x] 2.2 Check that `test/lab-web-helpers.test.mjs` already names the `browserPresent` case after the executable contract it asserts, renamed by the archived `fix-browser-present-assertion` change, and change no file there.
 - [x] 2.3 Replace the `profiles` tautology in `test/lab-env.test.mjs` with a real `createRun` containment check and the `experiments` tautology in `test/lab-discovery.test.mjs` with an exact traversal result.
 
 ## 3. Verify
