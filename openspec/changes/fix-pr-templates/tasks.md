@@ -13,4 +13,4 @@
 ## 3. Verify
 
 - [x] 3.1 Run `node --test test/templates.test.mjs` and confirm the old wording fails the test.
-- [x] 3.2 Run `npx openspec validate fix-pr-templates --strict`, `npm run openspec:check`, `npm run check:requirement-length`, `npm run layout:check`, `npm run check:skills` and `npm run verify -- --base refs/remotes/origin/main`; then `npm run check:pr` with these boxes checked.
+- [x] 3.2 Run `npx openspec validate fix-pr-templates --strict`, `npm run openspec:check`, `npm run check:requirement-length`, `npm run layout:check` and `npm run verify -- --base refs/remotes/origin/main`; then `npm run check:pr -- --base refs/remotes/origin/main` with these boxes checked.
