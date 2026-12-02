@@ -558,7 +558,7 @@ test('a preflight or argument failure leaves the recorded stamp untouched', asyn
 test('report mode does not pass without a usable baseline', async () => {
   const root = mkdtempSync(join(tmpdir(), 'coverage-report-baseline-'))
   try {
-    git(root, ['init', '-b', 'main'])
+    initFixtureRepo(root, ['-b', 'main'])
     git(root, ['config', 'user.email', 'test@example.com'])
     git(root, ['config', 'user.name', 'Test'])
     mkdirSync(join(root, 'lib'), { recursive: true })

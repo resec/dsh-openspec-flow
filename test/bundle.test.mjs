@@ -25,6 +25,7 @@ import {
   untrackedPaths,
   verifyTarball,
 } from '../lib/bundle.js'
+import { initFixtureRepo } from './git-fixture.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
@@ -125,8 +126,8 @@ function fixture() {
  */
 function commitFixture(root) {
   writeFileSync(join(root, '.gitignore'), '*.log\nlib/.DS_Store\n')
+  initFixtureRepo(root, ['-q'])
   const commands = [
-    ['init', '-q'],
     ['config', 'user.email', 'bundle@example.test'],
     ['config', 'user.name', 'Bundle Test'],
     ['add', '.gitignore', 'package.json', 'index.js', 'client.js', 'reviewer.js', 'cordis.patch.yml', 'icon.svg', 'lib/mod.js', 'skills/demo/SKILL.md', 'locale/en.json'],

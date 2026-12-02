@@ -17,6 +17,7 @@ import {
 } from '../lib/worktree/land.js'
 import { removeSealRef, sealRefName } from '../lib/worktree/seal.js'
 import { cleanupTempDirs, tempDir } from './temp.mjs'
+import { initFixtureRepo } from './git-fixture.mjs'
 
 test.after(cleanupFixtures)
 test.after(cleanupTempDirs)
@@ -187,8 +188,7 @@ test('land does not push to a remote', async () => {
   const { root, run, fake, state } = await readyLand()
   const bare = mkdtempSync(join(tmpdir(), 'dsh-land-remote-'))
   try {
-    const init = spawnSync('git', ['init', '--bare', '-q', bare], { encoding: 'utf8' })
-    assert.equal(init.status, 0, init.stderr)
+    initFixtureRepo(bare, ['--bare', '-q'])
     const before = run(['rev-parse', 'HEAD'])
     run(['remote', 'add', 'origin', bare])
     run(['push', '-q', '-u', 'origin', 'main'])
@@ -271,7 +271,7 @@ function removableCheckout(root) {
     ['-C', root, '-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args],
     { encoding: 'utf8' },
   )
-  git('init', '-q')
+  initFixtureRepo(root, ['-q'])
   git('commit', '--allow-empty', '-q', '-m', 'initial')
   const baseCommit = git('rev-parse', 'HEAD').stdout.trim()
   const branch = `openspec/apply/${CHANGE}`
