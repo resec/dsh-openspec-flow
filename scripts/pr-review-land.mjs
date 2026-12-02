@@ -459,11 +459,24 @@ function ownsLandingWorktree(root, entry) {
   return entry.worktree === landingWorktree(root, entry.number)
 }
 
+/** Delete the landing branch, tolerating a branch that is already gone. */
+function deleteLandingBranch(root, entry) {
+  const branch = String(entry.landingBranch ?? '')
+  if (branch === '') return
+  if (gitMaybe(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]) === undefined) return
+  try {
+    git(root, ['branch', '-D', branch])
+  } catch (error) {
+    const text = error instanceof Error ? error.message : String(error)
+    throw new Error(`failed to delete the landing branch ${branch}: ${text}`)
+  }
+}
+
 /** Remove a landing checkout and branch, leaving a shared watch checkout in place. */
 function removeLandingCheckout(root, entry) {
   const checkout = String(entry.worktree ?? '')
   if (ownsLandingWorktree(root, entry)) {
-    spawnSync('git', ['-C', root, 'worktree', 'remove', '--force', checkout], { encoding: 'utf8' })
+    if (existsSync(checkout)) spawnSync('git', ['-C', root, 'worktree', 'remove', '--force', checkout], { encoding: 'utf8' })
   } else if (existsSync(checkout)) {
     const status = gitMaybe(checkout, ['status', '--porcelain'])
     if (status === undefined) {
@@ -474,7 +487,7 @@ function removeLandingCheckout(root, entry) {
     }
     git(checkout, ['switch', '--detach'])
   }
-  spawnSync('git', ['-C', root, 'branch', '-D', entry.landingBranch], { encoding: 'utf8' })
+  deleteLandingBranch(root, entry)
 }
 
 /** Reject a second unfinished landing. */
@@ -1138,10 +1151,7 @@ export function stateLanding({ root = mainWorktree(), number, forget = false, ap
   if (entry === undefined) throw new Error(`PR #${n} has no landing state`)
   if (!apply) return { dryRun: true, entry }
   if (!TERMINAL_PHASES.has(entry.phase)) throw new Error(`PR #${n} is still ${entry.phase}; finish or abandon it first`)
-  if (ownsLandingWorktree(root, entry) && existsSync(entry.worktree)) {
-    spawnSync('git', ['-C', root, 'worktree', 'remove', '--force', entry.worktree], { encoding: 'utf8' })
-  }
-  spawnSync('git', ['-C', root, 'branch', '-D', entry.landingBranch], { encoding: 'utf8' })
+  removeLandingCheckout(root, entry)
   delete lands.lands[String(n)]
   saveLandings(root, lands)
   return { forgotten: n }

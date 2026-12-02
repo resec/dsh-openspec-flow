@@ -894,6 +894,28 @@ test('state --forget keeps a shared checkout an older landing recorded', () => {
   assert.deepEqual(stateLanding({ root, number: 12, forget: true, apply: true }), { forgotten: 12 })
   assert.equal(loadLandings(root).lands['12'], undefined)
   assert.equal(existsSync(worktree), true)
+  assert.equal(git(worktree, ['rev-parse', '--abbrev-ref', 'HEAD']), 'HEAD')
+  assert.equal(git(root, ['branch', '--list', 'pr-land/12']).trim(), '')
+  const prepared = prepareLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: JSON.parse(prJson(head)) }) })
+  assert.equal(prepared.worktree, join(resolvePaths(root).worktrees, 'pr-12-land'))
+  assert.equal(git(prepared.worktree, ['rev-parse', '--abbrev-ref', 'HEAD']), 'pr-land/12')
+})
+
+test('state --forget reports a landing branch that is checked out elsewhere', () => {
+  const { root, remote } = makeRepo()
+  const { head, worktree } = addPullRequest(root, remote)
+  mkdirSync(resolvePaths(root).worktrees, { recursive: true })
+  git(root, ['worktree', 'add', '--detach', worktree, head])
+  git(root, ['worktree', 'add', '-q', join(resolvePaths(root).worktrees, 'pr-13'), '-b', 'pr-land/12', head])
+  saveLandings(root, {
+    schemaVersion: 1,
+    lands: { 12: { number: 12, change: 'widget', prHead: head, landingBranch: 'pr-land/12', worktree, landingHead: head, phase: 'blocked', merged: false, mergedHead: null } },
+  })
+  assert.throws(
+    () => stateLanding({ root, number: 12, forget: true, apply: true }),
+    /failed to delete the landing branch pr-land\/12/,
+  )
+  assert.equal(loadLandings(root).lands['12'].number, 12)
 })
 
 test('finish removes a shared checkout only after the merge', () => {
