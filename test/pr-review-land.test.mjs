@@ -363,6 +363,41 @@ test('plan and prepare refuse a behind same-repository head without a landing en
   assert.equal(git(remote, ['rev-parse', 'refs/pull/12/head']), head)
 })
 
+test('a behind head is refused even when a local branch shares the remote name', () => {
+  const { root, remote } = makeRepo()
+  try {
+    const { head } = addPullRequest(root, remote)
+    writeFileSync(join(root, 'README.md'), 'main moved\n')
+    git(root, ['add', 'README.md'])
+    git(root, ['commit', '-qm', 'main moved'])
+    git(root, ['push', '-q', 'origin', 'main'])
+    // A local branch named `origin/main` sits at the head, so the short name
+    // would make the behind head look up to date.
+    git(root, ['branch', '-f', 'origin/main', head])
+    const fake = fakeGh({ pr: JSON.parse(prJson(head)) })
+    assert.throws(() => planLanding({ root, number: 12, gh: fake }), /behind origin\/main; run sync 12/)
+    assert.doesNotThrow(() => git(root, ['rev-parse', '--verify', 'refs/heads/origin/main']))
+  } finally {
+    cleanup(root, remote)
+  }
+})
+
+test('a local main lead is refused even when a local branch shares the remote name', () => {
+  const { root, remote } = makeRepo()
+  try {
+    const { head } = addPullRequest(root, remote)
+    writeFileSync(join(root, 'local-only.txt'), 'local\n')
+    git(root, ['add', 'local-only.txt'])
+    git(root, ['commit', '-qm', 'local main leads'])
+    // The shadow branch points at main, so the short name would report no lead.
+    git(root, ['branch', '-f', 'origin/main', 'main'])
+    const fake = fakeGh({ pr: JSON.parse(prJson(head)) })
+    assert.throws(() => planLanding({ root, number: 12, gh: fake }), /local main leads origin\/main/)
+  } finally {
+    cleanup(root, remote)
+  }
+})
+
 test('prepare names the author update for a behind fork head', () => {
   const { root, remote } = makeRepo()
   const { head } = addPullRequest(root, remote)
