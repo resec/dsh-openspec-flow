@@ -561,6 +561,43 @@ test('report verdicts follow the pass criteria threshold', () => {
   )
 })
 
+test('a blocked report with no finding names the next round', () => {
+  for (const kind of ['draft', 'apply']) {
+    for (const mode of ['self', 'reviewer']) {
+      const record = {
+        review: kind,
+        mode,
+        state: 'in-review',
+        objectHash: 'hash',
+        rounds: [{ round: 1, objectHash: 'hash', verdict: 'blocked', report: { path: 'report.json' } }],
+        findings: [],
+      }
+      const readiness = draftReadiness(record, 'hash', kind)
+      assert.equal(readiness.ready, false, `${kind} ${mode} is not ready`)
+      assert.equal(readiness.nextAction, `openspec_review action=resume review=${kind}`)
+      if (kind === 'apply') assert.match(readiness.reasons.join(' '), /verdict is blocked/)
+    }
+  }
+})
+
+test('a changes-requested round whose findings are all verified names the next round', () => {
+  const record = {
+    review: 'apply',
+    mode: 'reviewer',
+    state: 'in-review',
+    objectHash: 'hash',
+    rounds: [
+      { round: 1, objectHash: 'hash', verdict: 'changes-requested', report: { path: 'one.json' } },
+      { round: 2, objectHash: 'hash', verdict: 'changes-requested', report: { path: 'two.json' } },
+    ],
+    findings: [finding({ id: 'R1-01', status: 'verified', firstRound: 1, verifiedInRound: 2 })],
+  }
+  const readiness = draftReadiness(record, 'hash', 'apply')
+  assert.equal(readiness.ready, false)
+  assert.match(readiness.reasons.join(' '), /the latest report verdict is changes-requested/)
+  assert.equal(readiness.nextAction, 'openspec_review action=resume review=apply')
+})
+
 test('a blocking length result gates readiness and names resume', () => {
   const length = {
     limit: 500,
