@@ -231,7 +231,7 @@ The writer SHALL refuse a dirty working tree. Because the write runs inside the 
 
 ### Requirement: Coverage stamp fingerprint covers the verdict inputs
 
-The stamp's fingerprint SHALL be computed over `lib/`, `index.js`, `test/`, `package.json`, `package-lock.json`, `coverage.config.json`, `coverage.baseline.json`, `scripts/coverage.mjs`, `scripts/coverage-gate.mjs`, `scripts/coverage-stamp.mjs`, `scripts/run-tests.mjs`, `scripts/test-env.mjs` and `scripts/node-version.mjs`, read from the committed tree. A path that is absent SHALL make the fingerprint unverifiable rather than silently ignored.
+The stamp's fingerprint SHALL cover `lib/`, `test/`, `index.js`, `client.js`, `reviewer.js`, `package.json`, `package-lock.json`, `coverage.config.json`, `coverage.baseline.json`, and the gate, suite and pre-push scripts `coverage.mjs`, `coverage-gate.mjs`, `coverage-stamp.mjs`, `run-tests.mjs`, `test-env.mjs`, `node-version.mjs` and `check-pre-push.mjs` under `scripts/`, read from the committed tree. A missing path SHALL make the fingerprint unverifiable.
 
 #### Scenario: A path set is fingerprinted
 
@@ -257,6 +257,11 @@ The stamp's fingerprint SHALL be computed over `lib/`, `index.js`, `test/`, `pac
 #### Scenario: A test-environment change invalidates the stamp
 
 - **WHEN** only `scripts/test-env.mjs` differs from the stamped commit
+- **THEN** the fingerprint differs and the stamp is not reused
+
+#### Scenario: A module the suite loads invalidates the stamp
+
+- **WHEN** only `client.js`, `reviewer.js` or `scripts/check-pre-push.mjs` differs from the stamped commit
 - **THEN** the fingerprint differs and the stamp is not reused
 
 ### Requirement: Coverage stamp records the resolved comparison base
