@@ -20,6 +20,6 @@
 
 ## 4. Verify
 
-- [x] 4.1 Run `node --test test/check-pr-change.test.mjs test/contributor-docs.test.mjs`.
-- [x] 4.2 Run `openspec validate fix-check-pr-reads-head --strict` and `npm run openspec:check`.
-- [x] 4.3 Run `node scripts/check-pr-change.mjs --base origin/main` and `npm run verify` on Node 24, and record the test count and the coverage verdict.
+- [x] 4.1 Run `node --test test/check-pr-change.test.mjs test/contributor-docs.test.mjs`: 33 passed, 0 failed.
+- [x] 4.2 Run `openspec validate fix-check-pr-reads-head --strict` and `npm run openspec:check`: valid, 190 passed, 0 failed.
+- [x] 4.3 Run `node scripts/check-pr-change.mjs --base origin/main` (`change check: ok`) and `npm run verify` on Node 24: 1933 passed, 0 failed; plugin coverage line 98.81%, branch 93.86%, function 99.42%, no violation.
