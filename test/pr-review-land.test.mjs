@@ -250,6 +250,8 @@ test('landing documentation names the label, candidates, resume and recovery', (
   assert.match(doc, /action=wait/)
   assert.match(doc, /without disposing a finding/)
   assert.match(doc, /state --fail/)
+  assert.match(doc, /the landing `state --forget <n> --apply`/)
+  assert.doesNotMatch(doc, /state <n> --forget/)
   assert.match(doc, /`review-failed`/)
   assert.match(doc, /A `pushed` landing only waits for its cleanup/)
   assert.match(doc, /`finish` retries it without pushing again/)
