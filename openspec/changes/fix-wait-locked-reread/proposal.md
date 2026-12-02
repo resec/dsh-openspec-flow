@@ -6,7 +6,7 @@
 
 ## What Changes
 
-- Run the session write, the post-write record read and the current-hash recomputation in one `withReviewLock` critical section; a lock-contended write still warns and returns from an unlocked read.
+- Run the session write, the post-write record read and the current-hash recomputation in one `withReviewLock` critical section, so the hash comes from the same read as the record. A lock held by another writer still warns and falls back to the record the caller read before the lock; a record that vanished or cannot be written is refused instead of arming a wait against it.
 - Decide readiness from the recomputed hash (worktree `HEAD` tree for `tree` entries, re-hashed artifacts and intent for `directory` entries) instead of the recorded `objectHash`. The error text and the result shape stay unchanged.
 - Share that hash computation with `dispose` and `extend`, which already recompute it inline, so the three call sites cannot drift.
 - Add a `wait` test that edits `tasks.md` after the reviewer report and asserts a not-ready result naming the changed artifacts.
@@ -24,6 +24,6 @@ None. `change-review` already requires the post-write in-lock read ("The result 
 ## Impact
 
 - `lib/tools/review.js`: `wait` runs its write and read under one lock, and a `reviewObjectHash` helper replaces the two inline recomputations.
-- `test/review-wait.test.mjs`: one new case.
+- `test/review-wait.test.mjs`: two new cases — the changed-artifact wait, and a write that fails for a reason other than contention.
 - `docs/review.md`: the `wait` paragraph now says the read and the hash recomputation are lock-scoped.
 - No payload, record-schema, dependency, workflow, hook, coverage-baseline or `dist/` change; no `package.json` or `package-lock.json` change.
