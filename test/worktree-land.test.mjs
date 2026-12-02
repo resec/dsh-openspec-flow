@@ -261,11 +261,30 @@ test('remove is idempotent after land cleanup', async () => {
   assert.notEqual(readApplyState(root, null, CHANGE), undefined)
 })
 
+// A checkout remove can actually delete. An archived state whose recorded
+// checkout is gone counts as already cleaned up, so these two cases need a
+// registered worktree to reach the removal path at all.
+function removableCheckout(root) {
+  const worktree = join(root, '.cache', 'openspec-flow', 'worktrees', `local#${CHANGE}`)
+  const git = (...args) => spawnSync(
+    'git',
+    ['-C', root, '-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args],
+    { encoding: 'utf8' },
+  )
+  git('init', '-q')
+  git('commit', '--allow-empty', '-q', '-m', 'initial')
+  const baseCommit = git('rev-parse', 'HEAD').stdout.trim()
+  const branch = `openspec/apply/${CHANGE}`
+  assert.equal(git('branch', branch, baseCommit).status, 0)
+  const added = git('worktree', 'add', '-q', worktree, branch)
+  assert.equal(added.status, 0, added.stderr)
+  return { worktree, baseCommit }
+}
+
 test('remove without an OpenSpec root keeps absolute paths and carries no root', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-land-no-root-'))
   try {
-    spawnSync('git', ['-C', root, 'init', '-q'])
-    const worktree = join(root, '.cache', 'openspec-flow', 'worktrees', `local#${CHANGE}`)
+    const { worktree, baseCommit } = removableCheckout(root)
     writeApplyState(root, null, CHANGE, {
       schemaVersion: 1,
       change: CHANGE,
@@ -273,7 +292,7 @@ test('remove without an OpenSpec root keeps absolute paths and carries no root',
       mainRoot: root,
       worktree,
       branch: `openspec/apply/${CHANGE}`,
-      baseCommit: 'a'.repeat(40),
+      baseCommit,
       sealedCommit: null,
       status: 'archived',
       createdAt: '2026-01-01T00:00:00.000Z',
@@ -294,8 +313,7 @@ test('remove without an OpenSpec root keeps absolute paths and carries no root',
 test('a failing root resolution still removes the checkout', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-land-cli-failure-'))
   try {
-    spawnSync('git', ['-C', root, 'init', '-q'])
-    const worktree = join(root, '.cache', 'openspec-flow', 'worktrees', `local#${CHANGE}`)
+    const { worktree, baseCommit } = removableCheckout(root)
     writeApplyState(root, null, CHANGE, {
       schemaVersion: 1,
       change: CHANGE,
@@ -303,7 +321,7 @@ test('a failing root resolution still removes the checkout', async () => {
       mainRoot: root,
       worktree,
       branch: `openspec/apply/${CHANGE}`,
-      baseCommit: 'a'.repeat(40),
+      baseCommit,
       sealedCommit: null,
       status: 'archived',
       createdAt: '2026-01-01T00:00:00.000Z',
