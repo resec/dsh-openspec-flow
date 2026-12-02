@@ -927,6 +927,7 @@ test('finish removes a shared checkout only after the merge', () => {
   const mainHead = git(root, ['rev-parse', 'HEAD'])
   mkdirSync(resolvePaths(root).worktrees, { recursive: true })
   git(root, ['worktree', 'add', '--detach', worktree, head])
+  git(worktree, ['switch', '-C', 'pr-land/12', head])
   saveLandings(root, {
     schemaVersion: 1,
     lands: {
@@ -949,9 +950,11 @@ test('finish removes a shared checkout only after the merge', () => {
       },
     },
   })
+  assert.equal(git(root, ['rev-parse', '--verify', 'pr-land/12']), head)
   const manifest = finishLanding({ root, number: 12, apply: true })
   assert.equal(manifest.pushedHead, mainHead)
   assert.equal(existsSync(worktree), false)
+  assert.equal(git(root, ['branch', '--list', 'pr-land/12']).trim(), '')
   assert.equal(loadLandings(root).lands['12'], undefined)
 })
 
