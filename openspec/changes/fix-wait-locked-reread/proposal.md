@@ -24,6 +24,6 @@ None. `change-review` already requires the post-write in-lock read ("The result 
 ## Impact
 
 - `lib/tools/review.js`: `wait` runs its write and read under one lock, and a `reviewObjectHash` helper replaces the two inline recomputations.
-- `test/review-wait.test.mjs`: two new cases — the changed-artifact wait, and a write that fails for a reason other than contention.
+- `test/review-wait.test.mjs`: three new cases — the changed-artifact wait, the missing-intent fallback, and a write that fails for a reason other than lock contention.
 - `docs/review.md`: the `wait` paragraph now says the read and the hash recomputation are lock-scoped.
 - No payload, record-schema, dependency, workflow, hook, coverage-baseline or `dist/` change; no `package.json` or `package-lock.json` change.
