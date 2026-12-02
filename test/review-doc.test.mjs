@@ -562,6 +562,7 @@ test('the review document and README state the card lookup deduplication and bat
     '`byTurn`',
     '重复 turn 只保留首项',
     '只写一次 `card-delivery.json`',
+    '缓存项带 `.git` 的签名',
     '`clearGitRootCache()`',
   ]) {
     assert.ok(doc.includes(phrase), `the document states ${phrase}`)
