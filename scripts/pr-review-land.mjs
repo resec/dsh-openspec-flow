@@ -1110,10 +1110,12 @@ export function finishLanding({ root = mainWorktree(), number, apply = false, se
     finishedAt: new Date().toISOString(),
   }
   writeJson(join(landPaths(root).manifests, `pr-${n}-${entry.mergedHead}.json`), manifest)
-  if (ownsLandingWorktree(root, entry) && existsSync(entry.worktree)) {
-    git(root, ['worktree', 'remove', '--force', entry.worktree])
+  if (ownsLandingWorktree(root, entry)) {
+    if (existsSync(entry.worktree)) git(root, ['worktree', 'remove', '--force', entry.worktree])
+  } else if (existsSync(String(entry.worktree ?? ''))) {
+    git(entry.worktree, ['switch', '--detach'])
   }
-  spawnSync('git', ['-C', root, 'branch', '-D', entry.landingBranch], { encoding: 'utf8' })
+  deleteLandingBranch(root, entry)
   forgetPullRequest({ root, number: n, change: entry.change })
   delete lands.lands[String(n)]
   saveLandings(root, lands)
