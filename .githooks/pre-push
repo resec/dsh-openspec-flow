@@ -4,7 +4,8 @@
 # and requires every active change to be in progress; a push to another or a
 # mixed set of refs keeps the full check.
 # The coverage stamp may skip a repeat of the verification entrypoint when the
-# same committed inputs already passed it; COVERAGE_SKIP=1 skips only coverage.
+# same committed inputs already passed it; COVERAGE_SKIP=1 skips the whole
+# npm run verify run, tests and coverage alike, after validation.
 # The reusable DSH lab scenarios run in the remote lab CI job, not here; the
 # offline local path runs them before landing. Requires node on PATH; no
 # version manager is invoked.
