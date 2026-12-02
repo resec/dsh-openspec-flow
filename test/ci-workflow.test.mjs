@@ -194,7 +194,8 @@ test('the lab job installs pnpm, the font and Chromium before the doctor and the
     'npm run lab -- doctor',
     'npm run test:lab -- --mock-only',
   ]) {
-    assert.equal(ownerOf(command).job, 'lab', `${command} must run in the lab job and nowhere else`)
+    const owner = ownerOf(command)
+    assert.equal(owner.job, 'lab', `${command} must run in the lab job and nowhere else; found it in ${owner.job}#${String(owner.index)}`)
   }
   assertOrder('lab', [
     'pnpm/action-setup@v6',
