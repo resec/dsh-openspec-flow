@@ -57,7 +57,7 @@ apply 锁按实现域与 store 域区分：
 - store-backed change 仍获取 store 域的项目级 apply 锁，保证同一 store change 不会从两个项目同时 apply；store 锁比较 `implementationRoot`，第二个项目被拒绝。
 - 非 git 项目和关闭 `worktree.enabled` 的兼容路径继续使用项目级 apply 锁。
 - 项目级锁位置：git 域为 `<git dir>/openspec-flow/apply.lock.json`；非 git 域为 `<domain>/openspec/.review/apply.lock.json`。锁记录 `schemaVersion`、`change`、`store`、`changeRoot`、`implementationRoot`、`startedAt`。
-- change lock 的 owner 记录 `token`/`pid`；同一 pid 可凭 state 的 token 重入，死主的空闲锁可被 apply 重新获取。项目级锁在归档成功后释放本 change 的锁；归档失败保留。`changeRoot` 或 `implementationRoot` 已不存在的锁视为 stale。
+- change lock 的 owner 记录 `token`/`pid`；同一 pid 可凭 state 的 token 重入。死主的锁不会被 apply 重新获取：调用失败并给出 `openspec_apply_worktree action=recover`、scope 与 owner token，只有该动作会删除它。项目级锁在归档成功后释放本 change 的锁；归档失败保留。`changeRoot` 或 `implementationRoot` 已不存在的锁视为 stale。
 - 暂停的 change 需要用户删除拒绝信息中列出的锁文件才能释放；agent 必须先请求用户，不能自行删除。
 - 封存、apply review 与归档的干净树检查忽略其他 `openspec/changes/` 目录下的未提交规划文件；被评审 change 自身目录或 `openspec/changes/` 之外的未提交路径仍算脏。git worktree 封存例外：允许本变更目录与插件写入的 `openspec/.gitignore` 未提交。
 
