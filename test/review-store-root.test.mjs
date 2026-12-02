@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -150,4 +150,47 @@ test('git root resolution is cached per project root until cleared', () => {
   clearGitRootCache()
   assert.equal(gitCommonDir(root, run), '/tmp/common')
   assert.equal(calls, 3)
+})
+
+test('an unchanged .git keeps the cached git root', () => {
+  clearGitRootCache()
+  const root = repository()
+  let calls = 0
+  const run = (...args) => {
+    calls += 1
+    return spawnSync(...args)
+  }
+  const common = git(root, ['rev-parse', '--path-format=absolute', '--git-common-dir'])
+  const top = git(root, ['rev-parse', '--show-toplevel'])
+  assert.equal(gitCommonDir(root, run), common)
+  assert.equal(gitCommonDir(root, run), common)
+  assert.equal(calls, 1)
+  assert.equal(gitTopLevel(root, run), top)
+  assert.equal(gitTopLevel(root, run), top)
+  assert.equal(calls, 2)
+})
+
+test('a replaced .git resolves the new repository', () => {
+  clearGitRootCache()
+  const root = repository()
+  const before = gitCommonDir(root)
+  assert.equal(before, git(root, ['rev-parse', '--path-format=absolute', '--git-common-dir']))
+  assert.equal(gitTopLevel(root), git(root, ['rev-parse', '--show-toplevel']))
+
+  const other = repository()
+  const expected = git(other, ['rev-parse', '--path-format=absolute', '--git-common-dir'])
+  assert.notEqual(expected, before)
+
+  rmSync(join(root, '.git'), { recursive: true, force: true })
+  writeFileSync(join(root, '.git'), `gitdir: ${join(other, '.git')}\n`)
+
+  assert.equal(gitCommonDir(root), expected)
+
+  let calls = 0
+  const run = (...args) => {
+    calls += 1
+    return spawnSync(...args)
+  }
+  assert.equal(gitTopLevel(root, run), git(root, ['rev-parse', '--show-toplevel']))
+  assert.equal(calls, 1)
 })
