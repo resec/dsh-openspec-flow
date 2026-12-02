@@ -77,6 +77,7 @@ test('CONTRIBUTING.md states the coverage floors from coverage.config.json', () 
 test('CONTRIBUTING.md documents check:pr with a base commit', () => {
   assert.match(CONTRIBUTING, /npm run check:pr/)
   assert.match(CONTRIBUTING, /npm run check:pr -- --base origin\/main/)
+  assert.match(CONTRIBUTING, /read from the `--head` commit's tree, not from your working tree/u)
 })
 
 test('every npm run command in CONTRIBUTING.md exists in package.json', () => {
