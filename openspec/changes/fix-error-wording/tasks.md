@@ -7,7 +7,7 @@
 
 ## 2. Guard the wording
 
-- [x] 2.1 Drive the archive refusal and all four schema rejections in `test/descriptions.test.mjs` (the two create-time ones through the exported checks), then assert no `CLI` token, no bare `openspec <command>` and no change name tracked in `openspec/changes/archive/`; also assert the archive refusal names the land action, the full abandon call and the deployment dependency.
+- [x] 2.1 Drive the archive refusal, the missing-project-root rejection and all four schema rejections in `test/descriptions.test.mjs` (the create-time ones through the exported checks), then assert no `CLI` token, no bare `openspec <command>` and no change name tracked in `openspec/changes/archive/`; also assert the archive refusal names the land action, the full abandon call and the deployment dependency, and that the missing-root message states the fail-closed reason, names a reachable action and never sends the caller back to the status call.
 - [x] 2.2 Confirm the new test fails against the previous messages.
 
 ## 3. Verify
