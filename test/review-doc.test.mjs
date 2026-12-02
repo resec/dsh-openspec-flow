@@ -527,6 +527,8 @@ test('the review document and README state the requirement length gate', () => {
     '专门 change',
     '保留 header 和全部 scenario',
     'openspec_review action=resume review=draft',
+    '按 UTF-16 码元',
+    '一个 emoji',
   ]) {
     assert.ok(text.includes(phrase), `the document names ${phrase}`)
   }
