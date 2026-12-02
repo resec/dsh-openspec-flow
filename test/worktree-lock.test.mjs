@@ -273,6 +273,20 @@ test('a live recovery mutex still refuses recovery and is left in place', () => 
   assert.equal(existsSync(path), true)
 })
 
+test('a reclaim refuses a dead mutex whose token or pid moved after the observation', () => {
+  const root = repository()
+  const common = gitCommonDir(root)
+  const path = lockPath(common, 'change', { change: 'demo' })
+  const recovery = `${path}.recover.d`
+  mkdirSync(recovery, { recursive: true })
+  writeFileSync(join(recovery, 'owner'), `${JSON.stringify({ schema: 1, token: 'fresh', pid: 2147483647 })}\n`)
+  assert.equal(reclaimRecovery(recovery, { token: 'stale', pid: 2147483647 }), false)
+  assert.equal(inspectLock(recovery).owner.token, 'fresh')
+  assert.equal(reclaimRecovery(recovery, { token: 'fresh', pid: process.pid }), false)
+  assert.equal(inspectLock(recovery).owner.pid, 2147483647)
+  assert.equal(inspectLock(recovery).state, 'dead')
+})
+
 test('recovery publishes the mutex with its owner and ignores a staging leftover', () => {
   const root = repository()
   const common = gitCommonDir(root)
