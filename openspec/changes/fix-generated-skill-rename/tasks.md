@@ -6,7 +6,7 @@
 
 ## 2. Guard the filter
 
-- [x] 2.1 Add a temporary-git-repository fixture to `test/check-generated-skills.test.mjs` whose base commit holds a root `skills/openspec-propose/SKILL.md` and a generated `.dsh/skills/openspec-archive/SKILL.md`.
+- [x] 2.1 Add a temporary-git-repository fixture to `test/check-generated-skills.test.mjs` whose base commit holds a root `skills/openspec-propose/SKILL.md` and a generated `.dsh/skills/openspec-archive/SKILL.md`; create it with `initFixtureRepo` from `test/git-fixture.mjs`, so the `development-workflow` requirement that a fixture fail when `git init` writes to an inherited `GIT_DIR` still holds under `skip_specs: true`.
 - [x] 2.2 Assert that an added copy, a modified copy and `git mv skills/openspec-propose/SKILL.md .agents/skills/openspec-propose/SKILL.md` each exit 1 with the destination path named, and that a rename between root skills exits 0.
 - [x] 2.3 Confirm the rename case fails while the added and modified cases still pass when the filter is restored to `AM`.
 
