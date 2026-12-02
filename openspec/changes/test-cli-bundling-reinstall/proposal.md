@@ -8,7 +8,7 @@
 
 - Add five tests to `test/openspec.test.mjs`, one per failure path.
 - Each test copies `lib/openspec.js` and `package.json` into a temporary installation tree, builds the broken state there (no `node_modules`, a manifest without `bin`, a manifest that names another package, a `bin` with no file, a bin that prints prose), and asserts the message.
-- Assertions require `Reinstall the plugin` on the four reinstall paths, name the missing package, the missing `bin.openspec` field and the missing bin path, and require the fourth message to carry the exit code and the CLI output.
+- Assertions require `Reinstall the plugin` on the four reinstall paths, name the missing package, the missing `bin.openspec` entry, the unresolvable package root and the missing bin path, and require the version-call message to carry the exit code and the CLI output.
 
 ## Capabilities
 

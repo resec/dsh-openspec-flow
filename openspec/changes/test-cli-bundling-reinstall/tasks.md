@@ -15,7 +15,7 @@
 ## 3. Confirm the assertions bite
 
 - [x] 3.1 Replace `Reinstall` in the four messages and confirm the four tests fail; restore the file.
-- [x] 3.2 Replace `no JSON version report` and confirm the fourth test fails; restore the file.
+- [x] 3.2 Replace `no JSON version report` and confirm the version-call test fails; restore the file.
 
 ## 4. Verify
 
