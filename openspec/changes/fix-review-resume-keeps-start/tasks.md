@@ -14,4 +14,4 @@
 
 ## 3. Verify
 
-- [x] 3.1 Run `/tmp/b3/gates.sh fix-review-resume-keeps-start` on Node 24: strict validation, `npm run openspec:check`, the requirement length gate, the generated skills check, `check:pr` and `npm run verify`; every step exits 0.
+- [x] 3.1 On Node 24 run `openspec validate fix-review-resume-keeps-start --strict`, `npm run openspec:check`, `npm run check:requirement-length`, `npm run layout:check`, `npm run check:pr` and `npm run verify`; every step exits 0.
