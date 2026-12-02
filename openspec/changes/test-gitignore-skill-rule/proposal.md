@@ -2,7 +2,7 @@
 
 ## Why
 
-`contributor-workflow` requires the root `.gitignore` to ignore OpenSpec-generated skill directories matching `**/skills/openspec-*/`. No test read the root `.gitignore`, so deleting that line left the whole suite green: a generated skill copy could then enter a pull request unnoticed, and the only guard left was the CI path check on already-added files.
+`contributor-workflow` requires the root `.gitignore` to ignore OpenSpec-generated skill directories matching `**/skills/openspec-*/`. The existing test `the root and nested ignore rules cover review records` reads that file but only pins `openspec/.review/`, so no test asserted the generated-skill rule: deleting that line left the whole suite green, a generated skill copy could then enter a pull request unnoticed, and the only guard left was the CI path check on already-added files.
 
 ## What Changes
 
