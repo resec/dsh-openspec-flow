@@ -901,6 +901,7 @@ test('finish removes a shared checkout only after the merge', () => {
   const { head, worktree } = addPullRequest(root, remote)
   git(root, ['mv', 'openspec/changes/widget', 'openspec/changes/archive/2026-01-01-widget'])
   git(root, ['commit', '-qm', 'archive widget'])
+  git(root, ['push', '-q', 'origin', 'main'])
   const mainHead = git(root, ['rev-parse', 'HEAD'])
   mkdirSync(resolvePaths(root).worktrees, { recursive: true })
   git(root, ['worktree', 'add', '--detach', worktree, head])
