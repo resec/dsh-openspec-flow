@@ -436,10 +436,14 @@ function isBelowCache(target, root) {
  * browser cache this repository owns: a directory below the checkout's `.cache`,
  * such as the default `.cache/lab/pw-browsers`, or below the resolved shared
  * root, which carries the shared `browsers` bucket and any
- * `OPENSPEC_FLOW_SHARED_ROOT` override. The whole repository is never accepted:
- * a plugin-created apply worktree lives at
- * `<main>/.cache/openspec-flow/worktrees/<key>`, so allowing `<main>/.cache`
- * would accept that worktree's root, tracked files and `node_modules` too.
+ * `OPENSPEC_FLOW_SHARED_ROOT` override. The whole repository is never accepted,
+ * and neither is the plugin's own cache: a plugin-created apply worktree lives at
+ * `<main>/.cache/openspec-flow/worktrees/<key>`, so allowing the whole of
+ * `<main>/.cache` - which is what `root` is when bootstrap runs in the main
+ * checkout - would accept that worktree's root, tracked files and
+ * `node_modules` too. `.cache/openspec-flow` and the `worktrees` tree below it
+ * are therefore refused, while the shared browser bucket below the same
+ * directory stays accepted through the shared-root check.
  * `PLAYWRIGHT_BROWSERS_PATH` can name a cache shared with other projects or with
  * the host, and removing that would delete browsers this repository does not
  * own. Both the target and the accepted roots are canonicalized, so a symlinked
@@ -454,7 +458,10 @@ export function assertResettableBrowsersPath({ browsersPath, root, sharedRoot })
   const repository = canonicalPath(root)
   const cache = join(repository, CACHE_DIRECTORY)
   const shared = sharedRoot === undefined || sharedRoot === null ? undefined : canonicalPath(sharedRoot)
-  if (isBelowCache(target, repository)) return target
+  const pluginCache = join(cache, 'openspec-flow')
+  const pluginWorktrees = join(pluginCache, 'worktrees')
+  const checkout = target === pluginCache || target === pluginWorktrees || isBelow(target, pluginWorktrees)
+  if (isBelowCache(target, repository) && !checkout) return target
   if (shared !== undefined && isBelow(target, shared)) return target
   const relativePath = relative(repository, target)
   const outside = relativePath === '..' || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath)
@@ -462,7 +469,9 @@ export function assertResettableBrowsersPath({ browsersPath, root, sharedRoot })
     ? 'is the repository root itself'
     : outside
       ? `is outside the repository at ${repository} and the shared root`
-      : `is repository content but not a browser cache below ${cache}`
+      : checkout
+        ? 'holds the plugin apply worktrees rather than a browser cache'
+        : `is repository content but not a browser cache below ${cache}`
   const sharedNote = shared === undefined ? '' : ` or below the shared root ${shared}`
   throw new Error(
     `refusing to remove ${target}: --reset-browsers only removes a browser cache below ${cache}${sharedNote}, and ${target} ${where}. Remove that directory yourself, or run --reset-browsers with PLAYWRIGHT_BROWSERS_PATH unset to reset the repository's own browser bucket.`,
