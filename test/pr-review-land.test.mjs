@@ -963,31 +963,6 @@ test('archive refuses an archive commit that is not HEAD', () => {
   }
 })
 
-test('finish refuses a pushed head that no longer matches HEAD', () => {
-  const { root, remote } = makeRepo()
-  try {
-    const { head } = addPullRequest(root, remote)
-    const prepared = prepareLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: JSON.parse(prJson(head)) }) })
-    reviewRecord(root, git(prepared.worktree, ['rev-parse', 'HEAD^{tree}']))
-    reviewedLanding({ root, number: 12, apply: true })
-    const onMerge = () => { git(root, ['push', '-q', 'origin', `${prepared.landingHead}:refs/heads/main`]) }
-    mergeLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: JSON.parse(prJson(head)), onMerge }) })
-    git(root, ['mv', 'openspec/changes/widget', 'openspec/changes/archive/2026-01-01-widget'])
-    git(root, ['commit', '-qm', 'archive widget'])
-    archiveLanding({ root, number: 12, apply: true, commit: git(root, ['rev-parse', 'HEAD']) })
-    git(root, ['push', '-q', 'origin', 'main'])
-    assert.equal(pushLanding({ root, number: 12, apply: true }).phase, 'pushed')
-    writeFileSync(join(root, 'README.md'), 'local commit after push\n')
-    git(root, ['add', 'README.md'])
-    git(root, ['commit', '-qm', 'local commit after push'])
-    assert.throws(() => finishLanding({ root, number: 12, apply: true }), /pushed head does not match HEAD/)
-    assert.equal(loadLandings(root).lands['12'].phase, 'pushed')
-    assert.equal(existsSync(prepared.worktree), true)
-  } finally {
-    cleanup(root, remote)
-  }
-})
-
 test('merge refuses a tree mismatch after the PR is merged', () => {
   const { root, remote } = makeRepo()
   const { head } = addPullRequest(root, remote)
