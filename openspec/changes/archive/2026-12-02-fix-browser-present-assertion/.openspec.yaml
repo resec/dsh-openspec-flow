@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-02
+skip_specs: true
+goal: Make the browserPresent helper, its doc comment and its test agree that
+  only a Playwright browser root holding a Chromium executable counts as
+  installed, so an empty bucket is never mistaken for a browser.

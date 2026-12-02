@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
@@ -67,13 +67,27 @@ test('send, openSession and screenshot drive the page', async () => {
   assert.ok(calls.includes('screenshot:shot.png'))
 })
 
-test('browserPresent is false for an empty directory', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'dsh-lab-browser-'))
+test('browserPresent is true only when a Chromium executable is installed', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-lab-browser-'))
+  const executable = process.platform === 'win32' ? 'chrome-headless-shell.exe' : 'chrome-headless-shell'
   try {
-    assert.equal(browserPresent(directory), true)
-    rmSync(directory, { recursive: true, force: true })
-    assert.equal(browserPresent(directory), false)
+    // An empty bucket is not an install.
+    assert.equal(browserPresent(root), false)
+    // Dependencies alone are not a browser.
+    mkdirSync(join(root, 'node_modules', 'playwright'), { recursive: true })
+    writeFileSync(join(root, 'node_modules', 'playwright', 'index.js'), '')
+    assert.equal(browserPresent(root), false)
+    // An install-shaped directory without an executable is still not a browser.
+    mkdirSync(join(root, 'chromium_headless_shell-1140', 'chrome-headless-shell-nested'), { recursive: true })
+    assert.equal(browserPresent(root), false)
+    // The Playwright layout with the executable counts.
+    const install = join(root, 'chromium_headless_shell-1140', 'chrome-headless-shell-nested')
+    writeFileSync(join(install, executable), '')
+    assert.equal(browserPresent(root), true)
+    // A removed root is not an install either.
+    rmSync(root, { recursive: true, force: true })
+    assert.equal(browserPresent(root), false)
   } finally {
-    rmSync(directory, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true })
   }
 })
