@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-02
+skip_specs: true
+goal: Prove with a real change that an unchecked task blocks archive, and that
+  the same path archives once the task is checked.
