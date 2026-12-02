@@ -13,7 +13,7 @@ The script SHALL use the repository's `origin` remote. Before deciding, it SHALL
 
 #### Scenario: Remote is behind
 
-- **WHEN** the fetched remote main is an ancestor of `HEAD`
+- **WHEN** the fetched remote main is an ancestor of `HEAD` and every new commit passes the landed-range requirement
 - **THEN** an explicit `--push` pushes `HEAD` to the remote main
 
 #### Scenario: Remote is ahead
