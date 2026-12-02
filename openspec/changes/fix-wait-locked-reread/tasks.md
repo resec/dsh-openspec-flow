@@ -20,5 +20,5 @@
 ## 4. Verify
 
 - [x] 4.1 Run `node --test test/review-wait.test.mjs` (46 pass).
-- [x] 4.2 Run the instrumented suite on Node 24 after the implementation commit: 1954 tests, 1952 pass, 2 pre-existing `test/pr-review-watch.test.mjs` start-time failures that also fail on `origin/main` here; coverage plugin line 98.72%, branch 93.91%, function 99.42%, new code 100%/100%/100%, no violations.
-- [x] 4.3 Run `/tmp/b3/gates.sh fix-wait-locked-reread`: strict validation, `openspec:check`, requirement length, generated skills and `check:pr` pass; `verify` reports only the two pre-existing start-time failures.
+- [x] 4.2 Run the instrumented suite on Node 24 after the implementation commit: 1972 tests, all pass; coverage plugin line 98.80%, branch 93.97%, function 99.42%, new code 100%/92.31%/100%, no violations.
+- [x] 4.3 Run `npx openspec validate --all --strict`, `npm run openspec:check`, `npm run check:requirement-length`, `npm run layout:check` and `npm run check:pr`: all pass, and `verify` reports 1972 passing tests with no failure.
