@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
+import { initFixtureRepo } from './git-fixture.mjs'
 import {
   classifyGeneratedSkill,
   hasGeneratedFrontmatter,
@@ -131,7 +132,7 @@ function makeRepo(t) {
     return undefined
   }
   const root = mkdtempSync(join(tmpdir(), 'dsh-generated-skills-'))
-  gitRun(root, ['init', '-q', '-b', 'main'])
+  initFixtureRepo(root, ['-q', '-b', 'main'])
   gitRun(root, ['config', 'user.email', 'test@example.test'])
   gitRun(root, ['config', 'user.name', 'Test'])
   writeFileAt(root, 'skills/openspec-propose/SKILL.md', ROOT_SKILL)
