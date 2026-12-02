@@ -18,5 +18,5 @@
 
 ## 4. Verify
 
-- [x] 4.1 Run `node --test test/pr-review-land.test.mjs` (84 pass).
+- [x] 4.1 Run `node --test test/pr-review-land.test.mjs` (88 pass).
 - [x] 4.2 Run `openspec validate fix-landing-review-failed-recovery --strict`, `npm run openspec:check`, `node scripts/check-requirement-length.mjs`, `node scripts/check-pr-change.mjs --base a30f58f` and `npm run verify`.
