@@ -261,11 +261,30 @@ test('remove is idempotent after land cleanup', async () => {
   assert.notEqual(readApplyState(root, null, CHANGE), undefined)
 })
 
+// A checkout remove can actually delete. An archived state whose recorded
+// checkout is gone counts as already cleaned up, so these two cases need a
+// registered worktree to reach the removal path at all.
+function removableCheckout(root) {
+  const worktree = join(root, '.cache', 'openspec-flow', 'worktrees', `local#${CHANGE}`)
+  const git = (...args) => spawnSync(
+    'git',
+    ['-C', root, '-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args],
+    { encoding: 'utf8' },
+  )
+  git('init', '-q')
+  git('commit', '--allow-empty', '-q', '-m', 'initial')
+  const baseCommit = git('rev-parse', 'HEAD').stdout.trim()
+  const branch = `openspec/apply/${CHANGE}`
+  assert.equal(git('branch', branch, baseCommit).status, 0)
+  const added = git('worktree', 'add', '-q', worktree, branch)
+  assert.equal(added.status, 0, added.stderr)
+  return { worktree, baseCommit }
+}
+
 test('remove without an OpenSpec root keeps absolute paths and carries no root', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-land-no-root-'))
   try {
-    spawnSync('git', ['-C', root, 'init', '-q'])
-    const worktree = join(root, '.cache', 'openspec-flow', 'worktrees', `local#${CHANGE}`)
+    const { worktree, baseCommit } = removableCheckout(root)
     writeApplyState(root, null, CHANGE, {
       schemaVersion: 1,
       change: CHANGE,
@@ -273,7 +292,7 @@ test('remove without an OpenSpec root keeps absolute paths and carries no root',
       mainRoot: root,
       worktree,
       branch: `openspec/apply/${CHANGE}`,
-      baseCommit: 'a'.repeat(40),
+      baseCommit,
       sealedCommit: null,
       status: 'archived',
       createdAt: '2026-01-01T00:00:00.000Z',
@@ -294,8 +313,7 @@ test('remove without an OpenSpec root keeps absolute paths and carries no root',
 test('a failing root resolution still removes the checkout', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-land-cli-failure-'))
   try {
-    spawnSync('git', ['-C', root, 'init', '-q'])
-    const worktree = join(root, '.cache', 'openspec-flow', 'worktrees', `local#${CHANGE}`)
+    const { worktree, baseCommit } = removableCheckout(root)
     writeApplyState(root, null, CHANGE, {
       schemaVersion: 1,
       change: CHANGE,
@@ -303,7 +321,7 @@ test('a failing root resolution still removes the checkout', async () => {
       mainRoot: root,
       worktree,
       branch: `openspec/apply/${CHANGE}`,
-      baseCommit: 'a'.repeat(40),
+      baseCommit,
       sealedCommit: null,
       status: 'archived',
       createdAt: '2026-01-01T00:00:00.000Z',
@@ -369,6 +387,91 @@ test("remove proceeds while this process holds another change's lock", async () 
   }))
   assert.equal(removed.removed, false)
   assert.equal(removed.branch, state.branch)
+})
+
+test('remove keeps an archived state when no cleanup recorded the removed checkout', async () => {
+  const { root, run, fake, state } = await readyLand()
+  await call(fake, 'openspec_apply_worktree', { action: 'land', change: CHANGE, approvedBy: 'user' })
+  const archived = readApplyState(root, null, CHANGE)
+  delete archived.cleanup
+  writeApplyState(root, null, CHANGE, archived)
+  rmSync(state.worktree, { recursive: true, force: true })
+  run(['update-ref', sealRefName(null, CHANGE), 'HEAD'])
+  fake.ctx.workingDirectory.set({ id: 'review-test' }, root)
+  const removed = await call(fake, 'openspec_apply_worktree', { action: 'remove', change: CHANGE })
+  assert.equal(removed.removed, false)
+  assert.equal(existsSync(state.worktree), false)
+  assert.equal(readApplyState(root, null, CHANGE).status, 'archived')
+  assert.equal(readApplyState(root, null, CHANGE).cleanup, undefined)
+  assert.equal(run(['rev-parse', sealRefName(null, CHANGE)]), run(['rev-parse', 'HEAD']))
+})
+
+test('remove deletes an archived checkout that still exists and keeps the branch', async () => {
+  const { root, run, fake, state } = await readyLand()
+  await call(fake, 'openspec_apply_worktree', { action: 'land', change: CHANGE, approvedBy: 'user' })
+  const archived = readApplyState(root, null, CHANGE)
+  delete archived.cleanup
+  writeApplyState(root, null, CHANGE, archived)
+  run(['branch', state.branch, archived.baseCommit])
+  run(['worktree', 'add', state.worktree, state.branch])
+  run(['update-ref', sealRefName(null, CHANGE), archived.baseCommit])
+  const branchHead = run(['rev-parse', `refs/heads/${state.branch}`])
+  fake.ctx.workingDirectory.set({ id: 'review-test' }, root)
+  const removed = await call(fake, 'openspec_apply_worktree', { action: 'remove', change: CHANGE })
+  assert.equal(removed.removed, true)
+  assert.equal(existsSync(state.worktree), false)
+  assert.equal(readApplyState(root, null, CHANGE), undefined)
+  assert.equal(run(['rev-parse', `refs/heads/${state.branch}`]), branchHead)
+  assert.notEqual(spawnSync('git', ['-C', root, 'rev-parse', '--verify', '--quiet', sealRefName(null, CHANGE)]).status, 0)
+})
+
+test('remove keeps the state and the checkout when the archived branch is gone', async () => {
+  const { root, run, fake, state } = await readyLand()
+  await call(fake, 'openspec_apply_worktree', { action: 'land', change: CHANGE, approvedBy: 'user' })
+  const archived = readApplyState(root, null, CHANGE)
+  delete archived.cleanup
+  writeApplyState(root, null, CHANGE, archived)
+  run(['branch', state.branch, archived.baseCommit])
+  run(['worktree', 'add', state.worktree, state.branch])
+  run(['update-ref', sealRefName(null, CHANGE), archived.baseCommit])
+  run(['update-ref', '-d', `refs/heads/${state.branch}`])
+  fake.ctx.workingDirectory.set({ id: 'review-test' }, root)
+  const removed = await call(fake, 'openspec_apply_worktree', { action: 'remove', change: CHANGE })
+  assert.equal(removed.removed, false)
+  assert.equal(existsSync(state.worktree), true)
+  assert.equal(readApplyState(root, null, CHANGE).status, 'archived')
+  const view = await call(fake, 'openspec_inspect', { action: 'worktree', change: CHANGE })
+  assert.equal(view.status, 'repair-required')
+  assert.equal(view.repair.action, 'cleanup')
+})
+
+test('remove keeps the state and the cleanup record when worktreeRemoved is false', async () => {
+  const { root, fake, state } = await readyLand()
+  await call(fake, 'openspec_apply_worktree', { action: 'land', change: CHANGE, approvedBy: 'user' })
+  const archived = readApplyState(root, null, CHANGE)
+  writeApplyState(root, null, CHANGE, { ...archived, cleanup: { worktreeRemoved: false, branchRemoved: false } })
+  rmSync(state.worktree, { recursive: true, force: true })
+  fake.ctx.workingDirectory.set({ id: 'review-test' }, root)
+  const removed = await call(fake, 'openspec_apply_worktree', { action: 'remove', change: CHANGE })
+  assert.equal(removed.removed, false)
+  const kept = readApplyState(root, null, CHANGE)
+  assert.equal(kept.status, 'archived')
+  assert.deepEqual(kept.cleanup, { worktreeRemoved: false, branchRemoved: false })
+})
+
+test('remove keeps the state when worktreeRemoved is true and branchRemoved is false', async () => {
+  const { root, run, fake, state } = await readyLand()
+  await call(fake, 'openspec_apply_worktree', { action: 'land', change: CHANGE, approvedBy: 'user' })
+  const archived = readApplyState(root, null, CHANGE)
+  writeApplyState(root, null, CHANGE, { ...archived, cleanup: { worktreeRemoved: true, branchRemoved: false } })
+  run(['branch', state.branch, 'HEAD'])
+  fake.ctx.workingDirectory.set({ id: 'review-test' }, root)
+  const removed = await call(fake, 'openspec_apply_worktree', { action: 'remove', change: CHANGE })
+  assert.equal(removed.removed, false)
+  const kept = readApplyState(root, null, CHANGE)
+  assert.equal(kept.status, 'archived')
+  assert.deepEqual(kept.cleanup, { worktreeRemoved: true, branchRemoved: false })
+  assert.equal(run(['rev-parse', `refs/heads/${state.branch}`]), run(['rev-parse', 'HEAD']))
 })
 
 test('land works when apply review is disabled', async () => {
