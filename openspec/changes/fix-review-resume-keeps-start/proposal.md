@@ -19,7 +19,7 @@ None.
 
 ### Modified Capabilities
 
-None. `change-review` already requires `resume` to reuse an unreported round whose object is unchanged (`Resume continues a recorded review`), forbids waking the reviewer again for it (`Each review round wakes the reviewer`), ties the deadline to that round's `waitMinutes` (`The wait deadline wakes the changer`) and makes `extend` with `approvedBy: "user"` the action that changes the wait limit (`Extend changes the wait limit`). Reusing a round therefore keeps its start; only the implementation did not, so this change sets `skip_specs: true`.
+None. `change-review` already requires `resume` to reuse an unreported round whose object is unchanged (`Resume refreshes an unreported or blocked draft attempt`, scenario `An unreported round is reused`), forbids waking the reviewer again for it (`Each review round wakes the reviewer`), ties the deadline to that round's `waitMinutes` (`The wait deadline wakes the changer`) and makes `extend` with `approvedBy: "user"` the action that changes the wait limit (`Extend changes the wait limit`). Reusing a round therefore keeps its start; only the implementation did not, so this change sets `skip_specs: true`.
 
 ## Impact
 
