@@ -1570,7 +1570,7 @@ test('candidates reports a label-removed review-failed landing and its recovery 
   const { root, remote } = makeRepo()
   const { head } = addPullRequest(root, remote)
   const paths = resolvePaths(root)
-  const worktree = join(paths.worktrees, 'pr-12')
+  const worktree = join(paths.worktrees, 'pr-12-land')
   mkdirSync(paths.worktrees, { recursive: true })
   git(root, ['worktree', 'add', '--detach', worktree, head])
   saveLandings(root, {
