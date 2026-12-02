@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -134,6 +134,34 @@ test('a directory is re-probed while it is not an OpenSpec project', (t) => {
   assert.equal(isOpenSpecProject(f.plain), true)
 })
 
+test('a cached project is re-checked against the filesystem', (t) => {
+  const f = fixture()
+  t.after(() => f.dispose())
+  assert.equal(isOpenSpecProject(f.project), true)
+  assert.equal(isOpenSpecProject(f.project), true)
+  rmSync(join(f.project, 'openspec'), { recursive: true, force: true })
+  assert.equal(isOpenSpecProject(f.project), false)
+})
+
+test('a recreated root turns the directory into a project again', (t) => {
+  const f = fixture()
+  t.after(() => f.dispose())
+  assert.equal(isOpenSpecProject(f.project), true)
+  rmSync(join(f.project, 'openspec'), { recursive: true, force: true })
+  assert.equal(isOpenSpecProject(f.project), false)
+  mkdirSync(join(f.project, 'openspec'))
+  assert.equal(isOpenSpecProject(f.project), true)
+})
+
+test('a file named openspec is not a root', (t) => {
+  const f = fixture()
+  t.after(() => f.dispose())
+  assert.equal(isOpenSpecProject(f.project), true)
+  rmSync(join(f.project, 'openspec'), { recursive: true, force: true })
+  writeFileSync(join(f.project, 'openspec'), '')
+  assert.equal(isOpenSpecProject(f.project), false)
+})
+
 test('the rule appears when the working directory gains an OpenSpec root', (t) => {
   const f = fixture()
   t.after(() => f.dispose())
@@ -144,6 +172,21 @@ test('the rule appears when the working directory gains an OpenSpec root', (t) =
 
   assert.equal(sections[0].text(), '')
   mkdirSync(join(f.plain, 'openspec'))
+  assert.equal(sections[0].text(), POLICY_TEXT)
+})
+
+test('the rule leaves when the working directory loses its OpenSpec root', (t) => {
+  const f = fixture()
+  t.after(() => f.dispose())
+  const fake = createFakeContext({ cwd: f.plain })
+  registerPolicy(fake.ctx)
+  const { agent, sections } = fake.createAgent({ directory: f.project })
+  fake.emit('agent/created', { agent })
+
+  assert.equal(sections[0].text(), POLICY_TEXT)
+  rmSync(join(f.project, 'openspec'), { recursive: true, force: true })
+  assert.equal(sections[0].text(), '')
+  mkdirSync(join(f.project, 'openspec'))
   assert.equal(sections[0].text(), POLICY_TEXT)
 })
 
