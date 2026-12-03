@@ -52,3 +52,27 @@ A next action naming `openspec_review` with `start`, `resume`, `dispose` or a fi
 
 - **WHEN** `status` reads a change whose review record is abandoned while a finding is open
 - **THEN** `nextAction` is `openspec_new_change`, not `openspec_review action=dispose`
+
+## ADDED Requirements
+
+### Requirement: An abandoned record's next action overrides the attempt state
+
+Every next action for an abandoned record SHALL name `openspec_new_change`, overriding the entry action another requirement names for a blocked attempt, an unreported attempt or an open finding, for either review kind.
+
+#### Scenario: A blocked attempt yields a new change
+
+- **WHEN** the record is abandoned and its latest attempt carries a blocked report
+- **THEN** `nextAction` is `openspec_new_change`
+- **AND** it does not name `resume`, `dispose` or `wait`
+
+#### Scenario: An unreported attempt yields a new change
+
+- **WHEN** the record is abandoned and its latest attempt carries no report
+- **THEN** `nextAction` is `openspec_new_change`
+- **AND** it does not name `wait` or `self-report`
+
+#### Scenario: An open finding yields a new change
+
+- **WHEN** the record is abandoned and its latest report carries a finding that is still open
+- **THEN** `nextAction` is `openspec_new_change`
+- **AND** it does not name `dispose`
