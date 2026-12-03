@@ -241,7 +241,10 @@ Run the PR review watch for this repository in this fixed session:
    landing lock. candidates is a read-only pre-acquire step: it takes no
    --session or --token and refuses while any lock is held. Choose the first
    candidate.
-5. When the landing state holds a `pushed` entry, acquire its landing lock and
+5. When the preflight's `terminal` list names a pull request, report that
+   phase and stop: tree-mismatch, failed and blocked need a human decision, so
+   do not prepare or merge again. When the landing state holds a `pushed` entry,
+   acquire its landing lock and
    run node scripts/pr-review-land.mjs finish <n> --apply
    --session <scheduled-session>; a cleanup that failed earlier is retried
    there without pushing again, and the entry leaves the state only through
@@ -253,9 +256,7 @@ Run the PR review watch for this repository in this fixed session:
    pass --session <scheduled-session> to every pr-review-land.mjs landing
    command, including plan. finish releases the lock; when the run stops
    without finish, run node scripts/pr-review-lock.mjs release
-   --session <scheduled-session> --token <token>. When the recorded phase is
-   tree-mismatch, failed or blocked, report it and stop: those phases need a
-   human decision, so do not prepare or merge again. Otherwise resume one
+   --session <scheduled-session> --token <token>. Otherwise resume one
    phase of an unfinished contributor landing, then stop:
    - prepared: read the apply record with
      openspec_review action=status review=pr change=<change>

@@ -495,7 +495,15 @@ export function readLandingLock(root = process.cwd(), now = Date.now()) {
 }
 
 /** List open landing phases from the landing state. */
-function openLandings(root) {
+const OPEN_LANDING_PHASES = new Set([
+  'prepared', 'review-failed', 'reviewed', 'archive-pending', 'archive-failed', 'archived', 'push-pending', 'pushed',
+])
+
+/** Phases a run must not resume; they need a human decision. */
+const TERMINAL_FAILURE_PHASES = new Set(['tree-mismatch', 'failed', 'blocked'])
+
+/** Read every recorded landing, newest state included. */
+function readLandings(root) {
   const file = join(resolvePaths(root).cache, 'landings.json')
   let value
   try {
@@ -504,10 +512,18 @@ function openLandings(root) {
     return []
   }
   if (value === null || typeof value !== 'object' || value.lands === null || typeof value.lands !== 'object') return []
-  const open = new Set(['prepared', 'review-failed', 'reviewed', 'archive-pending', 'archive-failed', 'archived', 'push-pending', 'pushed'])
   return Object.entries(value.lands)
-    .filter(([, entry]) => open.has(entry?.phase))
-    .map(([number, entry]) => ({ number: Number(number), phase: entry.phase, mode: entry.mode ?? null }))
+    .map(([number, entry]) => ({ number: Number(number), phase: entry?.phase, mode: entry?.mode ?? null }))
+}
+
+/** Landings a run may still advance. */
+function openLandings(root) {
+  return readLandings(root).filter((entry) => OPEN_LANDING_PHASES.has(entry.phase))
+}
+
+/** Landings a run must report and leave alone. */
+function terminalLandings(root) {
+  return readLandings(root).filter((entry) => TERMINAL_FAILURE_PHASES.has(entry.phase))
 }
 
 /**
@@ -547,6 +563,7 @@ export function preflight({
     : Number(git(root, ['rev-list', '--count', 'main..origin/main']) ?? '0')
   const lock = readLandingLock(root)
   const landings = openLandings(root)
+  const terminal = terminalLandings(root)
   let reason = null
   if (!online) reason = 'github-unreachable'
   else if (!fetched || originMain === undefined) reason = 'origin-unreachable'
@@ -562,6 +579,7 @@ export function preflight({
     localMain: { main: main ?? null, originMain: originMain ?? null, ahead, behind },
     lock,
     landings,
+    terminal,
     paths: { localState: paths.localState, landingLock: paths.landingLock },
   }
 }
