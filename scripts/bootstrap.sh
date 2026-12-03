@@ -127,16 +127,28 @@ node_version() {
   "$1" --version 2>/dev/null || true
 }
 
-# True for a 24.x runtime at or above 24.9.0. The Node preflight in
-# bootstrap.mjs enforces the exact engines.node range.
+# Whether the candidate runtime meets the primary major and engines.node range
+# declared in package.json. bootstrap-lib.mjs owns that comparison so this shell
+# and the bootstrap.mjs preflight cannot drift; the candidate runs the check.
+# Status 1 means this candidate misses the requirement, and status 3 means the
+# candidate's own version string is unusable (an RC or nightly install under a
+# version manager); both are candidate misses, so the caller tries the next one.
+# Any other status means the requirement itself could not be evaluated (unusable
+# engines.node or coverage.config.json), which no candidate can fix: the probe's
+# own diagnostic is surfaced and bootstrap stops with that status instead of
+# downloading the pinned tarball only to fail in the preflight.
 qualifies() {
-  version=${1#v}
-  major=${version%%.*}
-  rest=${version#*.}
-  minor=${rest%%.*}
-  [ "$major" = 24 ] || return 1
-  [ "$minor" -ge 9 ] || return 1
-  return 0
+  qualifies_stderr=$("$1" "$ROOT/scripts/bootstrap-lib.mjs" qualifies "$2" 2>&1 >/dev/null)
+  qualifies_status=$?
+  case "$qualifies_status" in
+    0) return 0 ;;
+    1 | 3) return 1 ;;
+    *)
+      echo "bootstrap: cannot evaluate package.json engines.node" >&2
+      [ -z "$qualifies_stderr" ] || printf '%s\n' "$qualifies_stderr" >&2
+      exit "$qualifies_status"
+      ;;
+  esac
 }
 
 version_gt() {
@@ -157,7 +169,7 @@ consider() {
   [ -x "$candidate" ] || return 0
   version=$(node_version "$candidate")
   [ -n "$version" ] || return 0
-  qualifies "$version" || return 0
+  qualifies "$candidate" "$version" || return 0
   if [ -z "$BEST_VERSION" ] || version_gt "$version" "$BEST_VERSION"; then
     BEST_PATH=$candidate
     BEST_VERSION=$version
