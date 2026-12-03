@@ -2,7 +2,7 @@
 
 ### Requirement: Shared parameter descriptions stay uniform and short
 
-A parameter that keeps the same meaning across tools SHALL use one identical description on every tool. It SHALL state only what the value is, in at most one short sentence; when and how to pass it belongs in the skill, not the JSON Schema. The `store` parameter SHALL read `Registered store id.` and `change` `Change name.` on every tool that accepts them. Parameters with a per-tool meaning or enum keep a per-tool description: `action`, `scope`, `name`, `reason` and `approvedBy`.
+A parameter that keeps the same meaning across tools SHALL use one identical description on every tool. It SHALL state only what the value is, in at most one short sentence; when and how to pass it belongs in the skill, not the JSON Schema. The `store` parameter SHALL read `Registered store id.` and `change` `Change name.` on every tool that accepts them. `action`, `scope`, `name`, `reason` and `approvedBy` are excepted and keep a per-tool description stating what that tool accepts.
 
 #### Scenario: Store description is uniform
 
