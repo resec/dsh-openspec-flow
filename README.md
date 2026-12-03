@@ -258,12 +258,12 @@ npm test
 
 ### 覆盖率
 
-覆盖率与测试在同一次运行中采集，不会为了覆盖率再跑一遍测试：
+覆盖率与测试在同一次运行中采集，不会为了覆盖率再跑一遍测试；只有测试全过、仅在覆盖率汇总时报错时才自动重跑一次：
 
 - `COVERAGE=1 npm test`：单次运行并写 `.coverage/plugin.info`；不设置 `COVERAGE` 时不采集。
 - `npm run coverage`：运行一次插件测试并采集覆盖率，写 lcov、`.coverage/report.md`，按 report 模式输出违规。
 - `npm run coverage:check`：同样的单次运行，按 enforce 模式判定；存量覆盖率不足时会失败。
-- `npm run verify`：完成判据使用的单一入口，与 `npm run coverage:check` 同体；一次运行同时给出测试摘要与覆盖率判定，不需要先跑 `npm test`。
+- `npm run verify`：完成判据使用的单一入口，与 `npm run coverage:check` 同体；一次运行同时给出测试摘要与覆盖率判定，不需要先跑 `npm test`；测试全过而只在覆盖率汇总失败时重跑一次。
 - `npm run coverage:baseline`：单次运行后更新 `coverage.baseline.json`；默认拒绝下调，必要时应显式传 `--allow-lower --reason`。
 
 基线记录具体 Node 版本和 `engines.node` 范围；门禁要求当前与基线都满足主版本 24 且落在范围内，允许 24.x 补丁差异并在报告中提示。当前为 enforce 模式，`npm run verify` 是完成变更的必需检查。
