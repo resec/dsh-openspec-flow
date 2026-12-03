@@ -270,7 +270,7 @@ The expanded card SHALL list readiness reasons one per line and SHALL merge reas
 
 ### Requirement: Legacy cards remain readable after the shared-root upgrade
 
-The plugin SHALL keep cards written under the legacy review root readable after the shared-root upgrade. When no shared record exists for a change but a legacy record or legacy card directory exists, the client card reader SHALL return those cards from the legacy root until the record is copied, except a review card withheld by the independent-review delivery rule. The reader SHALL NOT copy or migrate the record.
+The plugin SHALL keep cards written under the legacy review root readable after the shared-root upgrade. When no shared record exists for a change but a legacy record or legacy card directory exists, the client card reader SHALL return those cards from the legacy root until the record is copied, except a review card withheld by the independent-review delivery rule. The reader SHALL NOT copy or migrate the record. A `.migrated/<record name>` marker under the shared root SHALL end that fallback.
 
 #### Scenario: A legacy card stays visible
 
