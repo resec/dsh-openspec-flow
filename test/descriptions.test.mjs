@@ -1,8 +1,52 @@
 import assert from 'node:assert/strict'
+import { cpSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { apply } from '../index.js'
+import { resolveBundledCli } from '../lib/openspec.js'
+import { assertBuiltinSchema, assertCreatedChangeSchema, assertNewChangeSchema } from '../lib/schema.js'
 import { createFakeContext } from './fake-context.mjs'
 import { CLI_COMMAND } from './cli-command.mjs'
+import {
+  CHANGE, call, cleanupFixtures, fixture, gitFixture, passDraft, report, setup,
+} from './review-fixtures.mjs'
+
+test.after(cleanupFixtures)
+
+/** The change names this repository tracks in its own archive. */
+const INTERNAL_CHANGE = new RegExp(
+  `\\b(?:${readdirSync(fileURLToPath(new URL('../openspec/changes/archive/', import.meta.url)))
+    .map((entry) => entry.replace(/^\d{4}-\d{2}-\d{2}-/u, ''))
+    .join('|')})\\b`,
+)
+
+/**
+ * Run a call that must fail and return its message.
+ * @param pending - the failing call.
+ * @returns the error message.
+ */
+async function rejection(pending) {
+  try {
+    await pending
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
+  assert.fail('the call must fail')
+}
+
+/** The built-in schema directory the bundled CLI resolves. */
+const BUILTIN_SCHEMA_DIR = join(dirname(resolveBundledCli()), '..', 'schemas', 'spec-driven')
+
+/**
+ * Add a resolvable schema directory so the CLI accepts the selection.
+ * @param root - project root.
+ * @param name - schema directory name.
+ */
+function addSchema(root, name) {
+  mkdirSync(join(root, 'openspec', 'schemas'), { recursive: true })
+  cpSync(BUILTIN_SCHEMA_DIR, join(root, 'openspec', 'schemas', name), { recursive: true })
+}
 
 /**
  * Collect every description in a JSON Schema fragment.
@@ -103,4 +147,66 @@ test('no tool description names an OpenSpec command', () => {
       assert.doesNotMatch(entry.text, CLI_COMMAND, `${entry.path} must not name an OpenSpec command`)
     }
   }
+})
+
+test('tool errors name no CLI command and no internal change name', async () => {
+  const { root, run } = gitFixture()
+  const worktree = setup(root, undefined, { worktree: { enabled: true } })
+  await passDraft(worktree, root, run)
+  await call(worktree, 'openspec_review', { action: 'start', change: CHANGE, review: 'apply' })
+  await call(worktree, 'openspec_review', {
+    action: 'self-report', change: CHANGE, review: 'apply', report: report(),
+  })
+  const archiveError = await rejection(call(worktree, 'openspec_archive', { change: CHANGE }))
+
+  const customRoot = fixture()
+  addSchema(customRoot, 'custom')
+  writeFileSync(
+    join(customRoot, 'openspec', 'changes', CHANGE, '.openspec.yaml'),
+    'schema: custom\ncreated: 2026-11-05\n',
+  )
+  const customError = await rejection(call(setup(customRoot), 'openspec_inspect', {
+    action: 'status', change: CHANGE,
+  }))
+
+  const shadowRoot = fixture()
+  addSchema(shadowRoot, 'spec-driven')
+  const shadowError = await rejection(call(setup(shadowRoot), 'openspec_inspect', {
+    action: 'status', change: CHANGE,
+  }))
+
+  // The two create-time rejections need the project schema they name, so they
+  // are driven through the exported checks rather than a full create call.
+  const configuredRoot = fixture()
+  mkdirSync(join(configuredRoot, 'openspec'), { recursive: true })
+  writeFileSync(join(configuredRoot, 'openspec', 'config.yaml'), 'schema: custom\n')
+  const noRootError = await rejection(
+    Promise.resolve().then(() => assertBuiltinSchema('spec-driven', '', CHANGE)),
+  )
+  const newChangeError = await rejection(Promise.resolve().then(() => assertNewChangeSchema(configuredRoot, CHANGE)))
+  const createdSchemaError = await rejection(Promise.resolve().then(() => assertCreatedChangeSchema('custom', CHANGE)))
+
+  for (const [label, message] of [
+    ['archive', archiveError],
+    ['custom schema', customError],
+    ['shadowed schema', shadowError],
+    ['configured schema', newChangeError],
+    ['no project root', noRootError],
+    ['created schema', createdSchemaError],
+  ]) {
+    assert.doesNotMatch(message, /\bCLI\b/i, `the ${label} error must not mention the CLI: ${message}`)
+    assert.doesNotMatch(message, CLI_COMMAND, `the ${label} error must not name a command: ${message}`)
+    assert.doesNotMatch(message, INTERNAL_CHANGE, `the ${label} error must not name an internal change: ${message}`)
+  }
+  assert.match(archiveError, /openspec_apply_worktree action=land/u, 'the archive error names land')
+  assert.match(archiveError, /openspec_apply_worktree action=remove/u, 'the archive error names remove')
+  assert.match(archiveError, /abandon=true/u, 'the archive error names the full abandon call')
+  assert.match(archiveError, /ships with the plugin build/u, 'the archive error names the deployment dependency')
+  assert.match(customError, /openspec_new_change/u, 'the custom-schema error names the create tool')
+  assert.match(newChangeError, /openspec_new_change/u, 'the configured-schema error names the create tool')
+  assert.match(createdSchemaError, /openspec_new_change/u, 'the created-schema error names the create tool')
+  assert.match(shadowError, /Remove that schema directory/u, 'the shadowed-schema error names the fix')
+  assert.match(noRootError, /the status payload carried no project root/u, 'the missing-root error states the fail-closed reason')
+  assert.match(noRootError, /run this tool from a directory that holds the change/u, 'the missing-root error names a reachable action')
+  assert.doesNotMatch(noRootError, /(?:repeat|retry|re-run|call) the status/iu, `the missing-root error must not send the caller back to the status call: ${noRootError}`)
 })
