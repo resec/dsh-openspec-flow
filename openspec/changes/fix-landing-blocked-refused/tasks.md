@@ -20,6 +20,6 @@
 
 ## 4. Verify
 
-- [x] 4.1 Run `node --test test/pr-review-land.test.mjs` (92 passed).
+- [x] 4.1 Run `node --test test/pr-review-land.test.mjs` (107 passed).
 - [x] 4.2 Run `node --test --test-name-pattern "candidates refuses a landing recorded blocked|every landing phase documented as stopped" test/pr-review-land.test.mjs` with the new refusal removed from `scripts/pr-review-land.mjs` (1 failed), then restored (2 passed).
 - [x] 4.3 Run `npx openspec validate fix-landing-blocked-refused --strict` and `npm run openspec:check`.
