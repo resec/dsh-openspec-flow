@@ -33,11 +33,15 @@ export const EMPTY_COVERAGE_MARKER = 'coverage file is empty'
 export const COVERAGE_WARNING_PATTERN = /^ℹ Warning: Could not report code coverage\./mu
 
 /**
- * One run-level counter line the reporter renders, such as `ℹ fail 0`.
+ * One run-level counter line, such as `ℹ fail 0`.
  *
- * The run's own counters are the last ones printed, so the final match is the
- * run's verdict; a line an earlier test echoed into the same stream cannot
- * satisfy it.
+ * The root test emits the counters (`tests`, `pass`, `fail`, ...) as
+ * `test:diagnostic` events, and the reporter configured in
+ * `scripts/run-tests.mjs` renders each diagnostic as `ℹ <message>`; its
+ * `test:summary` handler prints the failing tests only, so the counter text
+ * comes from the diagnostic. The run's own counters are the last ones printed,
+ * so the final match is the run's verdict and a line an earlier test echoed
+ * into the same stream cannot satisfy it.
  */
 export const FAIL_COUNTER_PATTERN = /^ℹ fail (\d+)\s*$/gmu
 
