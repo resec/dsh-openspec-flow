@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
@@ -204,14 +204,136 @@ test('a stale install lock is reclaimed and a live lock times out with the owner
       assert.equal(inspectInstallLock(lock).held, true)
       assert.throws(
         () => prepareChromium({ browsersPath: browsers, install: () => {}, timeoutMs: 30, pollMs: 5 }),
-        /timed out waiting/,
+        (error) => error.message.includes('timed out waiting for') &&
+          error.message.includes(`held by pid ${String(process.pid)} (test)`),
       )
+      assert.equal(existsSync(join(lock, 'owner.json')), true, 'a live lock is not removed on timeout')
     } finally {
       releaseInstallLock(held)
     }
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('an ownerless install lock is reclaimed only after the grace period', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-lock-ownerless-'))
+  const lock = join(root, '.install.lock')
+  mkdirSync(lock)
+  try {
+    assert.throws(
+      () => acquireInstallLockSync(lock, 'test', { timeoutMs: 30, pollMs: 5 }),
+      (error) => error.message.includes('no owner') && error.message.includes('reclaimed after 5s'),
+      'a freshly created ownerless lock is treated as still being created',
+    )
+    assert.equal(existsSync(lock), true, 'a young ownerless lock is left alone')
+    const old = new Date(Date.now() - 60_000)
+    utimesSync(lock, old, old)
+    const handle = acquireInstallLockSync(lock, 'test', { timeoutMs: 1000 })
+    try {
+      const owner = JSON.parse(readFileSync(join(lock, 'owner.json'), 'utf8'))
+      assert.equal(owner.what, 'test')
+      assert.equal(owner.pid, process.pid)
+      assert.deepEqual(readdirSync(root), ['.install.lock'], 'the staging directory is gone')
+    } finally {
+      releaseInstallLock(handle)
+    }
+    assert.equal(existsSync(lock), false)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('an unreadable owner record is reclaimed instead of spinning past the deadline', () => {
+  for (const text of ['', '{"schema":1,"pid":']) {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-lock-unreadable-'))
+    const lock = join(root, '.install.lock')
+    mkdirSync(lock)
+    writeFileSync(join(lock, 'owner.json'), text)
+    const old = new Date(Date.now() - 60_000)
+    utimesSync(lock, old, old)
+    const clock = Date.now()
+    let ticks = 0
+    try {
+      const handle = acquireInstallLockSync(lock, 'unreadable', {
+        timeoutMs: 50,
+        pollMs: 1,
+        now: () => {
+          ticks += 1
+          if (ticks > 400) throw new Error('the acquisition loop spun without sleeping')
+          return clock
+        },
+        sleep: () => {},
+      })
+      try {
+        assert.equal(JSON.parse(readFileSync(join(lock, 'owner.json'), 'utf8')).what, 'unreadable')
+      } finally {
+        releaseInstallLock(handle)
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  }
+})
+
+test('releasing the install lock moves it aside instead of deleting it in place', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-lock-release-'))
+  const lock = join(root, '.install.lock')
+  const handle = acquireInstallLockSync(lock, 'release', { timeoutMs: 1000 })
+  const renamed = []
+  const removed = []
+  try {
+    releaseInstallLock(handle, {
+      rename: (from, to) => {
+        renamed.push([from, to])
+        renameSync(from, to)
+      },
+      remove: (path, options) => {
+        removed.push(path)
+        rmSync(path, options)
+      },
+    })
+    assert.deepEqual(renamed.map(([from]) => from), [lock], 'the lock is moved aside in one step')
+    assert.equal(removed.includes(lock), false, 'the lock directory is never deleted in place')
+    assert.equal(existsSync(lock), false)
+    assert.equal(readdirSync(root).some((name) => name.startsWith('.install.lock.stale-')), false)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('an acquisition sweeps staging and trash directories a killed process left behind', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-lock-debris-'))
+  const lock = join(root, '.install.lock')
+  const old = new Date(Date.now() - 60_000)
+  for (const name of ['.install.lock.tmp-1-1', '.install.lock.stale-1-2']) {
+    mkdirSync(join(root, name))
+    utimesSync(join(root, name), old, old)
+  }
+  mkdirSync(join(root, '.install.lock.tmp-fresh-3'))
+  const handle = acquireInstallLockSync(lock, 'sweep', { timeoutMs: 1000 })
+  try {
+    assert.deepEqual(readdirSync(root).sort(), ['.install.lock', '.install.lock.tmp-fresh-3'])
+  } finally {
+    releaseInstallLock(handle)
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+// This checks the published post-state only. Atomicity is guarded by the
+// ownerless test above, which fails when the owner is written after the lock
+// directory is created; a mid-acquisition observer cannot be made reliable.
+test('the published install lock carries its owner and leaves no staging directory behind', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-lock-atomic-'))
+  const lock = join(root, '.install.lock')
+  const handle = acquireInstallLockSync(lock, 'atomic', { timeoutMs: 1000 })
+  try {
+    assert.equal(JSON.parse(readFileSync(join(lock, 'owner.json'), 'utf8')).what, 'atomic')
+    assert.deepEqual(readdirSync(root), ['.install.lock'], 'no staging or stale directory is left behind')
+  } finally {
+    releaseInstallLock(handle)
+  }
+  rmSync(root, { recursive: true, force: true })
 })
 
 test('two worktree preparations serialize and one Chromium install wins', async () => {
