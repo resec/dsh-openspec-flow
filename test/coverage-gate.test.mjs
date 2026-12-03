@@ -682,6 +682,29 @@ function entrypointRoot() {
       'try {',
       "  mode = JSON.parse(readFileSync('.cache/run-mode.json', 'utf8')).mode",
       '} catch {}',
+      "let attempt = 0",
+      'try {',
+      "  attempt = Number(readFileSync('.cache/attempts', 'utf8'))",
+      '} catch {}',
+      'attempt += 1',
+      "mkdirSync('.cache', { recursive: true })",
+      "writeFileSync('.cache/attempts', String(attempt))",
+      "const emptyCoverageWarning = '\u2139 Warning: Could not report code coverage. Error [ERR_OPERATION_FAILED]: Operation failed: coverage file is empty: /tmp/run/node-coverage-X/coverage-999-1-0.json\\n'",
+      "const allTestsPassed = '\u2139 tests 1\\n\u2139 pass 1\\n\u2139 fail 0\\n'",
+      "if (mode === 'coverage-report-failure-once' && attempt === 1) {",
+      '  process.stdout.write(emptyCoverageWarning)',
+      '  process.stdout.write(allTestsPassed)',
+      '  process.exit(1)',
+      '}',
+      "if (mode === 'coverage-report-failure-always') {",
+      '  process.stdout.write(emptyCoverageWarning)',
+      '  process.stdout.write(allTestsPassed)',
+      '  process.exit(1)',
+      '}',
+      "if (mode === 'test-failure') {",
+      "  process.stdout.write('\u2716 a test failed\\n\u2139 tests 1\\n\u2139 pass 0\\n\u2139 fail 1\\n')",
+      '  process.exit(1)',
+      '}',
       "if (mode === 'fail') process.exit(1)",
       "mkdirSync('.coverage', { recursive: true })",
       `if (mode !== 'no-lcov') writeFileSync('.coverage/plugin.info', mode === 'violate' ? ${JSON.stringify(violatingLcov())} : ${JSON.stringify(passingLcov())})`,
@@ -698,9 +721,12 @@ function entrypointRoot() {
 
 /**
  * @param root - repository root.
- * @param mode - the stub's outcome: `pass`, `fail`, `violate` or `no-lcov`.
- *   `violate` writes a gate-violating lcov, `no-lcov` leaves it missing and
- *   `fail` makes the suite exit non-zero.
+ * @param mode - the stub's outcome: `pass`, `fail`, `violate`, `no-lcov`,
+ *   `coverage-report-failure-once`, `coverage-report-failure-always` or
+ *   `test-failure`. `violate` writes a gate-violating lcov, `no-lcov` leaves it
+ *   missing, `fail` makes the suite exit non-zero, the two coverage-report
+ *   modes exit non-zero after every test passed, and `test-failure` reports a
+ *   failing test.
  */
 function writeRun(root, mode) {
   mkdirSync(join(root, '.cache'), { recursive: true })
@@ -803,6 +829,45 @@ test('a baseline range that differs from the current range is rendered and warne
     const report = readFileSync(join(root, '.coverage', 'report.md'), 'utf8')
     assert.match(report, /- baseline range: >=24\.5\.0/)
     assert.match(report, /- baseline range >=24\.5\.0 differs from current >=24\.9\.0/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a coverage-report failure is repeated once and the pass writes the stamp', async () => {
+  const root = entrypointRoot()
+  try {
+    writeRun(root, 'coverage-report-failure-once')
+    const head = git(root, ['rev-parse', 'HEAD']).stdout.trim()
+    assert.equal(await runVerification({ root, argv: [] }), 0)
+    assert.equal(readFileSync(join(root, '.cache', 'attempts'), 'utf8'), '2')
+    const record = readStampFixture(root)
+    assert.ok(record !== null, 'the repeated pass writes the stamp')
+    assert.equal(record.head, head)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a second coverage-report failure is reported and clears the stamp', async () => {
+  const root = entrypointRoot()
+  try {
+    writeStampFixture({ root, base: resolveBase(root, 'origin/main') })
+    writeRun(root, 'coverage-report-failure-always')
+    assert.equal(await runVerification({ root, argv: [] }), 1)
+    assert.equal(readFileSync(join(root, '.cache', 'attempts'), 'utf8'), '2')
+    assert.equal(readStampFixture(root), null)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a failing test is not repeated', async () => {
+  const root = entrypointRoot()
+  try {
+    writeRun(root, 'test-failure')
+    assert.equal(await runVerification({ root, argv: [] }), 1)
+    assert.equal(readFileSync(join(root, '.cache', 'attempts'), 'utf8'), '1')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

@@ -1,22 +1,31 @@
 #!/usr/bin/env node
 /**
- * Run the instrumented test suites once and evaluate the coverage gate.
+ * Run the instrumented test suites and evaluate the coverage gate.
  *
  * This is the only command that runs tests for the coverage gate. It never
  * runs a plain test pass first. A passing enforce run records the coverage
  * stamp the pre-push hook may reuse; a failing one clears it.
+ *
+ * A run can pass every test and still exit non-zero when Node's coverage merge
+ * reads a zero-byte file. That one failure is repeated once, because the merge
+ * rejects the file by design and the tests already proved the tree. Any other
+ * failure is reported at once.
  */
 
-import { spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { rmSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { join } from 'node:path'
 import { assertCurrentNode } from './node-version.mjs'
 import { GateError, resolveMode, runGate } from './coverage-gate.mjs'
 import { clearStampOnFailure, writeStamp } from './coverage-stamp.mjs'
+import { createTailBuffer, isCoverageReportFailure } from './coverage-run-retry.mjs'
 import { DEFAULT_CONCURRENCY } from './run-tests.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
+
+/** How many times one verification may run the suite. */
+export const MAX_ATTEMPTS = 2
 
 /**
  * Build the argv that starts the test run behind the coverage gate.
@@ -81,10 +90,43 @@ function clearStamp({ root, mode, updateBaseline }) {
 }
 
 /**
- * Run the instrumented suite once, then evaluate the gate and maintain the stamp.
+ * Run one instrumented attempt and forward its output.
+ *
+ * The child's streams are piped so the entrypoint can read the tail that
+ * decides a repeat, and every chunk is written through to the matching parent
+ * stream unchanged.
+ *
+ * @param options - repository root and a spawn override.
+ * @returns a promise of the exit status, the signal, the spawn error and the tail.
+ */
+export function runAttempt({ root, spawnRun = spawn }) {
+  const tail = createTailBuffer()
+  const child = spawnRun(process.execPath, buildRunnerArgv(root), {
+    cwd: root,
+    stdio: ['inherit', 'pipe', 'pipe'],
+    env: { ...process.env, COVERAGE: '1' },
+  })
+  const forward = (stream) => (chunk) => {
+    stream.write(chunk)
+    tail.append(String(chunk))
+  }
+  child.stdout?.setEncoding('utf8')
+  child.stderr?.setEncoding('utf8')
+  child.stdout?.on('data', forward(process.stdout))
+  child.stderr?.on('data', forward(process.stderr))
+  return new Promise((resolve) => {
+    child.once('error', (error) => resolve({ status: null, signal: null, error, tail: tail.text() }))
+    child.once('close', (status, signal) => resolve({ status, signal, error: null, tail: tail.text() }))
+  })
+}
+
+/**
+ * Run the instrumented suite once, repeating it at most once for a
+ * coverage-report failure, then evaluate the gate and maintain the stamp.
  *
  * Preflight and argument failures run before the suite and before any stamp
- * decision, so they leave a recorded stamp untouched.
+ * decision, so they leave a recorded stamp untouched. The stamp is decided on
+ * the final attempt only: nothing is written or cleared between attempts.
  *
  * @param options - repository root, CLI arguments and the Node version to check.
  * @returns process exit code.
@@ -94,12 +136,14 @@ export async function runVerification({ root = ROOT, argv = process.argv.slice(2
   assertCurrentNode({ root, version })
   const mode = resolveMode(root, options.mode)
   rmSync(join(root, '.coverage'), { recursive: true, force: true })
-  const result = spawnSync(process.execPath, buildRunnerArgv(root), {
-    cwd: root,
-    stdio: 'inherit',
-    env: { ...process.env, COVERAGE: '1' },
-  })
-  if (result.error) throw result.error
+  let result
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+    result = await runAttempt({ root, attempt })
+    if (result.error) throw result.error
+    if (result.status === 0) break
+    if (!isCoverageReportFailure(result)) break
+    if (attempt < MAX_ATTEMPTS) rmSync(join(root, '.coverage', 'plugin.info'), { force: true })
+  }
   if (result.status !== 0) {
     clearStamp({ root, mode, updateBaseline: options.updateBaseline })
     return result.status ?? 1
