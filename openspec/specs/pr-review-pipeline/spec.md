@@ -372,8 +372,13 @@ The landing command SHALL keep a landing state keyed by pull request with the he
 
 #### Scenario: Main moved before merge
 
-- **WHEN** `origin/main` differs from the recorded pre-merge main
-- **THEN** the command refuses and requires a fresh prepare and review
+- **WHEN** the `origin/main` the command fetches before merging differs from the recorded pre-merge main
+- **THEN** the command refuses without calling `gh pr merge`, records `failed` and asks for a fresh sync and review
+
+#### Scenario: The reported base tip differs from the fetched main
+
+- **WHEN** the fetched `origin/main` equals the recorded pre-merge main while the base tip GitHub reports for the pull request differs from it
+- **THEN** the command refuses without calling `gh pr merge` and names both commits
 
 #### Scenario: A pre-merge landing is abandoned
 
@@ -1901,3 +1906,17 @@ A landing whose main is already pushed SHALL NOT count as unfinished: only the c
 
 - **WHEN** a label-scoped listing returns fewer entries than the cap
 - **THEN** the command reports no truncation note
+
+### Requirement: Merge pins the reviewed head
+
+`merge` SHALL pass `--match-head-commit` with the reviewed pull-request head whenever it calls `gh pr merge --rebase`, so that GitHub merges only the head the final review checked.
+
+#### Scenario: The merge command carries the head
+
+- **WHEN** `merge` passes its checks and the pull-request head equals the recorded head
+- **THEN** the merge command carries `--rebase` and `--match-head-commit` followed by that head
+
+#### Scenario: The head moves before GitHub merges
+
+- **WHEN** the pull-request head changes after `merge` passed its checks and before GitHub merges
+- **THEN** GitHub refuses the merge and the landing records the failed merge command without a second merge
