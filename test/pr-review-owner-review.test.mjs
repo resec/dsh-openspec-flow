@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import test from 'node:test'
@@ -15,7 +15,7 @@ import {
   reconcileOwnerReview,
   syncPullRequest,
 } from '../scripts/pr-review-owner-review.mjs'
-import { cleanupClosedPullRequests, loadState, saveState, saveLocalState } from '../scripts/pr-review-watch.mjs'
+import { cleanupClosedPullRequests, loadState, resolvePaths, saveState, saveLocalState } from '../scripts/pr-review-watch.mjs'
 import { cleanupTempDirs, tempDir } from './temp.mjs'
 import { initFixtureRepo } from './git-fixture.mjs'
 
@@ -607,6 +607,84 @@ test('the scheduled reconcile then cleanup and per-PR add sequence runs in order
     const cleaned = cleanupClosedPullRequests({ root, gh })
     assert.equal(cleaned.length, 1)
     assert.equal(loadState(root).prs['13'], undefined)
+  } finally {
+    cleanup(root)
+  }
+})
+
+test('reconcile retries a closed PR label removal that failed after cleanup', () => {
+  const root = makeRoot()
+  try {
+    const checkout = join(root, '.cache', 'pr-review', 'worktrees', 'pr-13')
+    const gitIn = (args) => spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' })
+    writeFileSync(join(root, 'README.md'), 'base\n')
+    assert.equal(gitIn(['add', 'README.md']).status, 0)
+    assert.equal(gitIn(['-c', 'user.name=test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'base']).status, 0)
+    assert.equal(gitIn(['worktree', 'add', '--detach', checkout]).status, 0)
+    const applyDirectory = join(resolvePaths(root).commonDir, 'openspec-flow', 'apply')
+    mkdirSync(applyDirectory, { recursive: true })
+    const applyState = join(applyDirectory, 'pr-13.json')
+    writeFileSync(applyState, `${JSON.stringify({ change: 'widget', worktree: checkout })}\n`)
+    saveState(root, {
+      schemaVersion: 1,
+      prs: { 13: makeEntry({ number: 13, change: 'widget', worktree: checkout, ownerReview: { head: HEAD, at: 't' } }) },
+    })
+    const closedPr = makePr({
+      number: 13,
+      state: 'CLOSED',
+      labels: [{ name: OWNER_REVIEW_LABEL }],
+      statusCheckRollup: [],
+      files: [],
+      mergeable: 'UNKNOWN',
+      mergeStateStatus: 'UNKNOWN',
+      comments: [],
+    })
+    let denyRemoval = true
+    let labeled = true
+    const edits = []
+    const { gh } = fakeGh((args) => {
+      if (args[0] === 'api') return LOGIN
+      if (args[0] === 'pr' && args[1] === 'list') return JSON.stringify([])
+      if (args[0] === 'pr' && args[1] === 'view') {
+        return JSON.stringify({ ...closedPr, labels: labeled ? closedPr.labels : [] })
+      }
+      if (args[0] === 'pr' && args[1] === 'edit') {
+        if (args[3] === '--remove-label' && denyRemoval) throw new Error('label removal denied')
+        if (args[3] === '--remove-label') labeled = false
+        edits.push(args)
+        return 'ok'
+      }
+      throw new Error(`unexpected gh call: ${args.join(' ')}`)
+    })
+
+    const first = reconcileOwnerReview({ root, apply: true, gh })
+    assert.equal(first.errors.length, 1)
+    assert.match(first.errors[0].error, /label removal denied/)
+
+    const skipped = cleanupClosedPullRequests({ root, gh })
+    assert.ok(loadState(root).prs['13'], 'cleanup must keep the entry')
+    assert.deepEqual(loadState(root).prs['13'].ownerReview, { head: HEAD, at: 't' })
+    assert.equal(skipped.length, 1)
+    assert.equal(skipped[0].retained, true)
+    assert.equal(existsSync(checkout), false, 'the retained entry drops its checkout')
+    assert.equal(existsSync(applyState), false, 'the retained entry drops its apply state')
+
+    denyRemoval = false
+    const second = reconcileOwnerReview({ root, apply: true, gh })
+    assert.deepEqual(second.errors, [])
+    assert.equal(second.results.find((entry) => entry.number === 13).action, 'remove')
+    assert.equal(edits.filter((args) => args[3] === '--remove-label').length, 1)
+    assert.equal(loadState(root).prs['13'].ownerReview, undefined)
+
+    reconcileOwnerReview({ root, apply: true, gh })
+    assert.equal(edits.filter((args) => args[3] === '--remove-label').length, 1)
+
+    assert.equal(gitIn(['worktree', 'add', '--detach', checkout]).status, 0)
+    writeFileSync(applyState, `${JSON.stringify({ change: 'widget', worktree: checkout })}\n`)
+    assert.equal(cleanupClosedPullRequests({ root, gh }).length, 1)
+    assert.equal(loadState(root).prs['13'], undefined)
+    assert.equal(existsSync(checkout), false, 'the successful cleanup removes the checkout')
+    assert.equal(existsSync(applyState), false, 'the successful cleanup removes the apply state')
   } finally {
     cleanup(root)
   }
