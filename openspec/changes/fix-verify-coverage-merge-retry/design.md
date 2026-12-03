@@ -28,10 +28,11 @@ The gate keeps its contract: it reads the lcov of a completed run and never spaw
 
 ### Detection needs the child's output, so the child gets a tee
 
-The exit code cannot distinguish a failing test from a coverage-report failure: Node exits 1 for both, and no distinct code or signal exists. The two decisive markers are both printed on stdout:
+The exit code cannot distinguish a failing test from a coverage-report failure: Node exits 1 for both, and no distinct code or signal exists. Three signals decide it, and all of them arrive on stdout through the reporter configured in `scripts/run-tests.mjs`:
 
-- `coverage file is empty` — the message Node's merge throws.
-- `ℹ fail 0` — the spec reporter summary for a run whose tests all passed.
+- `ℹ Warning: Could not report code coverage.` — the runner's own diagnostic when it cannot build the report (`lib/internal/test_runner/harness.js`, `collectCoverage()`).
+- `coverage file is empty` — the text that diagnostic carries for a zero-byte file (`lib/internal/test_runner/coverage.js`, `readCoverageFile()`).
+- a last run-level `fail` counter of zero — the counters are `test:diagnostic` events rendered as `ℹ <message>`; the run prints its own counters after everything else, so the final one is the run's verdict.
 
 The entrypoint therefore spawns the child with `stdio: ['inherit', 'pipe', 'pipe']`, writes every chunk through to the matching parent stream unchanged, and keeps a bounded copy of the tail (128 KiB) for the classifier. Both markers arrive on stdout, so the decisive evidence does not depend on cross-stream ordering.
 
@@ -39,7 +40,7 @@ Alternative considered: scan the attempt's coverage directory for a zero-byte fi
 
 ### The classifier is a pure function with pinned literals
 
-`scripts/coverage-run-retry.mjs` exports `createTailBuffer(limit)`, `isCoverageReportFailure({ status, signal, tail })`, `preservedAttemptDirectory(root, attempt)` and `emptyCoverageFiles(directory)`. The predicate requires all of: `status !== 0`, `signal === null`, and both markers present in the tail. The literals are pinned in the module, named with the Node source files they come from, and covered by unit tests.
+`scripts/coverage-run-retry.mjs` exports `createTailBuffer(limit)`, `isCoverageReportFailure({ status, signal, tail })`, `preservedAttemptDirectory(root, attempt)` and `emptyCoverageFiles(directory)`. The predicate requires `status !== 0`, `signal === null`, the warning line, the empty-coverage text and a final `fail` counter of zero. Escape sequences are stripped before matching, so a colorized log (`FORCE_COLOR`) classifies the same way; anchoring on the last counter keeps a summary that an earlier test echoed into the same stream from standing in for the run's own verdict. The literals are pinned in the module, named with the Node source they come from, and covered by unit tests.
 
 Alternative considered: ask Node for a JUnit report and parse the XML. The reporter flush order on a coverage failure is not part of Node's contract, and it adds a third reporter to a run that already has two.
 
