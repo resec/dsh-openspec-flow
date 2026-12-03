@@ -17,5 +17,5 @@
 
 ## 4. Verify
 
-- [x] 4.1 Run `node --test test/pr-review-land.test.mjs` (83 tests, 83 pass); with `MAIN_SYNC_FAILED_PHASE` removed from `OPEN_PHASES` in `scripts/pr-review-land.mjs`, the listing case fails.
-- [x] 4.2 Run `npm run verify -- --base refs/remotes/origin/main` on Node 24 (1857 tests, 1857 pass, plugin line 98.71%, branch 93.74%, function 99.29%, no violation), plus `node --test test/pr-review-watch.test.mjs test/pr-publish.test.mjs` for the open-phase sets (100 tests, 100 pass).
+- [x] 4.1 Run `node --test test/pr-review-land.test.mjs`; every test passes. With `MAIN_SYNC_FAILED_PHASE` removed from `OPEN_PHASES` in `scripts/pr-review-land.mjs`, the listing case fails.
+- [x] 4.2 Run `npm run verify -- --base refs/remotes/origin/main` on Node 24 with no violation, plus `node --test test/pr-review-watch.test.mjs test/pr-publish.test.mjs` for the open-phase sets; every test passes in both runs.
