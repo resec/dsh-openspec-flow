@@ -28,7 +28,7 @@
 
 #### Scenario: Refused pull request
 
-- **WHEN** an open pull request lacks the label, has an uncommented or moved watch entry, or fails another gate
+- **WHEN** the listing returns an open pull request without the label, or a pull request has an uncommented or moved watch entry, or fails another gate
 - **THEN** `candidates` does not list it and reports the first refusal reason
 
 #### Scenario: An unlabeled pull request is never inspected
