@@ -19,7 +19,12 @@ import { join } from 'node:path'
 import { assertCurrentNode } from './node-version.mjs'
 import { GateError, resolveMode, runGate } from './coverage-gate.mjs'
 import { clearStampOnFailure, writeStamp } from './coverage-stamp.mjs'
-import { createTailBuffer, isCoverageReportFailure } from './coverage-run-retry.mjs'
+import {
+  createTailBuffer,
+  emptyCoverageFiles,
+  isCoverageReportFailure,
+  preservedAttemptDirectory,
+} from './coverage-run-retry.mjs'
 import { DEFAULT_CONCURRENCY } from './run-tests.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -94,17 +99,20 @@ function clearStamp({ root, mode, updateBaseline }) {
  *
  * The child's streams are piped so the entrypoint can read the tail that
  * decides a repeat, and every chunk is written through to the matching parent
- * stream unchanged.
+ * stream unchanged. The attempt's `NODE_V8_COVERAGE` points under `.coverage/`
+ * so Node's coverage cleanup keeps the files, a zero-byte one included, before
+ * it deletes its own temporary directory.
  *
- * @param options - repository root and a spawn override.
+ * @param options - repository root, the 1-based attempt number and a spawn override.
  * @returns a promise of the exit status, the signal, the spawn error and the tail.
  */
-export function runAttempt({ root, spawnRun = spawn }) {
+export function runAttempt({ root, attempt, spawnRun = spawn }) {
+  const directory = preservedAttemptDirectory(root, attempt)
   const tail = createTailBuffer()
   const child = spawnRun(process.execPath, buildRunnerArgv(root), {
     cwd: root,
     stdio: ['inherit', 'pipe', 'pipe'],
-    env: { ...process.env, COVERAGE: '1' },
+    env: { ...process.env, COVERAGE: '1', NODE_V8_COVERAGE: directory },
   })
   const forward = (stream) => (chunk) => {
     stream.write(chunk)
@@ -118,6 +126,29 @@ export function runAttempt({ root, spawnRun = spawn }) {
     child.once('error', (error) => resolve({ status: null, signal: null, error, tail: tail.text() }))
     child.once('close', (status, signal) => resolve({ status, signal, error: null, tail: tail.text() }))
   })
+}
+
+/**
+ * Keep the attempt's coverage files when it left an empty one, otherwise drop them.
+ *
+ * The kept directory names the process that wrote the empty file: the file name
+ * carries its pid and the moment it exited.
+ *
+ * @param options - repository root and the 1-based attempt number.
+ * @returns the empty files that were kept, empty when nothing was kept.
+ */
+export function keepAttemptEvidence({ root, attempt }) {
+  const directory = preservedAttemptDirectory(root, attempt)
+  const empty = emptyCoverageFiles(directory)
+  if (empty.length === 0) {
+    rmSync(directory, { recursive: true, force: true })
+    return []
+  }
+  const listed = empty.slice(0, 5).join(', ')
+  const extra = empty.length > 5 ? ` (+${String(empty.length - 5)} more)` : ''
+  process.stderr.write(`coverage: kept the V8 coverage files of attempt ${String(attempt)} at ${directory}\n`)
+  process.stderr.write(`coverage: empty coverage files: ${listed}${extra}\n`)
+  return empty
 }
 
 /**
@@ -140,6 +171,7 @@ export async function runVerification({ root = ROOT, argv = process.argv.slice(2
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     result = await runAttempt({ root, attempt })
     if (result.error) throw result.error
+    keepAttemptEvidence({ root, attempt })
     if (result.status === 0) break
     if (!isCoverageReportFailure(result)) break
     if (attempt < MAX_ATTEMPTS) rmSync(join(root, '.coverage', 'plugin.info'), { force: true })
