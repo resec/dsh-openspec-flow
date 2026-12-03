@@ -113,6 +113,18 @@ A record with state `abandoned` SHALL be closed. A finding `dispose` or `waive`,
 - **THEN** the call fails and states that the review of that kind was abandoned with the recovery
 - **AND** no extension is recorded
 
+#### Scenario: A blocked attempt does not change the abandoned next action
+
+- **WHEN** the abandoned record's latest attempt carries a blocked report
+- **THEN** `status` names `openspec_new_change` as the next action
+- **AND** it does not name a draft `resume`, `dispose` or `wait`
+
+#### Scenario: An open finding does not change the abandoned next action
+
+- **WHEN** the abandoned record's latest report carries a finding that is still open
+- **THEN** `status` names `openspec_new_change` as the next action
+- **AND** it does not name `dispose`
+
 #### Scenario: Reads still work
 
 - **WHEN** the record is abandoned and `status`, `report` for a recorded round or the reviewer `read` is called
