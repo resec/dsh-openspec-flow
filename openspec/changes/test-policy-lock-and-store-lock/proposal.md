@@ -24,6 +24,6 @@ None. `change-review:8-27` already requires the policy to be immutable once writ
 
 ## Impact
 
-- `test/review-apply.test.mjs`: the policy-lock test gains a real settings edit, plus one todo case for the gate.
+- `test/review-apply.test.mjs`: the policy-lock test gains a real settings edit, plus a locked-policy archive-gate test.
 - `test/review-serial.test.mjs`: a store fixture helper and the tool-level store-lock test.
 - No implementation, dependency, hook, workflow, coverage-baseline or `dist/` change.
