@@ -1,16 +1,35 @@
 /**
- * Pure helpers for the Node bootstrap and tests.
+ * Helpers for the Node bootstrap, its `qualifies` command and tests.
  *
  * The shell mirrors the same baseline, asset and candidate rules; its
  * --print-asset and --print-candidate-paths modes expose those values so the
- * suite can compare the shipped shell behaviour with this module. Nothing here
- * downloads, spawns a process or reads the environment.
+ * suite can compare the shipped shell behaviour with this module. The runtime
+ * verdict has one implementation: `qualifiesHostVersion` below backs the
+ * `qualifies` command the shell runs for every host candidate, and the
+ * bootstrap.mjs preflight enforces the same requirements through
+ * node-version.mjs.
+ *
+ * The exported helpers are pure: they take their inputs as arguments, download
+ * nothing and spawn no process. The `qualifies` command is this module's only
+ * side-effecting path — it reads `process.argv` at import time to decide whether
+ * the module is the entry point, writes the diagnostic to stderr and sets
+ * `process.exitCode`. bootstrap.mjs carries the same entry-point guard for its
+ * own CLI; neither is imported by the other.
  */
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { join } from 'node:path'
-import { parseVersion, satisfies } from './node-version.mjs'
+import {
+  NodeRequirementError,
+  assertPrimaryNode,
+  parseVersion,
+  readNodeRequirements,
+  satisfies,
+} from './node-version.mjs'
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
 /** Default Node distribution root. */
 export const DEFAULT_MIRROR = 'https://nodejs.org/dist'
@@ -64,30 +83,29 @@ export function readBaselineNodeVersion(root) {
 }
 
 /**
- * Select the highest host candidate that satisfies the declared runtime.
- * @param candidates - `{ version, path }` entries.
+ * Whether one concrete version meets the primary major and declared range.
+ *
+ * The rule itself is `assertPrimaryNode`, the same function the bootstrap.mjs
+ * preflight runs, so a future refinement there reaches the shell's verdict.
+ * An unusable input stays distinguishable from a mismatch: a malformed version
+ * and a range the comparators cannot parse both throw, while a version that
+ * merely misses the rule returns false.
+ * @param version - concrete version with or without the v prefix.
  * @param requirements - `{ primaryMajor, range }`.
- * @returns the selected candidate, or undefined.
+ * @returns whether the runtime qualifies.
  */
-export function selectNodeCandidate(candidates, requirements) {
-  const valid = []
-  for (const candidate of candidates) {
-    try {
-      const parsed = parseVersion(candidate.version)
-      if (parsed.major !== requirements.primaryMajor) continue
-      if (!satisfies(parsed, requirements.range)) continue
-      valid.push({ candidate, parsed })
-    } catch {
-      // A malformed version is not a candidate.
-    }
+export function qualifiesHostVersion(version, requirements) {
+  const parsed = parseVersion(version)
+  // `satisfies` throws for a range it cannot parse; that is unusable input
+  // rather than a mismatch, so it escapes the catch below.
+  satisfies(parsed, requirements.range)
+  try {
+    assertPrimaryNode(version, requirements)
+    return true
+  } catch (error) {
+    if (error instanceof NodeRequirementError) return false
+    throw error
   }
-  valid.sort((left, right) => {
-    for (const key of ['major', 'minor', 'patch']) {
-      if (left.parsed[key] !== right.parsed[key]) return right.parsed[key] - left.parsed[key]
-    }
-    return 0
-  })
-  return valid[0]?.candidate
 }
 
 /**
@@ -164,4 +182,58 @@ export function globalCandidateRoots({ home = homedir(), platform = process.plat
     asdf: join(home, '.asdf/installs/nodejs'),
     brew,
   }
+}
+
+/**
+ * Answer whether one version satisfies the repository's Node requirements.
+ *
+ * The two unusable-input causes stay distinguishable, because they call for
+ * opposite reactions. A version the comparators cannot parse (`24.9`, or the
+ * `v24.0.0-nightly…` string an RC or nightly install reports) belongs to one
+ * candidate, so the shell skips it and keeps looking; only an unusable
+ * `engines.node` or `coverage.config.json` means no candidate can qualify.
+ * @param argv - command and version, as `qualifies <version>`.
+ * @param root - repository root holding package.json and coverage.config.json.
+ * @returns process exit code: 0 satisfies, 1 does not, 2 unusable requirement,
+ * 3 unusable candidate version.
+ */
+export function runQualifiesCommand(argv, root = ROOT) {
+  const [command, version] = argv
+  if (command !== 'qualifies' || version === undefined) {
+    process.stderr.write('usage: bootstrap-lib.mjs qualifies <version>\n')
+    return 2
+  }
+  try {
+    parseVersion(version)
+  } catch (error) {
+    process.stderr.write(`bootstrap: ${error.message}\n`)
+    return 3
+  }
+  try {
+    return qualifiesHostVersion(version, readNodeRequirements(root)) ? 0 : 1
+  } catch (error) {
+    process.stderr.write(`bootstrap: ${error.message}\n`)
+    return 2
+  }
+}
+
+/**
+ * Whether this module is the script the process was started with.
+ *
+ * `import.meta.url` is the real path while `process.argv[1]` keeps the spelling
+ * the caller used, so a symlinked invocation is resolved on the argv side
+ * before the comparison; the shell calls this file through `$ROOT`.
+ * @returns true when the module is the entry point.
+ */
+function isEntryPoint() {
+  if (process.argv[1] === undefined) return false
+  try {
+    return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+  } catch {
+    return import.meta.url === pathToFileURL(process.argv[1]).href
+  }
+}
+
+if (isEntryPoint()) {
+  process.exitCode = runQualifiesCommand(process.argv.slice(2))
 }
