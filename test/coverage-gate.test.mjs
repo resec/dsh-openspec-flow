@@ -748,6 +748,26 @@ function writeRun(root, mode) {
   writeJson(join(root, '.cache', 'run-mode.json'), { mode })
 }
 
+/**
+ * Capture everything written to stderr while the callback runs.
+ *
+ * @param run - an async callback.
+ * @returns the callback's value and the captured text.
+ */
+async function captureStderr(run) {
+  const chunks = []
+  const original = process.stderr.write
+  process.stderr.write = (chunk) => {
+    chunks.push(String(chunk))
+    return true
+  }
+  try {
+    return { result: await run(), stderr: chunks.join('') }
+  } finally {
+    process.stderr.write = original
+  }
+}
+
 test('a passing enforce run writes the stamp through the entrypoint', async () => {
   const root = entrypointRoot()
   try {
@@ -892,9 +912,12 @@ test('an empty coverage file keeps the attempt directory', async () => {
   const root = entrypointRoot()
   try {
     writeRun(root, 'empty-coverage-evidence')
-    assert.equal(await runVerification({ root, argv: [] }), 1)
-    const evidence = join(root, '.coverage', 'v8-1', 'coverage-999-1-0.json')
-    assert.equal(existsSync(evidence), true, 'the zero-byte coverage file is kept')
+    const { result, stderr } = await captureStderr(() => runVerification({ root, argv: [] }))
+    assert.equal(result, 1)
+    const directory = join(root, '.coverage', 'v8-1')
+    assert.equal(existsSync(join(directory, 'coverage-999-1-0.json')), true, 'the zero-byte coverage file is kept')
+    assert.ok(stderr.includes(`kept the V8 coverage files of attempt 1 at ${directory}`), 'the kept directory is printed')
+    assert.ok(stderr.includes('empty coverage files: coverage-999-1-0.json'), 'the empty file is named')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
