@@ -328,7 +328,7 @@ npm run contract:check -- --candidate <version> --json
 - `lib/tasks.js:5`、`:24`、`:36`、`:42`、`:58`：镜像版本注释、任务行解析、文本断行与硬换行规则。
 - `lib/schema.js:35`、`:115`、`:128`：schema 目录与闸门。
 - `lib/tools/query.js`、`lib/tools/write.js`、`lib/init.js`：命令与选项。
-- `skills/*/SKILL.md:7`、`test/openspec.test.mjs:11`、`:35`、`test/skills.test.mjs:46`、`README.md:69`、`README.md:100`、`AGENTS.md:49`、`cordis.patch.yml:3`：版本字样与对照表。
+- `skills/*/SKILL.md:7`、`test/openspec.test.mjs:11`、`:35`、`README.md:69`、`README.md:100`、`AGENTS.md:49`、`cordis.patch.yml:3`：版本字样与对照表。
 - `scripts/cli-contract.json`、`scripts/check-cli-contract.mjs`、`test/cli-contract.test.mjs`：契约检查。
 
 上游文档与 release：
