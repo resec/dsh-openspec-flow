@@ -32,6 +32,7 @@ import {
   pushLanding,
   reviewedLanding,
   saveLandings,
+  stateLanding,
   syncLanding,
   syncBatch,
   trustedPass,
@@ -250,6 +251,8 @@ test('landing documentation names the label, candidates, resume and every phase'
   assert.match(doc, /action=wait/)
   assert.match(doc, /without disposing a finding/)
   assert.match(doc, /state --fail/)
+  assert.match(doc, /the landing `state --forget <n> --apply`/)
+  assert.doesNotMatch(doc, /state <n> --forget/)
   assert.match(doc, /`review-failed`/)
   assert.match(doc, /A `pushed` landing only waits for its cleanup/)
   assert.match(doc, /`finish` retries it without pushing again/)
@@ -258,6 +261,7 @@ test('landing documentation names the label, candidates, resume and every phase'
   assert.match(doc, /landing is review-failed: <error>/)
   assert.match(doc, /abandon <n> --apply to clear the landing/)
   assert.match(doc, new RegExp(`capped at ${PR_LIST_LIMIT}`), 'the documented listing cap is the constant')
+  assert.match(doc, /pr-<n>-land/)
   assert.match(doc, /every five minutes/)
   assert.match(doc, /archive <n> --apply/)
   assert.match(doc, /body is empty/)
@@ -431,6 +435,8 @@ test('prepare creates the landing branch at the current head and reviewed checks
   const prepared = prepareLanding({ root, number: 12, apply: true, gh: fake })
   assert.equal(prepared.phase, 'prepared')
   assert.equal(prepared.landingHead, head)
+  assert.equal(prepared.worktree, join(resolvePaths(root).worktrees, 'pr-12-land'))
+  assert.equal(existsSync(join(resolvePaths(root).worktrees, 'pr-12')), false)
   const tree = git(prepared.worktree, ['rev-parse', 'HEAD^{tree}'])
   assert.throws(() => reviewedLanding({ root, number: 12, apply: true }), /pr review record/)
   reviewRecord(root, tree)
@@ -439,6 +445,26 @@ test('prepare creates the landing branch at the current head and reviewed checks
   assert.equal(reviewed.reviewedTree, tree)
   const again = reviewedLanding({ root, number: 12, apply: true })
   assert.equal(again.phase, 'reviewed')
+})
+
+test('prepare leaves an existing watch checkout clean, detached and at the same head', () => {
+  const { root, remote } = makeRepo()
+  const { head, worktree: watchWorktree } = addPullRequest(root, remote)
+  mkdirSync(resolvePaths(root).worktrees, { recursive: true })
+  git(root, ['worktree', 'add', '--detach', watchWorktree, head])
+  const before = {
+    status: git(watchWorktree, ['status', '--porcelain']),
+    head: git(watchWorktree, ['rev-parse', 'HEAD']),
+    branch: git(watchWorktree, ['rev-parse', '--abbrev-ref', 'HEAD']),
+  }
+  const prepared = prepareLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: JSON.parse(prJson(head)) }) })
+  assert.equal(prepared.worktree, join(resolvePaths(root).worktrees, 'pr-12-land'))
+  assert.equal(git(watchWorktree, ['status', '--porcelain']), before.status)
+  assert.equal(git(watchWorktree, ['rev-parse', 'HEAD']), before.head)
+  assert.equal(git(watchWorktree, ['rev-parse', '--abbrev-ref', 'HEAD']), before.branch)
+  assert.equal(before.status, '')
+  assert.equal(before.head, head)
+  assert.equal(before.branch, 'HEAD')
 })
 
 test('plan and prepare refuse a behind same-repository head without a landing entry', () => {
@@ -799,17 +825,216 @@ test('merge passes --match-head-commit with the reviewed pull request head', () 
   }
 })
 
-test('abandon clears a pre-merge landing without touching the watch entry', () => {
+test('abandon removes only the landing checkout and keeps the watch checkout', () => {
   const { root, remote } = makeRepo()
-  const { head } = addPullRequest(root, remote)
+  const { head, worktree: watchWorktree } = addPullRequest(root, remote)
+  mkdirSync(resolvePaths(root).worktrees, { recursive: true })
+  git(root, ['worktree', 'add', '--detach', watchWorktree, head])
   const fake = fakeGh({ pr: JSON.parse(prJson(head)) })
   const prepared = prepareLanding({ root, number: 12, apply: true, gh: fake })
+  assert.equal(prepared.worktree, join(resolvePaths(root).worktrees, 'pr-12-land'))
   assert.throws(() => reviewedLanding({ root, number: 12, apply: true }), /pr review record/)
   const result = abandonLanding({ root, number: 12, apply: true })
   assert.equal(result.abandoned, 12)
   assert.equal(loadLandings(root).lands['12'], undefined)
   assert.equal(existsSync(prepared.worktree), false)
-  assert.ok(JSON.parse(readFileSync(join(resolvePaths(root).cache, 'state.json'), 'utf8')).prs['12'])
+  const watch = JSON.parse(readFileSync(join(resolvePaths(root).cache, 'state.json'), 'utf8')).prs['12']
+  assert.equal(watch.worktree, watchWorktree)
+  assert.equal(watch.status, 'commented')
+  assert.equal(existsSync(watchWorktree), true)
+  assert.equal(git(watchWorktree, ['rev-parse', 'HEAD']), head)
+  const again = prepareLanding({ root, number: 12, apply: true, gh: fake })
+  assert.equal(again.worktree, prepared.worktree)
+  assert.equal(again.phase, 'prepared')
+  assert.equal(existsSync(again.worktree), true)
+})
+
+test('prepare rebuilds a landing recorded on the watch checkout without deleting it', () => {
+  const { root, remote } = makeRepo()
+  const { head, worktree } = addPullRequest(root, remote)
+  mkdirSync(resolvePaths(root).worktrees, { recursive: true })
+  git(root, ['worktree', 'add', '--detach', worktree, head])
+  git(worktree, ['switch', '-C', 'pr-land/12', head])
+  saveLandings(root, {
+    schemaVersion: 1,
+    lands: {
+      12: {
+        number: 12,
+        change: 'widget',
+        prHead: head,
+        landingBranch: 'pr-land/12',
+        worktree,
+        landingHead: head,
+        phase: 'prepared',
+        merged: false,
+        mergedHead: null,
+      },
+    },
+  })
+  const rebuilt = prepareLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: JSON.parse(prJson(head)) }) })
+  assert.equal(rebuilt.worktree, join(resolvePaths(root).worktrees, 'pr-12-land'))
+  assert.equal(loadLandings(root).lands['12'].worktree, rebuilt.worktree)
+  assert.equal(existsSync(worktree), true)
+  assert.equal(git(worktree, ['rev-parse', '--abbrev-ref', 'HEAD']), 'HEAD')
+  assert.equal(git(rebuilt.worktree, ['rev-parse', '--abbrev-ref', 'HEAD']), 'pr-land/12')
+})
+
+test('prepare refuses a previous landing checkout with local changes', () => {
+  const { root, remote } = makeRepo()
+  const { head, worktree } = addPullRequest(root, remote)
+  mkdirSync(resolvePaths(root).worktrees, { recursive: true })
+  git(root, ['worktree', 'add', '--detach', worktree, head])
+  git(worktree, ['switch', '-C', 'pr-land/12', head])
+  writeFileSync(join(worktree, 'dirty.txt'), 'dirty\n')
+  saveLandings(root, {
+    schemaVersion: 1,
+    lands: { 12: { number: 12, change: 'widget', prHead: head, landingBranch: 'pr-land/12', worktree, landingHead: head, phase: 'prepared', merged: false, mergedHead: null } },
+  })
+  assert.throws(
+    () => prepareLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: JSON.parse(prJson(head)) }) }),
+    /has local changes/,
+  )
+  assert.equal(loadLandings(root).lands['12'].worktree, worktree)
+  assert.equal(existsSync(join(worktree, 'dirty.txt')), true)
+  assert.equal(existsSync(join(resolvePaths(root).worktrees, 'pr-12-land')), false)
+})
+
+test('abandon names an unreadable previous checkout instead of calling it dirty', () => {
+  const { root, remote } = makeRepo()
+  const { head } = addPullRequest(root, remote)
+  const stray = join(tempDir('dsh-pr-review-land-stray-'), 'pr-12')
+  mkdirSync(stray, { recursive: true })
+  saveLandings(root, {
+    schemaVersion: 1,
+    lands: { 12: { number: 12, change: 'widget', prHead: head, landingBranch: 'pr-land/12', worktree: stray, landingHead: head, phase: 'prepared', merged: false, mergedHead: null } },
+  })
+  assert.throws(() => abandonLanding({ root, number: 12, apply: true }), /not a readable git checkout/)
+  assert.equal(loadLandings(root).lands['12'].worktree, stray)
+})
+
+test('abandon drops a landing whose previous checkout is gone', () => {
+  const { root, remote } = makeRepo()
+  const { head, worktree } = addPullRequest(root, remote)
+  saveLandings(root, {
+    schemaVersion: 1,
+    lands: { 12: { number: 12, change: 'widget', prHead: head, landingBranch: 'pr-land/12', worktree, landingHead: head, phase: 'prepared', merged: false, mergedHead: null } },
+  })
+  assert.deepEqual(abandonLanding({ root, number: 12, apply: true }), { abandoned: 12 })
+  assert.equal(loadLandings(root).lands['12'], undefined)
+  const prepared = prepareLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: JSON.parse(prJson(head)) }) })
+  git(root, ['worktree', 'remove', '--force', prepared.worktree])
+  assert.deepEqual(abandonLanding({ root, number: 12, apply: true }), { abandoned: 12 })
+  assert.equal(loadLandings(root).lands['12'], undefined)
+})
+
+test('state --forget keeps a shared checkout an older landing recorded', () => {
+  const { root, remote } = makeRepo()
+  const { head, worktree } = addPullRequest(root, remote)
+  mkdirSync(resolvePaths(root).worktrees, { recursive: true })
+  git(root, ['worktree', 'add', '--detach', worktree, head])
+  git(worktree, ['switch', '-C', 'pr-land/12', head])
+  saveLandings(root, {
+    schemaVersion: 1,
+    lands: { 12: { number: 12, change: 'widget', prHead: head, landingBranch: 'pr-land/12', worktree, landingHead: head, phase: 'blocked', merged: false, mergedHead: null } },
+  })
+  assert.deepEqual(stateLanding({ root, number: 12, forget: true, apply: true }), { forgotten: 12 })
+  assert.equal(loadLandings(root).lands['12'], undefined)
+  assert.equal(existsSync(worktree), true)
+  assert.equal(git(worktree, ['rev-parse', '--abbrev-ref', 'HEAD']), 'HEAD')
+  assert.equal(git(root, ['branch', '--list', 'pr-land/12']).trim(), '')
+  const prepared = prepareLanding({ root, number: 12, apply: true, gh: fakeGh({ pr: JSON.parse(prJson(head)) }) })
+  assert.equal(prepared.worktree, join(resolvePaths(root).worktrees, 'pr-12-land'))
+  assert.equal(git(prepared.worktree, ['rev-parse', '--abbrev-ref', 'HEAD']), 'pr-land/12')
+})
+
+test('state --forget removes an owned landing checkout and keeps the watch checkout', () => {
+  const { root, remote } = makeRepo()
+  const { head, worktree: watchWorktree } = addPullRequest(root, remote)
+  const paths = resolvePaths(root)
+  mkdirSync(paths.worktrees, { recursive: true })
+  git(root, ['worktree', 'add', '--detach', watchWorktree, head])
+  const landingWorktree = join(paths.worktrees, 'pr-12-land')
+  git(root, ['worktree', 'add', '-q', landingWorktree, '-b', 'pr-land/12', head])
+  saveLandings(root, {
+    schemaVersion: 1,
+    lands: {
+      12: {
+        number: 12,
+        change: 'widget',
+        prHead: head,
+        landingBranch: 'pr-land/12',
+        worktree: landingWorktree,
+        landingHead: head,
+        phase: 'pushed',
+        merged: true,
+        mergedHead: head,
+        pushedHead: head,
+      },
+    },
+  })
+  assert.deepEqual(stateLanding({ root, number: 12, forget: true, apply: true }), { forgotten: 12 })
+  assert.equal(loadLandings(root).lands['12'], undefined)
+  assert.equal(existsSync(landingWorktree), false, 'the owned landing checkout is still on disk')
+  assert.equal(git(root, ['branch', '--list', 'pr-land/12']).trim(), '', 'the landing branch survived the forget')
+  assert.equal(existsSync(watchWorktree), true, 'the forget removed the watch checkout')
+  assert.equal(loadState(root).prs['12'].worktree, watchWorktree)
+})
+
+test('state --forget reports a landing branch that is checked out elsewhere', () => {
+  const { root, remote } = makeRepo()
+  const { head, worktree } = addPullRequest(root, remote)
+  mkdirSync(resolvePaths(root).worktrees, { recursive: true })
+  git(root, ['worktree', 'add', '--detach', worktree, head])
+  git(root, ['worktree', 'add', '-q', join(resolvePaths(root).worktrees, 'pr-13'), '-b', 'pr-land/12', head])
+  saveLandings(root, {
+    schemaVersion: 1,
+    lands: { 12: { number: 12, change: 'widget', prHead: head, landingBranch: 'pr-land/12', worktree, landingHead: head, phase: 'blocked', merged: false, mergedHead: null } },
+  })
+  assert.throws(
+    () => stateLanding({ root, number: 12, forget: true, apply: true }),
+    /failed to delete the landing branch pr-land\/12/,
+  )
+  assert.equal(loadLandings(root).lands['12'].number, 12)
+})
+
+test('finish removes a shared checkout only after the merge', () => {
+  const { root, remote } = makeRepo()
+  const { head, worktree } = addPullRequest(root, remote)
+  git(root, ['mv', 'openspec/changes/widget', 'openspec/changes/archive/2026-01-01-widget'])
+  git(root, ['commit', '-qm', 'archive widget'])
+  git(root, ['push', '-q', 'origin', 'main'])
+  const mainHead = git(root, ['rev-parse', 'HEAD'])
+  mkdirSync(resolvePaths(root).worktrees, { recursive: true })
+  git(root, ['worktree', 'add', '--detach', worktree, head])
+  git(worktree, ['switch', '-C', 'pr-land/12', head])
+  saveLandings(root, {
+    schemaVersion: 1,
+    lands: {
+      12: {
+        number: 12,
+        change: 'widget',
+        prHead: head,
+        preMergeMain: head,
+        landingBranch: 'pr-land/12',
+        worktree,
+        landingHead: head,
+        reviewedTree: null,
+        mergedHead: head,
+        archiveCommit: mainHead,
+        pushedHead: mainHead,
+        merged: true,
+        phase: 'pushed',
+        error: null,
+        attempts: 0,
+      },
+    },
+  })
+  assert.equal(git(root, ['rev-parse', '--verify', 'pr-land/12']), head)
+  const manifest = finishLanding({ root, number: 12, apply: true })
+  assert.equal(manifest.pushedHead, mainHead)
+  assert.equal(existsSync(worktree), false)
+  assert.equal(git(root, ['branch', '--list', 'pr-land/12']).trim(), '')
+  assert.equal(loadLandings(root).lands['12'], undefined)
 })
 
 
@@ -1402,7 +1627,7 @@ test('candidates reports a label-removed review-failed landing and its recovery 
   const { root, remote } = makeRepo()
   const { head } = addPullRequest(root, remote)
   const paths = resolvePaths(root)
-  const worktree = join(paths.worktrees, 'pr-12')
+  const worktree = join(paths.worktrees, 'pr-12-land')
   mkdirSync(paths.worktrees, { recursive: true })
   git(root, ['worktree', 'add', '--detach', worktree, head])
   saveLandings(root, {
@@ -1489,7 +1714,7 @@ test('clearing a review-failed landing unblocks another pull request prepare', (
 test('state --fail records review-failed, keeps the checkout and abandon clears it', () => {
   const { root, remote } = makeRepo()
   const { head } = addPullRequest(root, remote)
-  const worktree = join(resolvePaths(root).worktrees, 'pr-12')
+  const worktree = join(resolvePaths(root).worktrees, 'pr-12-land')
   mkdirSync(worktree, { recursive: true })
   saveLandings(root, {
     schemaVersion: 1,

@@ -49,6 +49,8 @@ export const LANDINGS_FILE = 'landings.json'
 export const MANIFEST_DIRECTORY = 'landings'
 /** Local landing branch prefix. */
 export const LANDING_BRANCH_PREFIX = 'pr-land/'
+/** Suffix of the landing checkout directory under the worktree directory. */
+export const LANDING_WORKTREE_SUFFIX = '-land'
 /**
  * Phases that keep a landing open or awaiting a retry.
  * `pushed` is deliberately absent: main is already pushed and only the cleanup
@@ -447,12 +449,45 @@ export function failLanding({ root = mainWorktree(), number, error, apply = fals
   return entry
 }
 
-/** Remove a landing checkout and branch after the PR is not merged. */
-function removeLandingCheckout(root, entry) {
-  if (existsSync(entry.worktree)) {
-    spawnSync('git', ['-C', root, 'worktree', 'remove', '--force', entry.worktree], { encoding: 'utf8' })
+/** Resolve the landing checkout of one pull request. */
+function landingWorktree(root, number) {
+  return join(landPaths(root).worktrees, `pr-${number}${LANDING_WORKTREE_SUFFIX}`)
+}
+
+/** Whether the landing entry owns the checkout it names. */
+function ownsLandingWorktree(root, entry) {
+  return entry.worktree === landingWorktree(root, entry.number)
+}
+
+/** Delete the landing branch, tolerating a branch that is already gone. */
+function deleteLandingBranch(root, entry) {
+  const branch = String(entry.landingBranch ?? '')
+  if (branch === '') return
+  if (gitMaybe(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]) === undefined) return
+  try {
+    git(root, ['branch', '-D', branch])
+  } catch (error) {
+    const text = error instanceof Error ? error.message : String(error)
+    throw new Error(`failed to delete the landing branch ${branch}: ${text}`)
   }
-  spawnSync('git', ['-C', root, 'branch', '-D', entry.landingBranch], { encoding: 'utf8' })
+}
+
+/** Remove a landing checkout and branch, leaving a shared watch checkout in place. */
+function removeLandingCheckout(root, entry) {
+  const checkout = String(entry.worktree ?? '')
+  if (ownsLandingWorktree(root, entry)) {
+    if (existsSync(checkout)) spawnSync('git', ['-C', root, 'worktree', 'remove', '--force', checkout], { encoding: 'utf8' })
+  } else if (existsSync(checkout)) {
+    const status = gitMaybe(checkout, ['status', '--porcelain'])
+    if (status === undefined) {
+      throw new Error(`the previous landing checkout ${checkout} is not a readable git checkout; remove it by hand and retry`)
+    }
+    if (status !== '') {
+      throw new Error(`the previous landing checkout ${checkout} has local changes; clean it and retry`)
+    }
+    git(checkout, ['switch', '--detach'])
+  }
+  deleteLandingBranch(root, entry)
 }
 
 /** Reject a second unfinished landing. */
@@ -471,20 +506,20 @@ export function prepareLanding({ root = mainWorktree(), number, gh: ghRunner = g
   if (!apply) return { dryRun: true, ...plan }
   const lands = loadLandings(root)
   assertSingleLanding(lands, n)
+  const paths = landPaths(root)
+  const worktree = landingWorktree(root, n)
   const existing = lands.lands[String(n)]
   if (existing !== undefined) {
     if (['archive-pending', 'archive-failed', 'archived', 'push-pending', 'pushed'].includes(existing.phase)) {
       throw new Error(`PR #${n} is already past the merge phase (${existing.phase}); finish or inspect it`)
     }
-    if (existing.prHead === plan.head && (existing.phase === 'prepared' || existing.phase === 'reviewed')) {
+    if (existing.worktree === worktree && existing.prHead === plan.head && (existing.phase === 'prepared' || existing.phase === 'reviewed')) {
       return existing
     }
     removeLandingCheckout(root, existing)
     delete lands.lands[String(n)]
     saveLandings(root, lands)
   }
-  const paths = landPaths(root)
-  const worktree = join(paths.worktrees, `pr-${n}`)
   git(root, ['fetch', 'origin', `+pull/${n}/head:refs/pr-review/pr-${n}`])
   git(root, ['fetch', 'origin', 'main'])
   const fetched = git(root, ['rev-parse', `refs/pr-review/pr-${n}`])
@@ -1075,9 +1110,13 @@ export function finishLanding({ root = mainWorktree(), number, apply = false, se
     finishedAt: new Date().toISOString(),
   }
   writeJson(join(landPaths(root).manifests, `pr-${n}-${entry.mergedHead}.json`), manifest)
-  if (existsSync(entry.worktree)) git(root, ['worktree', 'remove', '--force', entry.worktree])
-  spawnSync('git', ['-C', root, 'branch', '-D', entry.landingBranch], { encoding: 'utf8' })
-  forgetPullRequest({ root, number: n, change: entry.change, worktree: entry.worktree })
+  if (ownsLandingWorktree(root, entry)) {
+    if (existsSync(entry.worktree)) git(root, ['worktree', 'remove', '--force', entry.worktree])
+  } else if (existsSync(String(entry.worktree ?? ''))) {
+    git(entry.worktree, ['switch', '--detach'])
+  }
+  deleteLandingBranch(root, entry)
+  forgetPullRequest({ root, number: n, change: entry.change })
   delete lands.lands[String(n)]
   saveLandings(root, lands)
   const lock = readLockOwner(root)
@@ -1114,8 +1153,7 @@ export function stateLanding({ root = mainWorktree(), number, forget = false, ap
   if (entry === undefined) throw new Error(`PR #${n} has no landing state`)
   if (!apply) return { dryRun: true, entry }
   if (!TERMINAL_PHASES.has(entry.phase)) throw new Error(`PR #${n} is still ${entry.phase}; finish or abandon it first`)
-  if (existsSync(entry.worktree)) spawnSync('git', ['-C', root, 'worktree', 'remove', '--force', entry.worktree], { encoding: 'utf8' })
-  spawnSync('git', ['-C', root, 'branch', '-D', entry.landingBranch], { encoding: 'utf8' })
+  removeLandingCheckout(root, entry)
   delete lands.lands[String(n)]
   saveLandings(root, lands)
   return { forgotten: n }
