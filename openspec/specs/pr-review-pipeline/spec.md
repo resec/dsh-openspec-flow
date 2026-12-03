@@ -579,8 +579,13 @@ Checks SHALL be grouped by workflow name and check name, or by status context na
 
 #### Scenario: Refused pull request
 
-- **WHEN** an open pull request lacks the label, has an uncommented or moved watch entry, or fails another gate
+- **WHEN** the listing returns an open pull request without the label, or a pull request has an uncommented or moved watch entry, or fails another gate
 - **THEN** `candidates` does not list it and reports the first refusal reason
+
+#### Scenario: An unlabeled pull request is never inspected
+
+- **WHEN** an open pull request does not carry the `mergeable` label
+- **THEN** the label-scoped listing does not return it, so `candidates` neither lists nor reads it
 
 #### Scenario: Another landing is unfinished
 
@@ -1872,3 +1877,22 @@ A landing whose main is already pushed SHALL NOT count as unfinished: only the c
 
 - **WHEN** `HEAD` or `origin/main` no longer contains the pushed head
 - **THEN** `finish` refuses and names `state --forget <n> --apply` as the recovery
+
+### Requirement: Bounded label-scoped listing
+
+`candidates` and owner-review reconcile SHALL give their label (`mergeable`, `owner-review`) to `gh pr list` so GitHub, not a recent window, selects the entries, and SHALL read each listing under one fixed entry cap. When a listing returns as many entries as the cap, the command SHALL report the truncation with the entry count instead of dropping older labeled pull requests silently.
+
+#### Scenario: The listing carries the label
+
+- **WHEN** `candidates` or owner-review reconcile lists open pull requests
+- **THEN** the `gh pr list` request carries that command's label and the fixed entry cap
+
+#### Scenario: The listing reaches the cap
+
+- **WHEN** a label-scoped listing returns as many entries as the cap
+- **THEN** the command reports a truncation note with the entry count and lists no entry beyond it
+
+#### Scenario: The listing stays below the cap
+
+- **WHEN** a label-scoped listing returns fewer entries than the cap
+- **THEN** the command reports no truncation note
