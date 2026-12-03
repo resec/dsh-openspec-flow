@@ -41,6 +41,16 @@ test('a signal-terminated run is not repeated', () => {
   assert.equal(isCoverageReportFailure({ status: null, signal: 'SIGTERM', tail: emptyCoverageTail() }), false)
 })
 
+test('an echoed summary cannot stand in for the run verdict', () => {
+  const echoed = [
+    emptyCoverageTail(),
+    'ℹ tests 2077',
+    'ℹ pass 2075',
+    'ℹ fail 2',
+  ].join('\n')
+  assert.equal(isCoverageReportFailure({ status: 1, tail: echoed }), false)
+})
+
 test('a reworded message is not repeated', () => {
   const reworded = emptyCoverageTail().replace(EMPTY_COVERAGE_MARKER, 'coverage file was empty')
   assert.equal(isCoverageReportFailure({ status: 1, tail: reworded }), false)
