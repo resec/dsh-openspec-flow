@@ -25,7 +25,8 @@ None. `lab-harness` already requires all three behaviours in "The lab drives hea
 ## Impact
 
 - `scripts/lab/drivers/web.mjs`: page-event recording, the open-page check, strict workspace selection.
-- `scripts/lab/index.mjs`: call the open-page check, keep `artifacts/web.png`, record screenshot paths and page-event counts in the report.
+- `scripts/lab/index.mjs`: call the open-page check, keep `artifacts/web.png`, and assemble the report through the exported `buildRunReport`, which records screenshot paths and page-event counts.
 - `test/lab-web-helpers.test.mjs`: fake pages with absent controls, the page-error case, the screenshot record.
+- `test/lab-runner.test.mjs`: the report's web counts, its screenshot list and the startup-token redaction.
 - `docs/lab.md` and its guard `test/lab-doc.test.mjs`.
 - No dependency, workflow, hook, spec or `dist/` change. No real browser is started by the tests.

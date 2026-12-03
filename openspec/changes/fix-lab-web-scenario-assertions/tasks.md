@@ -17,6 +17,7 @@
 - [x] 3.2 Assert that a page error fails the open check and that a clean page records the screenshot path with the file present.
 - [x] 3.3 Assert the throws for a missing button, a missing path editor, an unentered directory, an unrenamed breadcrumb, a picker that stays open and a workspace that is not adopted.
 - [x] 3.4 Rename the `browserPresent` case to its real semantics; leave the function unchanged.
+- [x] 3.5 Extract the report assembly into `buildRunReport` and cover the web counts, the screenshot list and the token redaction in `test/lab-runner.test.mjs`.
 
 ## 4. Update the documentation
 
