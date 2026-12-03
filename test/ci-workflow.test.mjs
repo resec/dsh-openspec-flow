@@ -5,10 +5,126 @@ import { PNPM_VERSION } from '../scripts/lab/core/doctor.mjs'
 
 const WORKFLOW = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8')
 
+// The workflow is read by indentation: a job is a two-space key under `jobs:`, a step is a
+// `- ` item at six spaces under the job's `steps:`. Reading the jobs apart lets a test say
+// which job runs a command and in which order, instead of searching the whole file.
+function readJobs(text) {
+  const lines = text.split('\n')
+  const start = lines.findIndex((line) => line === 'jobs:')
+  assert.ok(start >= 0, 'the workflow has no jobs section')
+  const jobs = new Map()
+  let name = null
+  for (const line of lines.slice(start + 1)) {
+    if (line.trim() === '') continue
+    const header = /^ {2}([A-Za-z0-9_-]+):$/.exec(line)
+    if (header) {
+      name = header[1]
+      jobs.set(name, [])
+      continue
+    }
+    assert.ok(name !== null, `the workflow has a line outside any job: ${line}`)
+    jobs.get(name).push(line)
+  }
+  return jobs
+}
+
+function readSteps(lines, job) {
+  const start = lines.findIndex((line) => line === '    steps:')
+  assert.ok(start >= 0, `the ${job} job has no steps list`)
+  const steps = []
+  for (const line of lines.slice(start + 1)) {
+    const marker = /^ {6}- (.*)$/.exec(line)
+    if (marker) {
+      steps.push(marker[1])
+      continue
+    }
+    assert.ok(steps.length > 0, `the ${job} job has a line outside a step: ${line}`)
+    steps[steps.length - 1] += `\n${line}`
+  }
+  return steps
+}
+
+const JOBS = readJobs(WORKFLOW)
+const STEPS = new Map([...JOBS].map(([job, lines]) => [job, readSteps(lines, job)]))
+
+function jobLines(job) {
+  const lines = JOBS.get(job)
+  assert.ok(lines, `the workflow has no ${job} job`)
+  return lines
+}
+
+// Every step of every job that carries the needle.
+function matches(needle) {
+  const found = []
+  for (const [job, steps] of STEPS) {
+    steps.forEach((step, index) => {
+      if (step.includes(needle)) found.push({ job, index, step })
+    })
+  }
+  return found
+}
+
+// The needle must live in exactly one step of one job, so a step moved into the wrong job
+// fails here instead of passing on a whole-file substring match.
+function ownerOf(needle) {
+  const found = matches(needle)
+  const where = found.map((entry) => `${entry.job}#${String(entry.index)}`).join(', ')
+  assert.equal(found.length, 1, `${needle} must appear in exactly one step, found ${found.length}: ${where}`)
+  return found[0]
+}
+
+function stepOf(job, needle) {
+  const found = matches(needle).filter((entry) => entry.job === job)
+  const elsewhere = matches(needle).filter((entry) => entry.job !== job)
+  const where = elsewhere.map((entry) => `${entry.job}#${String(entry.index)}`).join(', ')
+  assert.equal(
+    found.length,
+    1,
+    `the ${job} job must hold ${needle} in exactly one step; found ${found.length} there${where === '' ? '' : ` and ${String(elsewhere.length)} outside it in ${where}`}`,
+  )
+  return found[0]
+}
+
+function assertOrder(job, needles) {
+  let lastIndex = -1
+  let lastName = null
+  for (const needle of needles) {
+    const found = stepOf(job, needle)
+    assert.ok(found.index > lastIndex, `the ${job} job must run ${needle} after ${lastName}`)
+    lastIndex = found.index
+    lastName = needle
+  }
+}
+
+function attribute(job, key) {
+  const prefix = `    ${key}:`
+  const line = jobLines(job).find((entry) => entry.startsWith(prefix))
+  assert.ok(line, `the ${job} job has no ${key}`)
+  return line.slice(prefix.length).trim()
+}
+
+function capture(pattern, text) {
+  const match = pattern.exec(text)
+  assert.ok(match, `${pattern} does not match ${JSON.stringify(text)}`)
+  return match[1]
+}
+
 test('CI is pull-request driven, read-only and Ubuntu-only', () => {
-  assert.match(WORKFLOW, /^on:\n/m)
-  assert.match(WORKFLOW, /^  pull_request:\n/m)
-  assert.match(WORKFLOW, /^permissions:\n  contents: read$/m)
+  assert.match(WORKFLOW, /^on:\n  pull_request:\n/m)
+  const permissions = /^permissions:\n((?: {2}\S.*\n)+)/m.exec(WORKFLOW)
+  assert.ok(permissions, 'the workflow declares no permissions block')
+  assert.deepEqual(
+    permissions[1].trim().split('\n').map((line) => line.trim()),
+    ['contents: read'],
+    'CI must grant contents: read and no other permission',
+  )
+  assert.doesNotMatch(WORKFLOW, /^\s*permissions:\s*(?:write-all|read-all)$/m)
+  assert.doesNotMatch(WORKFLOW, /^ {4}permissions:/m, 'permissions must stay at the workflow level')
+  assert.doesNotMatch(WORKFLOW, /:\s*write$/m)
+  assert.deepEqual([...JOBS.keys()].sort(), ['lab', 'verify'])
+  for (const job of JOBS.keys()) {
+    assert.equal(attribute(job, 'runs-on'), 'ubuntu-latest', `the ${job} job must run on ubuntu-latest`)
+  }
   assert.doesNotMatch(WORKFLOW, /macos/i)
 })
 
@@ -23,65 +139,121 @@ test('only a pull-request run cancels the run in progress', () => {
   assert.match(block[1], /^ {2}cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}$/mu)
 })
 
-test('both jobs derive Node from the baseline file', () => {
-  assert.match(WORKFLOW, /^  verify:$/m)
-  assert.match(WORKFLOW, /^  lab:$/m)
-  assert.equal((WORKFLOW.match(/coverage\.baseline\.json/g) ?? []).length, 2)
-  assert.equal((WORKFLOW.match(/steps\.node-pin\.outputs\.version/g) ?? []).length, 2)
+test('both jobs declare a bounded timeout', () => {
+  for (const job of ['verify', 'lab']) {
+    const declared = attribute(job, 'timeout-minutes')
+    const minutes = Number(declared)
+    assert.ok(Number.isInteger(minutes), `the ${job} job must declare whole minutes, got ${declared}`)
+    assert.ok(minutes > 0 && minutes <= 60, `the ${job} job must declare a timeout within an hour, got ${declared}`)
+  }
 })
 
-test('the verify job runs the change, skill and verification gates', () => {
+test('both jobs derive Node from the baseline file', () => {
+  for (const job of ['verify', 'lab']) {
+    const pin = stepOf(job, 'coverage.baseline.json')
+    assert.match(pin.step, /^id: node-pin$/m, `the ${job} job must name the pin step`)
+    assert.equal(
+      matches('steps.node-pin.outputs.version').filter((entry) => entry.job === job).length,
+      1,
+      `the ${job} job must feed the pin into setup-node once`,
+    )
+    const setup = stepOf(job, 'node-version: ${{ steps.node-pin.outputs.version }}')
+    assert.match(setup.step, /^uses: actions\/setup-node@v7$/m)
+    assert.match(setup.step, /^\s*cache: npm$/m)
+    assert.ok(setup.index > pin.index, `the ${job} job must pin Node before setup-node`)
+    stepOf(job, 'uses: actions/checkout@v7')
+  }
+})
+
+test('the verify job runs the change, skill and verification gates in order', () => {
   for (const command of [
-    'npm ci',
-    'check-pr-change.mjs',
+    'scripts/check-pr-change.mjs',
     'check-generated-skills.mjs --base',
     'npm run openspec:check',
     'npm run check:requirement-length',
     'npm run verify',
   ]) {
-    assert.ok(WORKFLOW.includes(command), command)
+    const owner = ownerOf(command)
+    assert.equal(owner.job, 'verify', `${command} must run in the verify job and nowhere else; found it in ${owner.job}#${String(owner.index)}`)
   }
+  assertOrder('verify', [
+    'run: npm ci',
+    'check-pr-change.mjs',
+    'check-generated-skills.mjs --base',
+    'npm run openspec:check',
+    'npm run check:requirement-length',
+    'npm run verify',
+  ])
 })
 
-test('the requirement length gate runs after strict validation and before verification', () => {
-  const validation = WORKFLOW.indexOf('npm run openspec:check')
-  const gate = WORKFLOW.indexOf('npm run check:requirement-length')
-  const verification = WORKFLOW.indexOf('npm run verify')
-  assert.ok(validation >= 0, 'the workflow does not run openspec:check')
-  assert.ok(gate > validation, 'the length gate must run after openspec:check')
-  assert.ok(verification > gate, 'the length gate must run before npm run verify')
-})
-
-test('the change check compares the base with the pull-request head', () => {
-  const verify = WORKFLOW.slice(WORKFLOW.indexOf('\n  verify:\n'), WORKFLOW.indexOf('\n  lab:\n'))
-  assert.match(verify, /PR_BASE_SHA: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/u)
-  assert.match(verify, /PR_HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/u)
-  assert.match(verify, /check-pr-change\.mjs "\$\{arguments\[@\]\}"/u)
-  assert.match(verify, /fetch-depth: 0/u)
-})
-
-test('the change check grants the maintainer exemption only to a same-repository maintainer pull request', () => {
-  const verify = WORKFLOW.slice(WORKFLOW.indexOf('\n  verify:\n'), WORKFLOW.indexOf('\n  lab:\n'))
-  assert.match(verify, /PR_AUTHOR: \$\{\{ github\.event\.pull_request\.user\.login \}\}/u)
-  assert.match(verify, /PR_HEAD_REPO: \$\{\{ github\.event\.pull_request\.head\.repo\.full_name \}\}/u)
-  assert.match(verify, /REPOSITORY: \$\{\{ github\.repository \}\}/u)
-  assert.match(verify, /if \[ "\$PR_AUTHOR" = "resec" \] && \[ "\$PR_HEAD_REPO" = "\$REPOSITORY" \]; then/u)
-  assert.match(verify, /arguments\+=\(--maintainer\)/u)
-  const step = verify.slice(verify.indexOf('- name: change check'), verify.indexOf('- name: generated skill check'))
-  const run = step.slice(step.indexOf('run: |'))
-  assert.doesNotMatch(run, /\$\{\{/u)
-})
-
-test('the lab job installs the browser where the doctor looks', () => {
+test('the lab job installs pnpm, the font and Chromium before the doctor and the lab', () => {
   for (const command of [
-    'PLAYWRIGHT_BROWSERS_PATH: .cache/lab/pw-browsers',
+    'pnpm/action-setup@v6',
     'fonts-wqy-zenhei',
     'npx playwright install --with-deps chromium',
     'npm run lab -- doctor',
     'npm run test:lab -- --mock-only',
   ]) {
-    assert.ok(WORKFLOW.includes(command), command)
+    const owner = ownerOf(command)
+    assert.equal(owner.job, 'lab', `${command} must run in the lab job and nowhere else; found it in ${owner.job}#${String(owner.index)}`)
   }
+  assertOrder('lab', [
+    'pnpm/action-setup@v6',
+    'run: npm ci',
+    'fonts-wqy-zenhei',
+    'npx playwright install --with-deps chromium',
+    'npm run lab -- doctor',
+    'npm run test:lab -- --mock-only',
+  ])
+  const font = stepOf('lab', 'fonts-wqy-zenhei')
+  assert.match(font.step, /run: sudo apt-get update && sudo apt-get install -y fonts-wqy-zenhei/)
+  assert.ok(
+    font.index < stepOf('lab', 'npm run lab -- doctor').index,
+    'the CJK font must be installed before the doctor checks for it',
+  )
+})
+
+test('the lab job installs the browser where the doctor looks', () => {
+  assert.ok(jobLines('lab').includes('    env:'), 'the lab job must declare env')
+  assert.ok(
+    jobLines('lab').includes('      PLAYWRIGHT_BROWSERS_PATH: .cache/lab/pw-browsers'),
+    'the lab job must point PLAYWRIGHT_BROWSERS_PATH at .cache/lab/pw-browsers',
+  )
+  assert.ok(
+    !jobLines('verify').some((line) => line.includes('PLAYWRIGHT_BROWSERS_PATH')),
+    'the verify job must not set PLAYWRIGHT_BROWSERS_PATH',
+  )
+  const caches = matches('uses: actions/cache@v6').filter((entry) => entry.job === 'lab')
+  assert.equal(caches.length, 2, 'the lab job must cache the browser and the DSH checkout')
+  assert.deepEqual(
+    caches.map((entry) => capture(/^\s*path: (\S+)$/m, entry.step)).sort(),
+    ['.cache/lab/dsh', '.cache/lab/pw-browsers'],
+  )
+  assert.deepEqual(
+    caches.map((entry) => capture(/hashFiles\('([^']+)'\)/, entry.step)).sort(),
+    ['package-lock.json', 'package.json'],
+  )
+})
+
+test('the change check compares the base with the pull-request head', () => {
+  const { step } = stepOf('verify', 'name: change check')
+  assert.match(step, /PR_BASE_SHA: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/u)
+  assert.match(step, /PR_HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/u)
+  assert.match(step, /check-pr-change\.mjs "\$\{arguments\[@\]\}"/u)
+  const checkout = stepOf('verify', 'fetch-depth: 0')
+  assert.match(checkout.step, /uses: actions\/checkout@v7/u)
+  assert.ok(checkout.index < stepOf('verify', 'name: change check').index)
+})
+
+test('the change check grants the maintainer exemption only to a same-repository maintainer pull request', () => {
+  const { step } = stepOf('verify', 'name: change check')
+  assert.match(step, /PR_AUTHOR: \$\{\{ github\.event\.pull_request\.user\.login \}\}/u)
+  assert.match(step, /PR_HEAD_REPO: \$\{\{ github\.event\.pull_request\.head\.repo\.full_name \}\}/u)
+  assert.match(step, /REPOSITORY: \$\{\{ github\.repository \}\}/u)
+  assert.match(step, /if \[ "\$PR_AUTHOR" = "resec" \] && \[ "\$PR_HEAD_REPO" = "\$REPOSITORY" \]; then/u)
+  assert.match(step, /arguments\+=\(--maintainer\)/u)
+  const run = step.slice(step.indexOf('run: |'))
+  assert.doesNotMatch(run, /\$\{\{/u)
 })
 
 test('the lab job pins the repository npm cache before the lab commands', () => {
@@ -93,13 +265,13 @@ test('the lab job pins the repository npm cache before the lab commands', () => 
 })
 
 test('the lab job provisions the pinned pnpm before npm ci', () => {
-  const lab = WORKFLOW.slice(WORKFLOW.indexOf('\n  lab:\n'))
-  const action = lab.indexOf('pnpm/action-setup@v6')
-  const workflowPin = /pnpm\/action-setup@v6[\s\S]*?version:\s*(\S+)/.exec(lab)
-  const install = lab.indexOf('npm ci')
-  assert.ok(action >= 0, 'the lab job does not install pnpm')
+  const action = stepOf('lab', 'pnpm/action-setup@v6')
+  const workflowPin = /pnpm\/action-setup@v6[\s\S]*?version:\s*(\S+)/.exec(action.step)
   assert.ok(workflowPin, 'the lab job does not pin a pnpm version')
-  assert.ok(install > action, 'the lab job installs pnpm after npm ci')
+  assert.ok(
+    action.index < stepOf('lab', 'run: npm ci').index,
+    'the lab job installs pnpm before npm ci',
+  )
   assert.equal(
     workflowPin[1],
     PNPM_VERSION,
@@ -116,6 +288,14 @@ test('the lab job provisions the pinned pnpm before npm ci', () => {
   )
 })
 
+test('npm ci runs once in each job', () => {
+  assert.deepEqual(
+    matches('run: npm ci').map((entry) => entry.job).sort(),
+    ['lab', 'verify'],
+    'each job must install the locked dependencies exactly once',
+  )
+})
+
 test('every action reference uses the Node 24 major', () => {
   const allowed = new Set([
     'actions/checkout@v7',
@@ -128,16 +308,16 @@ test('every action reference uses the Node 24 major', () => {
   for (const reference of references) {
     assert.ok(allowed.has(reference), `${reference} is not an allowlisted Node 24 action reference`)
   }
-  for (const [reference, count] of [
-    ['actions/checkout@v7', 2],
-    ['actions/setup-node@v7', 2],
-    ['actions/cache@v6', 2],
-    ['pnpm/action-setup@v6', 1],
-  ]) {
-    assert.equal(
-      references.filter((entry) => entry === reference).length,
-      count,
-      `${reference} must appear ${count} time(s)`,
-    )
-  }
+  const byJob = new Map([...STEPS].map(([job, steps]) => [
+    job,
+    steps.flatMap((step) => [...step.matchAll(/uses:\s*(\S+)/g)].map((match) => match[1])),
+  ]))
+  assert.deepEqual(byJob.get('verify').sort(), ['actions/checkout@v7', 'actions/setup-node@v7'])
+  assert.deepEqual(byJob.get('lab').sort(), [
+    'actions/cache@v6',
+    'actions/cache@v6',
+    'actions/checkout@v7',
+    'actions/setup-node@v7',
+    'pnpm/action-setup@v6',
+  ])
 })
