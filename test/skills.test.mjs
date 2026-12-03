@@ -214,6 +214,115 @@ function unqualifiedActions(section, kind) {
   return missing
 }
 
+/**
+ * The section under a `## ` heading, up to the next heading.
+ * @param text - skill body.
+ * @param heading - heading line, for example `## Archive inputs`.
+ * @returns the section body.
+ */
+function sectionText(text, heading) {
+  const start = text.indexOf(`${heading}\n`)
+  assert.ok(start >= 0, `${heading} must exist`)
+  const rest = text.slice(start + heading.length)
+  const end = rest.search(/\n##\s/)
+  return end < 0 ? rest : rest.slice(0, end)
+}
+
+/**
+ * Split a block into sentences so a directive cannot borrow a field from a
+ * neighbouring sentence.
+ * @param block - paragraph or list group.
+ * @returns the sentences.
+ */
+function sentences(block) {
+  return block.split(/(?<=\.)\s+|\n/).filter((line) => line.trim() !== '')
+}
+
+/** A verb that tells the agent to act on a returned value. */
+const DIRECTIVE_VERB = /\b(?:follow|follows|apply|applies|use|uses|honou?rs?|respects?)\b/i
+
+/**
+ * Assert that one sentence names the returned fields, directs the agent to
+ * follow them and names the tool that returns them.
+ *
+ * The check is scoped to a section when one is given, so a formatting-only
+ * blank line cannot move a field out of the block under test, and the directive
+ * sentence itself must carry both backticked field names, so a prose mention of
+ * a field cannot stand in for one the skill fails to return.
+ * @param text - skill body.
+ * @param options - label, expected fields, tools, section and extra markers.
+ */
+function assertFollowsReturned(text, { label, fields, tools, markers = [], section }) {
+  const scope = section === undefined ? text : sectionText(text, section)
+  const blocks = section === undefined
+    ? scope.split(/\n\s*\n/).filter((block) => block.trim() !== '')
+    : [scope]
+  const directed = blocks.filter((block) =>
+    sentences(block).some(
+      (sentence) =>
+        DIRECTIVE_VERB.test(sentence) && fields.every((field) => sentence.includes(`\`${field}\``)),
+    ),
+  )
+  assert.ok(
+    directed.length > 0,
+    `${label} must tell the agent to follow the returned ${fields.join(' and ')}`,
+  )
+  const named = directed.filter((block) => tools.every((tool) => block.includes(tool)))
+  assert.ok(
+    named.length > 0,
+    `${label} must name ${tools.join(' and ')} where it names ${fields.join(' and ')}`,
+  )
+  for (const marker of markers) {
+    assert.ok(
+      named.some((block) => marker.test(block)),
+      `${label} must name ${marker} where it names ${fields.join(' and ')}`,
+    )
+  }
+}
+
+test('the propose and update skills follow the returned artifact context and rules', () => {
+  for (const [name, label] of [
+    ['openspec-propose', 'propose'],
+    ['openspec-update-change', 'update'],
+  ]) {
+    const raw = readFileSync(packagedSkillPath(name), 'utf8')
+    assertFollowsReturned(raw, {
+      label,
+      fields: ['context', 'rules'],
+      tools: ['openspec_inspect'],
+      markers: [/action: "instructions"/],
+    })
+  }
+})
+
+test('the apply skill follows the returned context and guidance', () => {
+  assertFollowsReturned(readFileSync(packagedSkillPath('openspec-apply-change'), 'utf8'), {
+    label: 'apply',
+    fields: ['context', 'guidance'],
+    tools: ['openspec_apply_next'],
+  })
+})
+
+test('the archive skill reads the returned archive context and guidance first', () => {
+  const archive = readFileSync(packagedSkillPath('openspec-archive-change'), 'utf8')
+  assertFollowsReturned(archive, {
+    label: 'archive',
+    fields: ['context', 'guidance'],
+    tools: ['openspec_inspect'],
+    markers: [/action: "instructions"/, /artifact: "archive"/],
+    section: '## Archive inputs',
+  })
+  assert.match(archive, /both are absent[\s\S]{0,20}continue/, 'archive continues when both fields are absent')
+  const readIndex = archive.indexOf('artifact: "archive"')
+  const callIndex = archive.search(/-\s+Call `openspec_archive`/)
+  assert.ok(readIndex >= 0, 'archive names the archive artifact')
+  assert.ok(callIndex >= 0, 'archive calls openspec_archive from its own bullet')
+  assert.ok(
+    readIndex < callIndex,
+    'archive reads the archive instructions before it calls openspec_archive',
+  )
+})
+
 test('the shipped skills name the review kind at every review action', () => {
   const propose = readFileSync(packagedSkillPath('openspec-propose'), 'utf8')
   const apply = readFileSync(packagedSkillPath('openspec-apply-change'), 'utf8')
