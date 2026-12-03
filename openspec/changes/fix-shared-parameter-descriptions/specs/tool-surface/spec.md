@@ -18,5 +18,6 @@ A parameter that keeps the same meaning across tools SHALL use one identical des
 #### Scenario: A per-tool parameter keeps its own description
 
 - **WHEN** the tool surface is inspected
-- **THEN** `action`, `scope`, `name`, `reason` and `approvedBy` state what their own tool accepts
+- **THEN** `action`, `scope`, `name`, `reason` and `approvedBy` keep their own description on each tool that declares them
+- **AND** every tool that enumerates an `action` names all of its accepted values in that description
 - **AND** the uniformity walk skips them instead of reporting drift
