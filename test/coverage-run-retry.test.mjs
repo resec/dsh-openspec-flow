@@ -51,6 +51,14 @@ test('an echoed summary cannot stand in for the run verdict', () => {
   assert.equal(isCoverageReportFailure({ status: 1, tail: echoed }), false)
 })
 
+test('a colorized tail classifies the same way', () => {
+  const colorize = (line) => `\u001b[34m${line}\u001b[39m`
+  const colored = emptyCoverageTail().split('\n').map(colorize).join('\n')
+  assert.equal(isCoverageReportFailure({ status: 1, tail: colored }), true)
+  const failed = emptyCoverageTail(2).split('\n').map(colorize).join('\n')
+  assert.equal(isCoverageReportFailure({ status: 1, tail: failed }), false)
+})
+
 test('a reworded message is not repeated', () => {
   const reworded = emptyCoverageTail().replace(EMPTY_COVERAGE_MARKER, 'coverage file was empty')
   assert.equal(isCoverageReportFailure({ status: 1, tail: reworded }), false)
