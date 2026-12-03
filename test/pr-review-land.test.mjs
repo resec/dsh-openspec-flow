@@ -923,6 +923,39 @@ test('state --forget keeps a shared checkout an older landing recorded', () => {
   assert.equal(git(prepared.worktree, ['rev-parse', '--abbrev-ref', 'HEAD']), 'pr-land/12')
 })
 
+test('state --forget removes an owned landing checkout and keeps the watch checkout', () => {
+  const { root, remote } = makeRepo()
+  const { head, worktree: watchWorktree } = addPullRequest(root, remote)
+  const paths = resolvePaths(root)
+  mkdirSync(paths.worktrees, { recursive: true })
+  git(root, ['worktree', 'add', '--detach', watchWorktree, head])
+  const landingWorktree = join(paths.worktrees, 'pr-12-land')
+  git(root, ['worktree', 'add', '-q', landingWorktree, '-b', 'pr-land/12', head])
+  saveLandings(root, {
+    schemaVersion: 1,
+    lands: {
+      12: {
+        number: 12,
+        change: 'widget',
+        prHead: head,
+        landingBranch: 'pr-land/12',
+        worktree: landingWorktree,
+        landingHead: head,
+        phase: 'pushed',
+        merged: true,
+        mergedHead: head,
+        pushedHead: head,
+      },
+    },
+  })
+  assert.deepEqual(stateLanding({ root, number: 12, forget: true, apply: true }), { forgotten: 12 })
+  assert.equal(loadLandings(root).lands['12'], undefined)
+  assert.equal(existsSync(landingWorktree), false, 'the owned landing checkout is still on disk')
+  assert.equal(git(root, ['branch', '--list', 'pr-land/12']).trim(), '', 'the landing branch survived the forget')
+  assert.equal(existsSync(watchWorktree), true, 'the forget removed the watch checkout')
+  assert.equal(loadState(root).prs['12'].worktree, watchWorktree)
+})
+
 test('state --forget reports a landing branch that is checked out elsewhere', () => {
   const { root, remote } = makeRepo()
   const { head, worktree } = addPullRequest(root, remote)
