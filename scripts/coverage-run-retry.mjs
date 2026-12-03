@@ -27,10 +27,19 @@ export const TAIL_LIMIT = 128 * 1024
 export const EMPTY_COVERAGE_MARKER = 'coverage file is empty'
 
 /**
- * The spec reporter's summary line for a run with no failing test.
- * Source: `lib/internal/test_runner/reporter/spec.js`.
+ * The warning the runner prints when it cannot build the coverage report.
+ * Source: `lib/internal/test_runner/harness.js`, `collectCoverage()`.
  */
-export const NO_FAILURES_MARKER = 'ℹ fail 0'
+export const COVERAGE_WARNING_PATTERN = /^ℹ Warning: Could not report code coverage\./mu
+
+/**
+ * One run-level counter line the reporter renders, such as `ℹ fail 0`.
+ *
+ * The run's own counters are the last ones printed, so the final match is the
+ * run's verdict; a line an earlier test echoed into the same stream cannot
+ * satisfy it.
+ */
+export const FAIL_COUNTER_PATTERN = /^ℹ fail (\d+)\s*$/gmu
 
 /**
  * Create a bounded tail buffer for a run's output.
@@ -55,8 +64,9 @@ export function createTailBuffer(limit = TAIL_LIMIT) {
  * Decide whether a failed run should be repeated.
  *
  * The run must have exited with a non-zero status, must not have been killed by
- * a signal, and its output must carry both the empty-coverage message and the
- * no-failing-test summary. Every other outcome is reported as it is.
+ * a signal, must carry the runner's coverage warning, and its last fail counter
+ * must read zero. Anchoring on the last counter keeps a summary that a test
+ * echoed into the same stream from standing in for the run's own verdict.
  *
  * @param run - the exit status, the terminating signal and the output tail.
  * @returns true when the failure is only the coverage report.
@@ -65,7 +75,11 @@ export function isCoverageReportFailure({ status, signal = null, tail }) {
   if (typeof status !== 'number' || status === 0) return false
   if (signal !== null && signal !== undefined) return false
   if (typeof tail !== 'string') return false
-  return tail.includes(EMPTY_COVERAGE_MARKER) && tail.includes(NO_FAILURES_MARKER)
+  if (!COVERAGE_WARNING_PATTERN.test(tail)) return false
+  if (!tail.includes(EMPTY_COVERAGE_MARKER)) return false
+  const counters = Array.from(tail.matchAll(FAIL_COUNTER_PATTERN))
+  const last = counters.at(-1)
+  return last !== undefined && last[1] === '0'
 }
 
 /**
