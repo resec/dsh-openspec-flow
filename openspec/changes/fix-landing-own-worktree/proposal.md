@@ -10,7 +10,7 @@ The pipeline spec requires the watch to keep worktrees until the pull request is
 
 - `prepare` creates the landing branch in its own checkout, `.cache/pr-review/worktrees/pr-<n>-land`, and writes the landing branch only there; the one write outside it is the legacy rebuild below, which detaches the old checkout in place and leaves the directory for manual removal.
 - `abandon` and the landing `state --forget` remove only the landing checkout. `finish` removes the landing checkout and then forgets the watch checkout and entry through the watch's own path.
-- A landing recorded before this change names the shared watch checkout. The next `prepare` rebuilds it at the new path: it moves the old checkout off the landing branch (leaving the directory untouched) and records the new path. Old shared checkouts are never deleted by the landing command; an operator cleans them up manually.
+- A landing recorded before this change names the shared watch checkout. The next `prepare` rebuilds it at the new path: it moves the old checkout off the landing branch (leaving the directory untouched) and records the new path. The landing command never deletes an old shared checkout: a cleanup detaches it in place and deletes the recorded landing branch, and an operator removes the directory once the watch no longer needs it.
 - Tests cover prepare, abandon, the surviving watch checkout, the rebuild and the dirty legacy checkout.
 
 ## Capabilities
