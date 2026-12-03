@@ -227,7 +227,7 @@ A review entry whose profile object is `tree` SHALL bind the git tree of the cur
 
 - **WHEN** a change has a clean working tree and a commit and a tree entry starts
 - **THEN** the entry records the commit and tree hashes
-- **AND** the base is the beforeApply entry's apply base commit, an explicit `base` passed to the round, or `git merge-base HEAD origin/main`
+- **AND** the base is the beforeApply entry's apply base commit, an explicit `base` passed to the round, or `git merge-base HEAD refs/remotes/origin/main`
 
 #### Scenario: Working tree is dirty
 
@@ -1136,7 +1136,7 @@ Draft and apply reviews SHALL accept every round for as long as a report and its
 
 ### Requirement: Apply review brief names the base reference and its source
 
-The apply review brief SHALL name the base reference and identify its source as the seal commit recorded by the first `openspec_apply_next`, an explicit base passed to the round, `git merge-base HEAD origin/main`, or the current fork after the branch took in newer main.
+The apply review brief SHALL name the base reference and identify its source as the seal commit recorded by the first `openspec_apply_next`, an explicit base passed to the round, `git merge-base HEAD refs/remotes/origin/main`, or the current fork after the branch took in newer main.
 
 #### Scenario: The base is the seal commit
 
@@ -1151,7 +1151,7 @@ The apply review brief SHALL name the base reference and identify its source as 
 
 #### Scenario: The base is the merge base
 
-- **WHEN** the apply review falls back to `git merge-base HEAD origin/main`
+- **WHEN** the apply review falls back to `git merge-base HEAD refs/remotes/origin/main`
 - **THEN** the brief names the merge base as the base reference and identifies the source as merge-base, not a seal commit
 
 #### Scenario: The base is the re-based fork
@@ -1460,7 +1460,7 @@ A tree entry started with `baseline: "none"` SHALL NOT require a `beforeApply` r
 #### Scenario: A draft-disabled omitted baseline keeps the base fallback
 
 - **WHEN** the `beforeApply` entry is disabled, the caller omits `baseline`, and no base is passed
-- **THEN** the review opens and the base falls back to `git merge-base HEAD origin/main`
+- **THEN** the review opens and the base falls back to `git merge-base HEAD refs/remotes/origin/main`
 
 #### Scenario: An existing draft record refuses the no-draft baseline
 
@@ -2515,7 +2515,7 @@ The policy SHALL lock `passCriteria`, `allowDeferred` and `allowRejected` for ev
 
 ### Requirement: Apply review re-bases a draft diff onto the current fork
 
-When a draft-baseline round resolves its base and the seal commit's parent is an ancestor of the current fork (`git merge-base HEAD origin/main`) but not the fork itself, the plugin SHALL use the fork as the base commit and a base tree that equals the fork tree overlaid with the paths the seal commit changed. It SHALL record the source as `rebase` and the seal commit as `rebasedFrom`. Otherwise the seal commit SHALL stay the base.
+When a draft-baseline round resolves its base and the seal commit's parent is an ancestor of the current fork (`git merge-base HEAD refs/remotes/origin/main`) but not the fork itself, the plugin SHALL use the fork as the base commit and a base tree that equals the fork tree overlaid with the paths the seal commit changed. It SHALL record the source as `rebase` and the seal commit as `rebasedFrom`. Otherwise the seal commit SHALL stay the base.
 
 #### Scenario: The branch is rebased onto newer main
 
@@ -2535,7 +2535,7 @@ When a draft-baseline round resolves its base and the seal commit's parent is an
 
 #### Scenario: The fork cannot be resolved
 
-- **WHEN** `git merge-base HEAD origin/main` cannot be resolved
+- **WHEN** `git merge-base HEAD refs/remotes/origin/main` cannot be resolved
 - **THEN** the seal commit stays the base and no rebase is recorded
 
 #### Scenario: The overlay tree cannot be built
@@ -2547,6 +2547,11 @@ When a draft-baseline round resolves its base and the seal commit's parent is an
 
 - **WHEN** the round receives a non-empty `base`
 - **THEN** that base is used and no re-base happens
+
+#### Scenario: A local branch shares the remote main's short name
+
+- **WHEN** only a local branch named `origin/main` exists and it points at another commit than the fetched remote main
+- **THEN** the fork cannot be resolved, the seal commit stays the base and no rebase is recorded
 
 ### Requirement: A no-draft apply review re-bases an automatic base
 

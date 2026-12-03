@@ -1130,7 +1130,7 @@ The reviewer's `read_image` SHALL be available only when the Host provides the `
 #### Scenario: A blank base is ignored
 
 - **WHEN** a caller passes a whitespace-only `base` with a baseline other than `none`
-- **THEN** the base falls back to the recorded apply base or `git merge-base HEAD origin/main`
+- **THEN** the base falls back to the recorded apply base or `git merge-base HEAD refs/remotes/origin/main`
 
 #### Scenario: A blank base with an explicit no-draft baseline fails
 
@@ -1140,7 +1140,7 @@ The reviewer's `read_image` SHALL be available only when the Host provides the `
 #### Scenario: A blank base on a draft-disabled policy falls back
 
 - **WHEN** the draft policy is disabled, the caller omits `baseline`, and `base` is blank or missing
-- **THEN** the base falls back to `git merge-base HEAD origin/main` as before
+- **THEN** the base falls back to `git merge-base HEAD refs/remotes/origin/main` as before
 
 #### Scenario: Other actions ignore base
 

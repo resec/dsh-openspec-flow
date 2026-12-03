@@ -758,6 +758,11 @@ The script SHALL use the repository's `origin` remote. Before deciding, it SHALL
 - **WHEN** `--push` executes
 - **THEN** the repository's pre-push hook runs and the script does not bypass it
 
+#### Scenario: A local branch shares the remote main's short name
+
+- **WHEN** a local branch named `origin/main` points at a different commit than the fetched remote main
+- **THEN** the script decides on `refs/remotes/origin/main` and ignores the local branch
+
 ### Requirement: Landed push is documented
 
 The repository SHALL document the command, dry-run default, exit codes, checked fields, the `npm run hooks:install` prerequisite for the pre-push gate, and recovery for a dirty tree, wrong branch, missing manifest, mismatched tree, missing remote main and diverged remote in `docs/land-push.md`. `AGENTS.md`, `README.md`, `docs/apply-worktree.md` and `docs/apply-worktree-dev.md` SHALL link that document.
