@@ -44,6 +44,7 @@ export const STAMP_INPUTS = [
   'scripts/coverage.mjs',
   'scripts/coverage-gate.mjs',
   'scripts/coverage-stamp.mjs',
+  'scripts/coverage-run-retry.mjs',
   'scripts/run-tests.mjs',
   'scripts/test-env.mjs',
   'scripts/node-version.mjs',

@@ -402,7 +402,7 @@ function makePassingGateRepo() {
   mkdirSync(join(root, 'test'), { recursive: true })
   writeFileSync(join(root, 'test', 'fixture.test.mjs'), "import test from 'node:test'\n")
   mkdirSync(join(root, 'scripts'), { recursive: true })
-  for (const name of ['coverage.mjs', 'coverage-gate.mjs', 'coverage-stamp.mjs', 'run-tests.mjs', 'test-env.mjs', 'node-version.mjs', 'check-pre-push.mjs']) {
+  for (const name of ['coverage.mjs', 'coverage-gate.mjs', 'coverage-stamp.mjs', 'coverage-run-retry.mjs', 'run-tests.mjs', 'test-env.mjs', 'node-version.mjs', 'check-pre-push.mjs']) {
     writeFileSync(join(root, 'scripts', name), '// fixture\n')
   }
   writeJson(join(root, 'package.json'), { engines: { node: '>=24.9.0' } })
@@ -682,6 +682,42 @@ function entrypointRoot() {
       'try {',
       "  mode = JSON.parse(readFileSync('.cache/run-mode.json', 'utf8')).mode",
       '} catch {}',
+      "let attempt = 0",
+      'try {',
+      "  attempt = Number(readFileSync('.cache/attempts', 'utf8'))",
+      '} catch {}',
+      'attempt += 1',
+      "mkdirSync('.cache', { recursive: true })",
+      "writeFileSync('.cache/attempts', String(attempt))",
+      "const emptyCoverageWarning = '\u2139 Warning: Could not report code coverage. Error [ERR_OPERATION_FAILED]: Operation failed: coverage file is empty: /tmp/run/node-coverage-X/coverage-999-1-0.json\\n'",
+      "const allTestsPassed = '\u2139 tests 1\\n\u2139 pass 1\\n\u2139 fail 0\\n'",
+      'const emptyCoverageFile = () => {',
+      '  const directory = process.env.NODE_V8_COVERAGE',
+      '  if (!directory) return',
+      '  mkdirSync(directory, { recursive: true })',
+      "  writeFileSync(directory + '/coverage-999-1-0.json', '')",
+      '}',
+      "if (mode === 'coverage-report-failure-once' && attempt === 1) {",
+      '  emptyCoverageFile()',
+      '  process.stdout.write(emptyCoverageWarning)',
+      '  process.stdout.write(allTestsPassed)',
+      '  process.exit(1)',
+      '}',
+      "if (mode === 'coverage-report-failure-always') {",
+      '  emptyCoverageFile()',
+      '  process.stdout.write(emptyCoverageWarning)',
+      '  process.stdout.write(allTestsPassed)',
+      '  process.exit(1)',
+      '}',
+      "if (mode === 'empty-coverage-evidence') {",
+      '  emptyCoverageFile()',
+      "  process.stdout.write('\u2716 a test failed\\n\u2139 tests 1\\n\u2139 pass 0\\n\u2139 fail 1\\n')",
+      '  process.exit(1)',
+      '}',
+      "if (mode === 'test-failure') {",
+      "  process.stdout.write('\u2716 a test failed\\n\u2139 tests 1\\n\u2139 pass 0\\n\u2139 fail 1\\n')",
+      '  process.exit(1)',
+      '}',
       "if (mode === 'fail') process.exit(1)",
       "mkdirSync('.coverage', { recursive: true })",
       `if (mode !== 'no-lcov') writeFileSync('.coverage/plugin.info', mode === 'violate' ? ${JSON.stringify(violatingLcov())} : ${JSON.stringify(passingLcov())})`,
@@ -698,13 +734,38 @@ function entrypointRoot() {
 
 /**
  * @param root - repository root.
- * @param mode - the stub's outcome: `pass`, `fail`, `violate` or `no-lcov`.
- *   `violate` writes a gate-violating lcov, `no-lcov` leaves it missing and
- *   `fail` makes the suite exit non-zero.
+ * @param mode - the stub's outcome: `pass`, `fail`, `violate`, `no-lcov`,
+ *   `coverage-report-failure-once`, `coverage-report-failure-always` or
+ *   `test-failure`, `empty-coverage-evidence`. `violate` writes a
+ *   gate-violating lcov, `no-lcov` leaves it missing, `fail` makes the suite
+ *   exit non-zero, the two coverage-report modes exit non-zero after every test
+ *   passed, `test-failure` reports a failing test, and
+ *   `empty-coverage-evidence` reports a failing test together with a zero-byte
+ *   coverage file.
  */
 function writeRun(root, mode) {
   mkdirSync(join(root, '.cache'), { recursive: true })
   writeJson(join(root, '.cache', 'run-mode.json'), { mode })
+}
+
+/**
+ * Capture everything written to stderr while the callback runs.
+ *
+ * @param run - an async callback.
+ * @returns the callback's value and the captured text.
+ */
+async function captureStderr(run) {
+  const chunks = []
+  const original = process.stderr.write
+  process.stderr.write = (chunk) => {
+    chunks.push(String(chunk))
+    return true
+  }
+  try {
+    return { result: await run(), stderr: chunks.join('') }
+  } finally {
+    process.stderr.write = original
+  }
 }
 
 test('a passing enforce run writes the stamp through the entrypoint', async () => {
@@ -803,6 +864,95 @@ test('a baseline range that differs from the current range is rendered and warne
     const report = readFileSync(join(root, '.coverage', 'report.md'), 'utf8')
     assert.match(report, /- baseline range: >=24\.5\.0/)
     assert.match(report, /- baseline range >=24\.5\.0 differs from current >=24\.9\.0/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a coverage-report failure is repeated once and the pass writes the stamp', async () => {
+  const root = entrypointRoot()
+  try {
+    writeRun(root, 'coverage-report-failure-once')
+    const head = git(root, ['rev-parse', 'HEAD']).stdout.trim()
+    assert.equal(await runVerification({ root, argv: [] }), 0)
+    assert.equal(readFileSync(join(root, '.cache', 'attempts'), 'utf8'), '2')
+    const record = readStampFixture(root)
+    assert.ok(record !== null, 'the repeated pass writes the stamp')
+    assert.equal(record.head, head)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a second coverage-report failure is reported and clears the stamp', async () => {
+  const root = entrypointRoot()
+  try {
+    writeStampFixture({ root, base: resolveBase(root, 'origin/main') })
+    writeRun(root, 'coverage-report-failure-always')
+    assert.equal(await runVerification({ root, argv: [] }), 1)
+    assert.equal(readFileSync(join(root, '.cache', 'attempts'), 'utf8'), '2')
+    assert.equal(readStampFixture(root), null)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a failing test is not repeated', async () => {
+  const root = entrypointRoot()
+  try {
+    writeRun(root, 'test-failure')
+    assert.equal(await runVerification({ root, argv: [] }), 1)
+    assert.equal(readFileSync(join(root, '.cache', 'attempts'), 'utf8'), '1')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('an empty coverage file keeps the attempt directory', async () => {
+  const root = entrypointRoot()
+  try {
+    writeRun(root, 'empty-coverage-evidence')
+    const { result, stderr } = await captureStderr(() => runVerification({ root, argv: [] }))
+    assert.equal(result, 1)
+    const directory = join(root, '.coverage', 'v8-1')
+    assert.equal(existsSync(join(directory, 'coverage-999-1-0.json')), true, 'the zero-byte coverage file is kept')
+    assert.ok(stderr.includes(`kept the V8 coverage files of attempt 1 at ${directory}`), 'the kept directory is printed')
+    assert.ok(stderr.includes('empty coverage files: coverage-999-1-0.json'), 'the empty file is named')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a run without an empty coverage file removes the attempt directory', async () => {
+  const root = entrypointRoot()
+  try {
+    writeRun(root, 'pass')
+    assert.equal(await runVerification({ root, argv: [] }), 0)
+    assert.equal(existsSync(join(root, '.coverage', 'v8-1')), false)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('the first attempt evidence survives the repeated attempt', async () => {
+  const root = entrypointRoot()
+  try {
+    writeRun(root, 'coverage-report-failure-once')
+    assert.equal(await runVerification({ root, argv: [] }), 0)
+    assert.equal(existsSync(join(root, '.coverage', 'v8-1', 'coverage-999-1-0.json')), true)
+    assert.equal(existsSync(join(root, '.coverage', 'v8-2')), false)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('both failing attempts keep both attempt directories', async () => {
+  const root = entrypointRoot()
+  try {
+    writeRun(root, 'coverage-report-failure-always')
+    assert.equal(await runVerification({ root, argv: [] }), 1)
+    assert.equal(existsSync(join(root, '.coverage', 'v8-1')), true)
+    assert.equal(existsSync(join(root, '.coverage', 'v8-2')), true)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

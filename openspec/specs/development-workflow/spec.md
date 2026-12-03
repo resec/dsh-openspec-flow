@@ -32,7 +32,7 @@ The repository SHALL use the `openspec-apply-change` skill and the `openspec_app
 
 ### Requirement: Verification gates a change
 
-The repository SHALL require strict OpenSpec validation and one verification command before a change is considered complete. That command SHALL run the plugin test suite and the coverage gate in a single instrumented run, so a separate plain test pass is never required. Strict validation SHALL treat every warning as a failure.
+The repository SHALL require strict OpenSpec validation and one verification command before a change is considered complete. That command SHALL run the plugin test suite and the coverage gate in one instrumented run, so a separate plain test pass is never required; it MAY repeat that run at most once, and only when the run passed every test and failed while reporting coverage. Strict validation SHALL treat every warning as a failure.
 
 #### Scenario: A change is finished
 
@@ -45,6 +45,13 @@ The repository SHALL require strict OpenSpec validation and one verification com
 
 - **WHEN** a test fails during the verification run
 - **THEN** `npm run verify` exits nonzero before the coverage gate is evaluated
+- **AND** the run is not repeated
+
+#### Scenario: The coverage report fails after every test passes
+
+- **WHEN** the instrumented run reports no failing test and exits nonzero with an empty coverage file
+- **THEN** the command repeats the run once and reports the repeated run's outcome
+- **AND** a repeated run with the same failure is reported without a third run
 
 #### Scenario: A validation warning is present
 
