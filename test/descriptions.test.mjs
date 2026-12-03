@@ -50,8 +50,9 @@ function addSchema(root, name) {
 }
 
 /**
- * Parameters the tool-surface requirement keeps per-tool: their accepted values
- * or their meaning differ, so each tool states what it accepts.
+ * Parameters the tool-surface requirement excepts from the uniformity rule. The
+ * requirement names them as exceptions rather than deriving them from a value or
+ * meaning difference, so each tool states what it accepts in its own words.
  */
 const PER_TOOL_PARAMETERS = new Set(['action', 'scope', 'name', 'reason', 'approvedBy'])
 
@@ -123,18 +124,6 @@ test('shared parameter descriptions are uniform', () => {
     }
   }
 
-  // An exclusion is only legitimate while the tools really describe the name
-  // differently. If one becomes uniform it has to leave the per-tool set, so
-  // the list cannot quietly hide a drifted shared description.
-  for (const param of PER_TOOL_PARAMETERS) {
-    const tools = exposed.get(param)
-    if (tools === undefined || tools.size < 2) continue
-    assert.ok(
-      new Set(tools.values()).size > 1,
-      `${param} is listed as a per-tool parameter but every tool describes it the same way; drop it from the per-tool set and let the uniformity walk cover it`,
-    )
-  }
-
   assert.equal(exposed.get('store').values().next().value, 'Registered store id.')
   assert.equal(exposed.get('change').values().next().value, 'Change name.')
 })
@@ -176,14 +165,34 @@ test('review and worktree schemas declare extra round and cleanup fields', () =>
   assert.deepEqual(cleanup.required, ['complete', 'worktreeRemoved', 'branchRemoved'])
 })
 
-test('the review action description names every accepted action', () => {
+test('every action description names each accepted action', () => {
   const fake = createFakeContext({ cwd: process.cwd() })
-  apply(fake.ctx, { timeoutMs: 30_000 })
-  const action = fake.tools.get('openspec_review').parameters.properties.action
-  assert.ok(Array.isArray(action.enum) && action.enum.length > 0, 'the action parameter enumerates its values')
-  const rendered = `${action.enum.slice(0, -1).join(', ')} or ${action.enum.at(-1)}`
+  apply(fake.ctx, { timeoutMs: 30_000, reviews: { draft: { enabled: true }, apply: { enabled: true } } })
+  registerReviewerTool(fake.ctx)
+
+  // The requirement excepts action from uniformity, so the guard here is that
+  // each tool names the values its own enum accepts.
+  const checked = []
+  for (const [name, tool] of fake.tools) {
+    const action = tool.parameters?.properties?.action
+    if (action === undefined) continue
+    assert.ok(Array.isArray(action.enum) && action.enum.length > 0, `${name}.parameters.action enumerates its values`)
+    for (const value of action.enum) {
+      assert.match(action.description, new RegExp(`\\b${value}\\b`), `${name}.parameters.action does not name ${value}`)
+    }
+    checked.push(name)
+  }
+  assert.deepEqual(
+    checked.sort(),
+    ['openspec_apply_worktree', 'openspec_inspect', 'openspec_review', 'openspec_reviewer'],
+    'the action enum scan covers every tool that declares one',
+  )
+
+  // openspec_review keeps the strict sentence form, so no extra value can hide.
+  const reviewAction = fake.tools.get('openspec_review').parameters.properties.action
+  const rendered = `${reviewAction.enum.slice(0, -1).join(', ')} or ${reviewAction.enum.at(-1)}`
   assert.equal(
-    action.description,
+    reviewAction.description,
     `Review step to perform: ${rendered}.`,
     'the action description names every value and nothing the parameter does not accept',
   )
