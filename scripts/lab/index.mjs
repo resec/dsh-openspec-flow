@@ -125,11 +125,6 @@ export function headlessCheck({ result, evidence }) {
 }
 
 /**
- * Create one isolated lab.
- * @param options - plugin tarball, model, run flags and environment.
- * @returns the lab context.
- */
-/**
  * Build the report one scenario run writes to `report.json`.
  *
  * Only counts travel for the page events: a failed request URL can carry the
@@ -162,6 +157,11 @@ export function buildRunReport({ model, dsh, plugin, state, failure, hostOk, ver
   }
 }
 
+/**
+ * Create one isolated lab.
+ * @param options - plugin tarball, model, run flags and environment.
+ * @returns the lab context.
+ */
 export async function createLab({
   pluginTarball,
   model = 'mock',
