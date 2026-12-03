@@ -10,7 +10,7 @@
  */
 
 import { existsSync, readdirSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 /**
  * How much of the run's output the classifier keeps.
@@ -80,7 +80,7 @@ export function isCoverageReportFailure({ status, signal = null, tail }) {
  * @returns the absolute directory path.
  */
 export function preservedAttemptDirectory(root, attempt) {
-  return join(root, '.coverage', `v8-${String(attempt)}`)
+  return resolve(root, '.coverage', `v8-${String(attempt)}`)
 }
 
 /**
