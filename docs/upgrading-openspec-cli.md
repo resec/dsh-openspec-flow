@@ -122,17 +122,17 @@ node node_modules/@fission-ai/openspec/bin/openspec.js version --json
 | `lib/tools/write.js:213` | `archive ... --yes --json` 与 `--skip-specs` | 选项仍存在 |
 | `lib/init.js:76` | `init --tools none --no-animation` | 选项仍存在，仍不生成技能 |
 | `skills/*/SKILL.md:7` | `metadata.upstream: openspec@2.2.0` | 改为目标版本 |
-| `test/openspec.test.mjs:11`、`:35` | 硬编码 `2.2.0`（版本断言与错误信息） | 改为目标版本 |
+| `test/openspec.test.mjs:51`、`:75` | 硬编码 `2.2.0`（`PINNED_CLI_VERSION` 断言与错误信息正则） | 改为目标版本 |
 | `test/skills.test.mjs` | `upstream` 断言由 `package.json` 的依赖推导 | 无需改动，保持单一来源 |
 | `README.md:69` | CLI 对照表的 v2.2.0 tag | 改为目标 tag，并重新核对命令与选项 |
 | `README.md:100` | 官方技能对照表的 v2.2.0 tag | 改为目标 tag，并重新核对 13 份技能（12 份工作流与 router） |
 | `README.md:185` | 精确版本与来源说明 | 更新版本号 |
 | `README.md:186` | 版本闸门说明 | 更新版本号 |
-| `README.md:219` | 设计要点中的版本 | 更新版本号 |
-| `README.md:236` | 验证环境 | 更新版本号与实测数据 |
-| `README.md:242` | 测试使用真实 CLI 的说明 | 更新版本号 |
-| `README.md:302` | 限制：CLI 固定版本 | 更新版本号 |
-| `README.md:304` | 限制：技能正文对齐 | 更新版本号 |
+| `README.md:221` | 设计要点中的版本 | 更新版本号 |
+| `README.md:243` | 验证环境 | 更新版本号与实测数据 |
+| `README.md:244` | 测试使用真实 CLI 的说明 | 更新版本号 |
+| `README.md:304` | 限制：CLI 固定版本 | 更新版本号 |
+| `README.md:306` | 限制：技能正文对齐 | 更新版本号 |
 | `AGENTS.md:49` | 精确版本 | 更新版本号 |
 | `cordis.patch.yml:3` | 注释中的精确版本 | 更新版本号 |
 | `package-lock.json` | `@fission-ai/openspec` 的版本与 integrity | 用 `npm install` 更新，不手改 |
@@ -161,7 +161,7 @@ node node_modules/@fission-ai/openspec/bin/openspec.js version --json
 
    第二条命令应输出目标版本。
 
-4. 改 `test/openspec.test.mjs:11` 的 `PINNED_CLI_VERSION` 断言。
+4. 改 `test/openspec.test.mjs:51` 的 `PINNED_CLI_VERSION` 断言。
 
 5. 按契约检查结果改投影。涉及 `lib/state.js`、`lib/tools/query.js`、`lib/tools/write.js`、`lib/schema.js`、`lib/tasks.js`。每改一处，补一个回归测试。
 
@@ -328,7 +328,7 @@ npm run contract:check -- --candidate <version> --json
 - `lib/tasks.js:5`、`:24`、`:36`、`:42`、`:58`：镜像版本注释、任务行解析、文本断行与硬换行规则。
 - `lib/schema.js:35`、`:115`、`:128`：schema 目录与闸门。
 - `lib/tools/query.js`、`lib/tools/write.js`、`lib/init.js`：命令与选项。
-- `skills/*/SKILL.md:7`、`test/openspec.test.mjs:11`、`:35`、`README.md:69`、`README.md:100`、`AGENTS.md:49`、`cordis.patch.yml:3`：版本字样与对照表。
+- `skills/*/SKILL.md:7`、`test/openspec.test.mjs:51`、`:75`、`README.md:69`、`README.md:100`、`AGENTS.md:49`、`cordis.patch.yml:3`：版本字样与对照表。
 - `scripts/cli-contract.json`、`scripts/check-cli-contract.mjs`、`test/cli-contract.test.mjs`：契约检查。
 
 上游文档与 release：
