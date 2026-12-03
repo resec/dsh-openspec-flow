@@ -117,6 +117,8 @@ test('shared parameter descriptions are uniform', () => {
   for (const [param, tools] of shared) {
     const [[firstTool, firstDescription]] = tools
     for (const [toolName, description] of tools) {
+      assert.equal(typeof description, 'string', `${toolName}.parameters.${param} has no description`)
+      assert.notEqual(description.trim(), '', `${toolName}.parameters.${param} has an empty description`)
       assert.equal(description, firstDescription, `${toolName}.parameters.${param} differs from ${firstTool}.parameters.${param}`)
     }
   }
@@ -134,6 +136,7 @@ test('shared parameter descriptions are uniform', () => {
   }
 
   assert.equal(exposed.get('store').values().next().value, 'Registered store id.')
+  assert.equal(exposed.get('change').values().next().value, 'Change name.')
 })
 
 test('no schema description repeats store usage guidance', () => {
