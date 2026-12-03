@@ -180,7 +180,7 @@ Adding npm `scripts` to `package.json` is allowed; changing its dependency field
 
 OpenSpec CLI commands may generate skills under paths such as `.dsh/skills/openspec-*/` or `.agents/skills/openspec-*/`. This repository ships its own skills from the plugin provider, so generated copies must not be committed.
 
-You may install and use them locally. `.gitignore` keeps the generated directory patterns out of `git status`, and CI rejects a pull request that adds a generated path or a file carrying the generated frontmatter. Do not use `git add -f` for these paths.
+You may install and use them locally. `.gitignore` keeps the generated directory patterns out of `git status`, and CI rejects a pull request that adds, changes or renames a generated path, or a file carrying the generated frontmatter, so `git mv` does not hide one. Do not use `git add -f` for these paths.
 
 Run the workspace check before opening a pull request:
 

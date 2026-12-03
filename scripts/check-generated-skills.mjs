@@ -143,7 +143,9 @@ function main() {
     paths = []
     walk(ROOT, paths)
   } else if (options.base !== undefined) {
-    paths = git(['diff', '--name-only', '--diff-filter=AM', `${options.base}...HEAD`])
+    // Include renames: git reports a rename under its new path, so an M-only
+    // filter lets a moved generated skill leave the checked set.
+    paths = git(['diff', '--name-only', '--diff-filter=AMR', `${options.base}...HEAD`])
       .split('\n')
       .map((line) => line.trim())
       .filter(Boolean)
