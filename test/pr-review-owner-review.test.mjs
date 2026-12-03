@@ -10,6 +10,7 @@ import {
   main,
   MERGEABLE_LABEL,
   OWNER_REVIEW_LABEL,
+  PR_LIST_LIMIT,
   parseArgs,
   reconcileOwnerReview,
   syncPullRequest,
@@ -457,6 +458,48 @@ test('reconcileOwnerReview backfills and removes orphan labels', () => {
   }
 })
 
+test('reconcileOwnerReview asks gh for owner-review-labeled pull requests within one cap', () => {
+  const root = makeRoot()
+  try {
+    writeState(root)
+    const open = [{ number: 12, labels: [{ name: OWNER_REVIEW_LABEL }] }]
+    const { gh, calls } = fakeGh(prHandler({ 12: makePr() }, open))
+    const result = reconcileOwnerReview({ root, gh })
+    const listings = calls.filter((args) => args[0] === 'pr' && args[1] === 'list')
+    assert.equal(listings.length, 2)
+    const labeled = listings[1]
+    assert.deepEqual(labeled.slice(0, 8), [
+      'pr', 'list', '--state', 'open', '--label', OWNER_REVIEW_LABEL, '--limit', String(PR_LIST_LIMIT),
+    ])
+    assert.equal(labeled.includes('--search'), false)
+    assert.equal(result.truncated, undefined)
+  } finally {
+    cleanup(root)
+  }
+})
+
+test('reconcileOwnerReview reports the listing cap in JSON and text output', () => {
+  const root = makeRoot()
+  try {
+    writeState(root)
+    const local = {}
+    for (let index = 0; index < PR_LIST_LIMIT; index += 1) {
+      local[String(1000 + index)] = { ...localEntry(), number: 1000 + index }
+    }
+    saveLocalState(root, { schemaVersion: 1, prs: local })
+    const open = Object.keys(local).map((number) => ({ number: Number(number), labels: [{ name: OWNER_REVIEW_LABEL }] }))
+    const { gh } = fakeGh(prHandler({ 12: makePr() }, open))
+    const result = reconcileOwnerReview({ root, gh })
+    assert.equal(result.results.some((entry) => entry.number === 12), true)
+    assert.match(result.truncated, new RegExp(`returned ${PR_LIST_LIMIT} open pull requests labeled ${OWNER_REVIEW_LABEL}`))
+    let output = ''
+    assert.equal(main(['--reconcile'], (text) => { output += text }, { root, gh }), 0)
+    assert.match(output, new RegExp(`^warning: gh pr list returned ${PR_LIST_LIMIT} `, 'm'))
+  } finally {
+    cleanup(root)
+  }
+})
+
 test('reconcileOwnerReview keeps a tracked unknown label and removes an orphan unknown label', () => {
   const root = makeRoot()
   try {
@@ -677,7 +720,7 @@ function manyPullRequests(count) {
   return { prs, list, entries }
 }
 
-test('reconcile reads one login, one list and at most four detail chunks for 85 pull requests', () => {
+test('reconcile reads one login, two lists and at most four detail chunks for 85 pull requests', () => {
   const root = makeRoot()
   try {
     const { prs, list, entries } = manyPullRequests(85)
@@ -687,7 +730,7 @@ test('reconcile reads one login, one list and at most four detail chunks for 85 
     assert.equal(result.results.length, 85)
     assert.deepEqual(result.errors, [])
     assert.equal(calls.filter((args) => args[0] === 'api' && args[1] === 'user').length, 1)
-    assert.equal(calls.filter((args) => args[0] === 'pr' && args[1] === 'list').length, 1)
+    assert.equal(calls.filter((args) => args[0] === 'pr' && args[1] === 'list').length, 2)
     assert.equal(calls.filter((args) => args[0] === 'api' && args[1] === 'graphql').length, 4)
     assert.equal(calls.filter((args) => args[0] === 'pr' && args[1] === 'view').length, 0)
   } finally {
