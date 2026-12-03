@@ -8,7 +8,7 @@
 
 - Compare the document's length limit with `MAX_REQUIREMENT_DESCRIPTION` instead of the number `500`.
 - Read the `waitMinutes` bound from the diagnostic the settings write and the `minutes` bound from the check that `extend` runs, then compare the document's bounds with them.
-- Build an apply brief and read the three base source lines and the `validation: … (N issues)` format from the brief itself.
+- Build an apply brief and read the four base source lines and the `validation: … (N issues)` format from the brief itself.
 - Read the stale-notice field names from the watch code that assigns them (`current.staleNotice` and `latest.notices`) and compare the document's stale-round sentence with them, with no temporary round to close.
 - Submit a finding that names another change and read the report field the refusal points at.
 - Keep `checkDocument` the one place that compares the document, so each stale value is reported by name, and add a negative case that widens a bound and expects the stale value.
