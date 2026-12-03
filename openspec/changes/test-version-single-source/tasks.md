@@ -2,7 +2,7 @@
 
 ## 1. Bind the skill frontmatter assertion
 
-- [x] 1.1 Derive the expected `metadata.upstream` from `PINNED_CLI_VERSION` instead of the `openspec@2.0.0` literal.
+- [x] 1.1 Derive the expected `metadata.upstream` from `PINNED_CLI_VERSION` instead of the `openspec@2.2.0` literal.
 
 ## 2. Bind the documentation literals
 
