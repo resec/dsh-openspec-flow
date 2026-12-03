@@ -42,7 +42,7 @@ function storeFixture() {
     assert.equal(result.status, 0, result.stderr)
     return result.stdout.trim()
   }
-  run(['init'])
+  initFixtureRepo(root)
   run(['config', 'user.email', 'test@example.com'])
   run(['config', 'user.name', 'Test'])
   run(['add', '-A'])
