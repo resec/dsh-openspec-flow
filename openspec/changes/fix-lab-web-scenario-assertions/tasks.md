@@ -27,4 +27,4 @@
 
 - [x] 5.1 Run `node --test test/lab-web-helpers.test.mjs test/lab-doc.test.mjs`.
 - [x] 5.2 Confirm the new assertions fail with the implementation reverted.
-- [x] 5.3 Run `npm run openspec:check`, `npm run check:requirement-length`, `npm run check:skills`, `npm run check:pr` and `npm run verify`.
+- [x] 5.3 Run `npm run openspec:check`, `npm run check:requirement-length`, `npm run layout:check`, `npm run check:pr` and `npm run verify`.
