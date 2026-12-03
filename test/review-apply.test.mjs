@@ -483,21 +483,28 @@ test('apply review can run with draft review disabled and the merge-base fallbac
   run(['add', 'openspec/.gitignore', `openspec/changes/${CHANGE}`])
   run(['commit', '-m', 'seal the draft'])
   const seal = run(['rev-parse', 'HEAD'])
-  run(['branch', 'origin/main', seal])
+  const fork = run(['rev-parse', 'HEAD^'])
+  run(['update-ref', 'refs/remotes/origin/main', seal])
   const fake = setup(root, { draft: { enabled: false }, apply: { enabled: true } })
+  // setup amends the base commit, so a local branch at the amended HEAD has a
+  // different merge base than the tracking ref; the short name resolves to it.
+  run(['branch', 'origin/main', 'HEAD'])
   const started = await call(fake, 'openspec_review', {
     action: 'start', change: CHANGE, review: 'apply',
   })
   assert.equal(started.baseline, 'none')
   assert.match(started.brief, /- baseline: none/)
-  assert.match(started.brief, /The base is `git merge-base HEAD origin\/main`; no seal commit was recorded for this change\./)
+  assert.match(started.brief, /The base is `git merge-base HEAD refs\/remotes\/origin\/main`; no seal commit was recorded for this change\./)
   const record = JSON.parse(readFileSync(join(reviewDir(root), 'apply-review.json'), 'utf8'))
   assert.equal(record.baseline, 'none')
   assert.equal(record.baseSource, 'merge-base')
+  // main now rewrites the seal in setup, so the recorded tip is not an ancestor;
+  // the merge base against the tracking ref is the fork commit.
+  assert.equal(record.baseCommit, fork)
   const resumed = await call(fake, 'openspec_review', {
     action: 'resume', change: CHANGE, review: 'apply',
   })
-  assert.match(resumed.brief, /The base is `git merge-base HEAD origin\/main`; no seal commit was recorded for this change\./)
+  assert.match(resumed.brief, /The base is `git merge-base HEAD refs\/remotes\/origin\/main`; no seal commit was recorded for this change\./)
   const resumedRecord = JSON.parse(readFileSync(join(reviewDir(root), 'apply-review.json'), 'utf8'))
   assert.equal(resumedRecord.baseSource, 'merge-base')
 })
