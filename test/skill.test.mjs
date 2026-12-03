@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import test from 'node:test'
 import { apply } from '../index.js'
 import { withStore } from '../lib/openspec.js'
@@ -10,6 +11,9 @@ import {
 } from '../lib/skill.js'
 import { SKILL_NAMES } from '../lib/skills.js'
 import { createFakeContext } from './fake-context.mjs'
+import { cleanupTempDirs, tempDir } from './temp.mjs'
+
+test.after(cleanupTempDirs)
 
 test('withStore appends the flag only when a store is selected', () => {
   const args = ['list', '--json']
@@ -34,6 +38,7 @@ test('rejects a malformed skill document', () => {
   assert.throws(() => parseSkillDocument('---\nname: demo-skill\ndescription: ""\n---\nbody'), /declare a description/)
   assert.throws(() => parseSkillDocument(`---\nname: demo-skill\ndescription: ${'x'.repeat(501)}\n---\nbody`), /at most 500/)
   assert.throws(() => parseSkillDocument('---\nname: demo-skill\ndescription: d\n---\n'), /no instruction body/)
+  assert.throws(() => parseSkillDocument('---\nname: demo-skill\ndescription: d\n---\n\n\n'), /no instruction body/)
 })
 
 test('fake context registers a skill provider and disposes it', () => {
@@ -67,6 +72,21 @@ test('list omits bodies and get reads one body on demand', async () => {
   assert.equal(definition.name, 'openspec-apply-change')
   assert.match(definition.content, /openspec_apply_next/)
   assert.doesNotMatch(definition.content, /^---/u)
+})
+
+test('a loaded body is the packaged text, unchanged', async () => {
+  const path = join(tempDir('skill-body-'), 'SKILL.md')
+  const frontmatter = '---\nname: demo-skill\ndescription: demo\n---\n'
+  const body = '    indented first line\nsecond line\n\n\n'
+  writeFileSync(path, `${frontmatter}${body}`)
+
+  const provider = createSkillProvider()
+  const definition = await provider.get({ name: 'demo-skill', locator: path })
+
+  // The source file, minus only the newline that closes the frontmatter block.
+  assert.equal(readFileSync(path, 'utf8').slice(frontmatter.length), body)
+  assert.equal(definition.content, body)
+  assert.notEqual(definition.content, body.trim())
 })
 
 test('a malformed packaged document is skipped with one warning', async () => {
