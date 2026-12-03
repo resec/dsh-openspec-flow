@@ -205,6 +205,7 @@ test('recover reclaims a stale recovery mutex and removes the dead lock', async 
 
 test('a leftover recovery mutex is reported and left in place', async () => {
   const root = repository()
+  mkdirSync(join(root, 'openspec', 'changes'), { recursive: true })
   const common = gitCommonDir(root)
   const path = lockPath(common, 'change', { change: 'demo' })
   const recovery = `${path}.recover.d`
@@ -220,6 +221,16 @@ test('a leftover recovery mutex is reported and left in place', async () => {
   const entry = dead.locks.find((lock) => lock.scope === 'change')
   assert.equal(entry.recovery.state, 'dead')
   assert.equal(entry.recovery.owner.token, 'stale')
+  assert.equal(entry.path.startsWith('/'), false, `locks[].path is absolute: ${entry.path}`)
+  assert.equal(
+    entry.recovery.path,
+    `${entry.path}.recover.d`,
+    'the recovery mutex path is not projected with its lock path',
+  )
+  assert.ok(
+    dead.repair.message.includes(`mutex at ${entry.recovery.path} `),
+    `the repair message carries an unprojected path: ${dead.repair.message}`,
+  )
   assert.equal(existsSync(recovery), true)
 
   writeFileSync(join(recovery, 'owner'), 'not json')

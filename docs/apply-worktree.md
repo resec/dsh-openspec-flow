@@ -67,12 +67,12 @@ Release removes the directory only when the caller's token still matches. A chan
 status: ready | repair-required | unavailable
 root: { path, source }            # resolved OpenSpec root of the main checkout; absent when it has none
 state: { path?, exists, valid, error?, change?, store?, worktree?, branch?, status? }
-locks: [{ scope, path, held, state?, reason?, owner?, alive?, recovery? }]
+locks: [{ scope, path, held, state?, reason?, owner?, alive?, recovery? }]  # recovery: { path, state, reason?, owner? }
 worktree: { path?, exists }
 repair: { action: none | recover | cleanup | manual, scope?, expectedOwner?, message? }
 ```
 
-The root is resolved from the main checkout, so it is never the session directory an apply moved into the worktree. `state.path`, `state.worktree`, `locks[].path` and `worktree.path` are relative to `root.path`; a path outside it, such as the checkout of a user-created worktree when the root sits elsewhere, stays absolute and is not rewritten with `..`. A project with no resolved root carries no `root` and keeps those paths absolute.
+The root is resolved from the main checkout, so it is never the session directory an apply moved into the worktree. `state.path`, `state.worktree`, `locks[].path`, `locks[].recovery.path` and `worktree.path` are relative to `root.path`; a path outside it, such as the checkout of a user-created worktree when the root sits elsewhere, stays absolute and is not rewritten with `..`. A project with no resolved root carries no `root` and keeps those paths absolute.
 
 The `repair.action` is `none`, `recover`, `cleanup` or `manual`. A git project with no state reports `unavailable`. An archived state whose cleanup is incomplete, including a legacy archived state whose worktree still exists, gives `cleanup` and points at a land retry. A missing worktree without a cleanup record or corrupt state gives `manual`; a lock directory with no usable owner gives `manual` naming the lock; a dead lock gives `recover` with the scope and owner token. A leftover recovery mutex (`<lock>.recover.d`) is reported with its own owner and state; a mutex left by a dead process or without a usable owner gives `manual` naming that directory, while a live mutex is only reported because a recovery is running. The action does not inspect npm, pnpm, Chromium, DSH profiles or ports.
 
