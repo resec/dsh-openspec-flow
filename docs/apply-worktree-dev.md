@@ -67,9 +67,12 @@ Each worktree carries its own `<worktree>/.cache/toolchain/manifest.json`, writt
 
 `init --browser` and bootstrap's browser step use one lock per bucket at `<shared>/browsers/playwright-<version>.install.lock`. The lock covers the presence check, `--reset-browsers` and the install, so a reset cannot delete a browser another worktree is installing, and two Playwright versions may install concurrently.
 
+- The lock directory appears with its owner record or not at all: the owner is written into a staging directory that is renamed into place.
 - A waiter polls, then rechecks and reuses a browser the holder installed.
-- A timeout reports the owner instead of deleting the lock.
-- A lock whose recorded pid is dead is reclaimed by the next caller.
+- A timeout reports the owner instead of deleting the lock; an ownerless lock is reported as having no owner.
+- A lock whose recorded pid is dead, or a lock with no owner that is older than five seconds, is moved aside and reclaimed by the next caller. An unreadable owner record counts as no owner, so it is reclaimed on the same grace period instead of being re-read until the deadline.
+- Release and reclamation both rename the lock aside before deleting it, so a waiter never observes an ownerless directory that the holder is still removing.
+- An acquisition sweeps `<lock>.tmp-*` and `<lock>.stale-*` entries older than the grace period, which is the debris a killed creator or reclaimer leaves behind.
 - `check` reports a held lock and its owner without removing it.
 
 Browser path resolution is: `PLAYWRIGHT_BROWSERS_PATH` when set, otherwise the worktree's Playwright-version bucket. Bootstrap uses the same resolved path for the presence check, `--reset-browsers` and the installer; the lab uses the record's browser path when a record exists.
