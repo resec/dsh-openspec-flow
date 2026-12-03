@@ -32,7 +32,7 @@ Test and coverage commands SHALL start only when the `node` process running them
 
 ### Requirement: Single-pass coverage collection
 
-When coverage recording is enabled, the test command SHALL collect lcov during the same test execution that produces the test results. The gate SHALL consume that lcov and SHALL NOT run the test suites again.
+When coverage recording is enabled, the test command SHALL collect lcov during the same test execution that produces the test results. The gate SHALL consume that lcov and SHALL NOT run the test suites again. The verification entrypoint MAY repeat the instrumented run at most once, before the gate, and only when the first run passed every test and failed while reporting coverage; a repeat SHALL clear the recorded lcov first.
 
 #### Scenario: Coverage is enabled
 
@@ -48,6 +48,13 @@ When coverage recording is enabled, the test command SHALL collect lcov during t
 
 - **WHEN** the coverage gate evaluates a completed instrumented run
 - **THEN** it reads the recorded lcov and does not spawn a test process again
+
+#### Scenario: Coverage report fails after a complete pass
+
+- **WHEN** the instrumented run reports no failing test and exits nonzero with an empty coverage file
+- **THEN** the entrypoint clears the recorded lcov and runs the suite once more
+- **AND** the gate evaluates the repeated run's lcov
+- **AND** a repeated run with the same failure is reported without a third run
 
 ### Requirement: Overall coverage floors
 
@@ -150,8 +157,9 @@ The gate SHALL support a report mode that prints coverage violations without fai
 
 #### Scenario: Tests fail
 
-- **WHEN** the instrumented test run fails
+- **WHEN** the instrumented test run fails a test
 - **THEN** the command returns the test failure and does not evaluate coverage
+- **AND** the run is not repeated
 
 #### Scenario: A missing or Node-invalid baseline fails both modes
 
@@ -190,8 +198,19 @@ After an enforce-mode verification run passes, the entrypoint SHALL write a stam
 
 #### Scenario: A suite failure clears the stamp
 
-- **WHEN** the instrumented suite fails before the gate evaluates coverage, in enforce mode and on a clean tree
-- **THEN** the stamp is deleted, so the next check runs verification
+- **WHEN** the instrumented suite fails a test before the gate evaluates coverage, in enforce mode and on a clean tree
+- **THEN** the stamp is deleted once, after the final attempt, so the next check runs verification
+
+#### Scenario: A retried pass writes the stamp
+
+- **WHEN** the first attempt fails while reporting coverage and the repeated attempt reports no violation on a clean tree
+- **THEN** the stamp records the repeated attempt's outcome
+- **AND** nothing is written or cleared between the two attempts
+
+#### Scenario: Both attempts fail at the coverage report
+
+- **WHEN** both attempts fail while reporting coverage, in enforce mode and on a clean tree
+- **THEN** the stamp is deleted once, after the second attempt
 
 #### Scenario: A gate error clears the stamp
 
@@ -236,7 +255,7 @@ The writer SHALL refuse a dirty working tree. Because the write runs inside the 
 
 ### Requirement: Coverage stamp fingerprint covers the verdict inputs
 
-The stamp's fingerprint SHALL cover `lib/`, `test/`, `index.js`, `client.js`, `reviewer.js`, `package.json`, `package-lock.json`, `coverage.config.json`, `coverage.baseline.json`, and the gate, suite and pre-push scripts `coverage.mjs`, `coverage-gate.mjs`, `coverage-stamp.mjs`, `run-tests.mjs`, `test-env.mjs`, `node-version.mjs` and `check-pre-push.mjs` under `scripts/`, read from the committed tree. A missing path SHALL make the fingerprint unverifiable.
+The stamp's fingerprint SHALL cover `lib/`, `test/`, `index.js`, `client.js`, `reviewer.js`, `package.json`, `package-lock.json`, `coverage.config.json`, `coverage.baseline.json`, and the gate, suite and pre-push scripts `coverage.mjs`, `coverage-gate.mjs`, `coverage-stamp.mjs`, `coverage-run-retry.mjs`, `run-tests.mjs`, `test-env.mjs`, `node-version.mjs` and `check-pre-push.mjs` under `scripts/`, read from the committed tree. A missing path SHALL make the fingerprint unverifiable.
 
 #### Scenario: A path set is fingerprinted
 
@@ -252,6 +271,11 @@ The stamp's fingerprint SHALL cover `lib/`, `test/`, `index.js`, `client.js`, `r
 #### Scenario: A gate-script change invalidates the stamp
 
 - **WHEN** only a listed script under `scripts/` differs from the stamped commit
+- **THEN** the fingerprint differs and the stamp is not reused
+
+#### Scenario: A classifier change invalidates the stamp
+
+- **WHEN** only `scripts/coverage-run-retry.mjs` differs from the stamped commit
 - **THEN** the fingerprint differs and the stamp is not reused
 
 #### Scenario: A missing input refuses verification
@@ -317,3 +341,18 @@ Apart from `COVERAGE_SKIP=1`, the pre-push hook SHALL skip `npm run verify` only
 
 - **WHEN** `COVERAGE_SKIP=1` is set
 - **THEN** the hook skips verification without evaluating the stamp
+
+### Requirement: A failed coverage attempt keeps its V8 coverage files
+
+When a coverage attempt exits nonzero and left a zero-byte V8 coverage file, the entrypoint SHALL keep that attempt's coverage files under the ignored coverage directory and SHALL print the path; an attempt that leaves no empty file SHALL remove them. The kept files SHALL stay readable as evidence of the process that wrote an empty file.
+
+#### Scenario: A failed attempt is kept
+
+- **WHEN** a coverage attempt exits nonzero and left a zero-byte coverage file
+- **THEN** the entrypoint keeps the attempt's V8 coverage files under the repository's `.coverage/` directory
+- **AND** it prints that directory
+
+#### Scenario: A clean attempt leaves nothing
+
+- **WHEN** a coverage attempt exits without leaving an empty coverage file
+- **THEN** the entrypoint removes the attempt's V8 coverage files

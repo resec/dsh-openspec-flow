@@ -143,7 +143,7 @@ The check compares `git diff <base>...<head>`, so `origin/main` measures your br
 
 ### Coverage gate
 
-`npm run verify` is the completion command. It runs the suite once with coverage and enforces:
+`npm run verify` is the completion command. It runs the suite with coverage - repeating it once only when it passed every test and failed while reporting coverage - and enforces:
 
 | Scope | Line | Branch | Function |
 | --- | --- | --- | --- |
