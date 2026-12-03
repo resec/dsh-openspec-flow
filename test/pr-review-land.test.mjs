@@ -270,8 +270,8 @@ test('landing documentation names the label, candidates, resume and every phase'
   const start = doc.indexOf('Run the PR review watch for this repository')
   assert.notEqual(start, -1)
   const prompt = doc.slice(start, doc.indexOf('\n```', start))
-  assert.match(prompt, /When the recorded phase is\s+tree-mismatch, failed or blocked, report it and stop/u,
-    'the prompt stops on the terminal failure phases')
+  assert.match(prompt, /When the preflight's `terminal` list names a pull\s+request, report that\s+phase and stop/u,
+    'the prompt stops on the terminal failure phases it reads from the preflight')
   const documented = [...prompt.matchAll(/^ {3}- ([a-z-]+):/gm)].map((match) => match[1])
   assert.deepEqual(new Set(documented), OPEN_PHASES)
   for (const phase of OPEN_PHASES) {
