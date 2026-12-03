@@ -171,7 +171,7 @@ node node_modules/@fission-ai/openspec/bin/openspec.js version --json
 
 8. 更新五份 `skills/*/SKILL.md` 的 `metadata.upstream`。正文只应出现 `openspec_*` 工具名，不应出现 CLI 命令；`test/skills.test.mjs` 会拦截 CLI 提及。
 
-9. `test/skills.test.mjs` 的 upstream 断言由 `package.json` 的 `@fission-ai/openspec` 依赖推导，无需改动；`test/contributor-docs.test.mjs` 会把 README 与 AGENTS 的 CLI 版本、Node 主版本和 `engines.node` 范围与各自来源比对，升级后按失败信息更新文档。
+9. `test/skills.test.mjs` 的 upstream 断言由 `package.json` 的 `@fission-ai/openspec` 依赖推导，无需改动；`test/contributor-docs.test.mjs` 会把 README 与 AGENTS 的 CLI 版本、以及 README、AGENTS 与 CONTRIBUTING 的 Node 主版本和 `engines.node` 范围与各自来源比对，升级后按失败信息更新文档。
 
 10. 更新 README 的两个对照表与版本说明。两个表的引用都按 tag 固定；升版本时把两处当前 tag 改为目标 tag，并按新 tag 的 CLI/skills 参考重新核对表格。若目标 tag 的官方技能清单有变化（例如新增始终安装的 router），同步调整“官方技能对照”的行数与引导句。
 
