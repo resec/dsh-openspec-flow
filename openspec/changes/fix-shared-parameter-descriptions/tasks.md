@@ -9,7 +9,7 @@
 ## 2. Guard the surface
 
 - [x] 2.1 Derive shared parameter names from every name exposed by more than one tool, minus the per-tool set the requirement names, and assert one identical description per shared name.
-- [x] 2.2 Assert each per-tool name still has at least two distinct descriptions, so the exclusion list cannot hide a drifted shared description.
+- [x] 2.2 Assert every per-tool name is still declared, carries a non-empty description on each tool that declares it, and keeps more than one wording, so the exclusion list cannot hide a missing description or absorb a name that had become uniform.
 - [x] 2.3 Assert no schema description repeats `Pass store` or `Use it before asking for a store id`, walking the tool description, every parameter and every output field.
 - [x] 2.4 Register `openspec_reviewer` in both walks so its `change` and `store` descriptions count and its schema is scanned for store guidance.
 - [x] 2.5 Record the boundary as a `MODIFIED` `Shared parameter descriptions stay uniform and short` requirement, with a scenario for the per-tool parameters.

@@ -126,6 +126,24 @@ test('shared parameter descriptions are uniform', () => {
 
   assert.equal(exposed.get('store').values().next().value, 'Registered store id.')
   assert.equal(exposed.get('change').values().next().value, 'Change name.')
+
+  // The requirement excepts these names from uniformity but still requires a
+  // description of its own on each tool, so the exclusions are guarded too: a
+  // name must stay in use, describe itself everywhere it is declared, and keep
+  // more than one wording so the list cannot quietly absorb a name that agreed
+  // everywhere and hide a drift behind the filter above.
+  for (const param of PER_TOOL_PARAMETERS) {
+    const tools = exposed.get(param)
+    assert.ok(tools !== undefined, `the tool surface still declares ${param}`)
+    for (const [toolName, description] of tools) {
+      assert.equal(typeof description, 'string', `${toolName}.parameters.${param} has no description`)
+      assert.notEqual(description.trim(), '', `${toolName}.parameters.${param} has an empty description`)
+    }
+    assert.ok(
+      new Set(tools.values()).size > 1,
+      `${param} is described per tool rather than with one shared sentence`,
+    )
+  }
 })
 
 test('no schema description repeats store usage guidance', () => {
