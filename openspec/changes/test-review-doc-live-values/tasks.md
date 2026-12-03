@@ -3,7 +3,7 @@
 ## 1. Read the values from the implementation
 
 - [x] 1.1 Import `MAX_REQUIREMENT_DESCRIPTION`, read the `waitMinutes` bound from the settings diagnostic, and read the `extend` bound from the argument check.
-- [x] 1.2 Build an apply brief and read the three base source lines and the `validation: … (N issues)` format from it.
+- [x] 1.2 Build an apply brief and read the four base source lines and the `validation: … (N issues)` format from it.
 - [x] 1.3 Read the stale-notice field names from the watch code that assigns them, after the review settings moved to profiles and a stale round became a blocked report instead of a closed one.
 - [x] 1.4 Submit a finding that names another change and read the report field the refusal points at.
 
