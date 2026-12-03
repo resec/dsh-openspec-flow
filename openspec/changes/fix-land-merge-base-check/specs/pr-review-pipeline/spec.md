@@ -4,7 +4,7 @@
 
 ### Requirement: Landing state and recovery
 
-The landing command SHALL keep a landing state keyed by pull request with the head, pre-merge main, landing branch, reviewed tree, merged main head, archive commit and phase. It SHALL process one pull request at a time, reuse a completed phase on retry, never merge twice and never force main. A pre-merge landing SHALL be abandonable without changing the watch entry; a post-merge landing SHALL NOT be abandoned.
+The landing command SHALL keep a landing state keyed by pull request with the head, pre-merge main, landing branch, reviewed tree, merged main head, archive commit and phase. It SHALL process one unfinished landing at a time, reuse a completed phase on retry, never merge twice and never force main. A pre-merge landing SHALL be abandonable without changing the watch entry; a post-merge landing SHALL NOT be abandoned.
 
 #### Scenario: Retry after a partial landing
 
