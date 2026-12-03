@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { isGeneratedSkillPath } from '../scripts/check-generated-skills.mjs'
+import { initFixtureRepo } from './git-fixture.mjs'
 import { cleanupTempDirs, tempDir } from './temp.mjs'
 import { PROBE_ROOT } from './review-fixtures.mjs'
 
@@ -35,16 +36,12 @@ test('the root and nested ignore rules cover review records', () => {
   assert.match(nestedIgnore, /^\.review\/$/m)
 })
 
-test('the root .gitignore ignores OpenSpec-generated skill copies', (t) => {
+test('the root .gitignore ignores OpenSpec-generated skill copies', () => {
   const rootIgnore = readFileSync(join(ROOT, '.gitignore'), 'utf8')
   assert.match(rootIgnore, GENERATED_SKILL_IGNORE, 'the root .gitignore lost the generated skill rule')
 
   const root = tempDir('openspec-flow-ignore-')
-  const init = spawnSync('git', ['init', '--quiet', root], { encoding: 'utf8' })
-  if (init.error || init.status !== 0) {
-    t.skip('git is unavailable')
-    return
-  }
+  initFixtureRepo(root, ['--quiet'])
   writeFileSync(join(root, '.gitignore'), rootIgnore)
 
   const generated = checkIgnore(root, '.dsh/skills/openspec-propose/SKILL.md')
