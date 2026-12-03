@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import {
   buildCard,
   CARD_DIR,
@@ -509,4 +510,32 @@ test('a refreshed attempt writes its own card file name and marker', () => {
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const CARDS_SPEC = 'openspec/specs/review-cards/spec.md'
+const CARDS_DELTA = 'openspec/changes/docs-legacy-card-marker/specs/review-cards/spec.md'
+
+/**
+ * The description of one requirement, from its heading to the next heading.
+ * @param text - spec Markdown.
+ * @param heading - the requirement heading without its `### ` prefix.
+ * @returns the description and scenario text of that requirement.
+ */
+function requirementSection(text, heading) {
+  const start = text.indexOf(`### Requirement: ${heading}`)
+  const next = text.indexOf('### Requirement:', start + 1)
+  return start === -1 ? '' : text.slice(start, next === -1 ? undefined : next)
+}
+
+test('the legacy-card requirement names the migration marker in its body', () => {
+  // Read the delta before archive and the merged main spec afterwards, so the
+  // assertion survives the archive step.
+  const path = join(ROOT, existsSync(join(ROOT, CARDS_DELTA)) ? CARDS_DELTA : CARDS_SPEC)
+  const section = requirementSection(readFileSync(path, 'utf8'), 'Legacy cards remain readable after the shared-root upgrade')
+  assert.notEqual(section, '', 'the legacy-card requirement is missing')
+  const body = section.slice(0, section.indexOf('#### Scenario:'))
+  assert.match(body, /`\.migrated\/<record name>`/, 'the body names where the migration marker is written')
+  assert.match(body, /marker[^.]{0,40}SHALL end that fallback/, 'the body states that the marker ends the legacy fallback')
+  assert.match(body, /SHALL NOT copy or migrate the record/, 'the body keeps the no-copy rule')
 })
