@@ -30,7 +30,12 @@ export const EMPTY_COVERAGE_MARKER = 'coverage file is empty'
  * The warning the runner prints when it cannot build the coverage report.
  * Source: `lib/internal/test_runner/harness.js`, `collectCoverage()`.
  */
-export const COVERAGE_WARNING_PATTERN = /^ℹ Warning: Could not report code coverage\./mu
+export const COVERAGE_WARNING_PATTERN = /^ℹ Warning: Could not report code coverage\./u
+
+/** Strip the escape sequences a colorized reporter wraps around a diagnostic. */
+function stripAnsi(text) {
+  return text.replace(/\u001b\[[0-9;]*m/gu, '')
+}
 
 /**
  * One run-level counter line, such as `ℹ fail 0`.
@@ -43,7 +48,7 @@ export const COVERAGE_WARNING_PATTERN = /^ℹ Warning: Could not report code cov
  * so the final match is the run's verdict and a line an earlier test echoed
  * into the same stream cannot satisfy it.
  */
-export const FAIL_COUNTER_PATTERN = /^ℹ fail (\d+)\s*$/gmu
+export const FAIL_COUNTER_PATTERN = /^ℹ fail (\d+)\s*$/u
 
 /**
  * Create a bounded tail buffer for a run's output.
@@ -71,6 +76,8 @@ export function createTailBuffer(limit = TAIL_LIMIT) {
  * a signal, must carry the runner's coverage warning, and its last fail counter
  * must read zero. Anchoring on the last counter keeps a summary that a test
  * echoed into the same stream from standing in for the run's own verdict.
+ * Escape sequences are stripped first, so a colorized log classifies the same
+ * way as a plain one.
  *
  * @param run - the exit status, the terminating signal and the output tail.
  * @returns true when the failure is only the coverage report.
@@ -79,11 +86,15 @@ export function isCoverageReportFailure({ status, signal = null, tail }) {
   if (typeof status !== 'number' || status === 0) return false
   if (signal !== null && signal !== undefined) return false
   if (typeof tail !== 'string') return false
-  if (!COVERAGE_WARNING_PATTERN.test(tail)) return false
-  if (!tail.includes(EMPTY_COVERAGE_MARKER)) return false
-  const counters = Array.from(tail.matchAll(FAIL_COUNTER_PATTERN))
-  const last = counters.at(-1)
-  return last !== undefined && last[1] === '0'
+  const text = stripAnsi(tail)
+  const lines = text.split('\n')
+  if (!text.includes(EMPTY_COVERAGE_MARKER)) return false
+  if (!lines.some((line) => COVERAGE_WARNING_PATTERN.test(line))) return false
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const counter = FAIL_COUNTER_PATTERN.exec(lines[index])
+    if (counter !== null) return counter[1] === '0'
+  }
+  return false
 }
 
 /**
