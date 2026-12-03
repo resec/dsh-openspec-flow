@@ -54,9 +54,9 @@ function fakePage({ present = () => true, onScreenshot } = {}) {
 /**
  * A page that models the workspace picker's own state, without a browser.
  *
- * The directory is deliberately outside any home directory: the picker opens at
- * the project level, so a walk from Home cannot reach it and the driver has to
- * use the path editor.
+ * The directory is deliberately outside the home directory: the picker opens at
+ * the host home directory, so a walk from Home cannot reach a directory outside
+ * it and the driver has to use the path editor.
  * @param options - which controls exist and how the picker behaves.
  * @returns `{ page, calls }`.
  */
