@@ -4,7 +4,7 @@
 
 `test('new change locks a policy and ignores later settings')` locked the policy with the draft review disabled and then never changed a setting, so its title claimed a behavior the test did not exercise. The policy lock and its reviewer model were therefore only checked against the settings that created it.
 
-The store-domain apply lock had unit tests in `test/review-lock.test.mjs` but no tool-level test. Nothing proved that `openspec_review` writes the store lock at the documented location, that a refusal rolls back only the lock the caller created, or that `openspec_archive` refuses a store change from another project, though `tool-surface:729-731`, `change-review:868-881` and `change-review:902-906` require it.
+The store-domain apply lock had unit tests in `test/review-lock.test.mjs` but no tool-level test. Nothing proved that `openspec_review` writes the store lock at the documented location, that a refusal rolls back only the lock the caller created, or that `openspec_archive` refuses a store change from another project, though `tool-surface:729-731`, `change-review:897-909` and `change-review:931-934` require it.
 
 ## What Changes
 
@@ -20,7 +20,7 @@ None.
 
 ### Modified Capabilities
 
-None. `change-review:8-27` already requires the policy to be immutable once written, `change-review:868-881` requires the store lock, and `tool-surface:729-731` requires the archive refusal, so this change sets `skip_specs: true` and adds tests only.
+None. `change-review:8-27` already requires the policy to be immutable once written, `change-review:897-909` requires the store lock, and `tool-surface:729-731` requires the archive refusal, so this change sets `skip_specs: true` and adds tests only.
 
 ## Impact
 
