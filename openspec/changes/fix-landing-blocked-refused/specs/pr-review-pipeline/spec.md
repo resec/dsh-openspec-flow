@@ -31,6 +31,11 @@
 - **WHEN** an open pull request lacks the label, has an uncommented or moved watch entry, or fails another gate
 - **THEN** `candidates` does not list it and reports the first refusal reason
 
+#### Scenario: An unlabeled pull request is never inspected
+
+- **WHEN** an open pull request does not carry the `mergeable` label
+- **THEN** the label-scoped listing does not return it, so `candidates` neither lists nor reads it
+
 #### Scenario: Another landing is unfinished
 
 - **WHEN** another pull request holds an unfinished landing
