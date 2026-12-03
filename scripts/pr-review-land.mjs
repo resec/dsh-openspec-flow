@@ -39,6 +39,8 @@ export { trustedPass }
 
 /** Landing label required for authorization. */
 export const LANDING_LABEL = 'mergeable'
+/** GitHub's ceiling on one `gh pr list` page; the documented entry bound. */
+export const PR_LIST_LIMIT = 1000
 /** Phase recorded when the final review cannot be resumed. */
 export const REVIEW_FAILED_PHASE = 'review-failed'
 /** Landing state file. */
@@ -352,13 +354,20 @@ export function listLandingCandidates({ root = mainWorktree(), gh: ghRunner = gh
   } catch (error) {
     return { candidates: [], refused: [], blocked: error instanceof Error ? error.message : String(error) }
   }
-  const listed = JSON.parse(ghRunner(['pr', 'list', '--state', 'open', '--limit', '1000', '--json', 'number,labels'], root))
+  const listed = JSON.parse(ghRunner([
+    'pr', 'list',
+    '--state', 'open',
+    '--label', LANDING_LABEL,
+    '--limit', String(PR_LIST_LIMIT),
+    '--json', 'number,labels',
+  ], root))
+  const entries = Array.isArray(listed) ? listed : []
   const lands = loadLandings(root)
   const state = loadState(root)
   const login = ghLogin(ghRunner, root)
   const candidates = []
   const refused = []
-  for (const item of Array.isArray(listed) ? listed : []) {
+  for (const item of entries) {
     const n = Number(item?.number)
     if (!Number.isInteger(n) || n < 1) continue
     const own = lands.lands?.[String(n)]
@@ -398,7 +407,14 @@ export function listLandingCandidates({ root = mainWorktree(), gh: ghRunner = gh
       refused.push({ number: n, reason: error instanceof Error ? error.message : String(error) })
     }
   }
-  return { candidates, refused }
+  const result = { candidates, refused }
+  if (entries.length >= PR_LIST_LIMIT) result.truncated = truncationNote(LANDING_LABEL, entries.length)
+  return result
+}
+
+/** Report a listing that may have hidden older labeled pull requests. */
+function truncationNote(label, count) {
+  return `gh pr list returned ${count} open pull requests labeled ${label}, the ${PR_LIST_LIMIT}-entry limit; older labeled pull requests may be missing`
 }
 
 /** Record a failed final review without removing the landing checkout. */
