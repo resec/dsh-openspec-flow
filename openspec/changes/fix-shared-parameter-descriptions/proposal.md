@@ -10,7 +10,7 @@
 - Remove the store usage sentence from the `openspec_inspect` and `openspec_store_list` tool descriptions; the parameter keeps the single `Registered store id.` description.
 - Describe `review` as `Configured review entry name; default draft.` and `report` as `The report described in the brief.` on `openspec_review` and `openspec_reviewer`. The reviewer tool joins the walk, so the two tools that share those parameters now have to agree; the longer `openspec_review` wording carried the dispose and waive conditions, which belong in the skill.
 - Derive shared parameter names in `test/descriptions.test.mjs` from every name exposed by more than one tool except the ones the requirement keeps per-tool, assert one identical description per shared name, and assert no schema description carries `Pass store` or `Use it before asking for a store id`.
-- Record the boundary in the spec: the uniformity rule covers parameters that keep the same meaning, and `action`, `scope`, `name`, `reason` and `approvedBy` stay per-tool because their accepted values or meaning differ.
+- Record the boundary in the spec: the uniformity rule covers parameters that keep the same meaning, and `action`, `scope`, `name`, `reason` and `approvedBy` are excepted and stay per-tool; every tool that enumerates an `action` must still name all of its accepted values.
 
 ## Capabilities
 
