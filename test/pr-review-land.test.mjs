@@ -265,6 +265,8 @@ test('landing documentation names the label, candidates, resume and every phase'
   assert.match(doc, /`blocked` landing reports the rebase conflict/)
   assert.doesNotMatch(doc, /rebases the head again/)
   assert.match(doc, /creates `pr-land\/<n>` at the new head/)
+  assert.match(doc, /detaches the stale shared checkout in place/)
+  assert.doesNotMatch(doc, /removes the stale checkout/)
   assert.match(doc, /every five minutes/)
   assert.match(doc, /archive <n> --apply/)
   assert.match(doc, /body is empty/)
