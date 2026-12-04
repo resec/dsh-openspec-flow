@@ -570,11 +570,11 @@ Checks SHALL be grouped by workflow name and check name, or by status context na
 
 ### Requirement: Landing candidate discovery
 
-`candidates` SHALL be read-only and list open pull requests that carry `mergeable`, whose watch entry records the current head as `commented`, that satisfy every landing gate other than the latest-main preparation gate, with no other unfinished landing and no own `review-failed` landing. It SHALL report behind-`main` and same-repository flags, mark a behind same-repository entry syncable, refuse a behind fork entry for author update, and report the first refusal and a dirty worktree once.
+`candidates` SHALL be read-only and list open pull requests that carry `mergeable`, whose watch entry records the current head as `commented`, that satisfy every landing gate other than the latest-main preparation gate, with no other unfinished landing and no own landing in a stopped phase. It SHALL report behind-`main` and same-repository flags, mark a behind same-repository entry syncable, refuse a behind fork entry for author update, and report the first refusal and a dirty worktree once.
 
 #### Scenario: Eligible labeled pull request
 
-- **WHEN** an open pull request carries `mergeable`, its watch entry records the current head as `commented`, every candidate gate passes, no other landing is unfinished and its own landing is not in the `review-failed` phase
+- **WHEN** an open pull request carries `mergeable`, its watch entry records the current head as `commented`, every candidate gate passes, no other landing is unfinished and its own landing is not in a stopped phase
 - **THEN** `candidates` lists it with its number, head, change, base, behind-main state and same-repository flag
 
 #### Scenario: Behind same-repository candidate
@@ -1954,3 +1954,27 @@ The landing command SHALL keep its checkout in its own worktree at `.cache/pr-re
 
 - **WHEN** `prepare` rebuilds a landing and the previously recorded checkout has local changes
 - **THEN** it refuses with that checkout path and leaves both the checkout and the landing entry unchanged
+
+### Requirement: Stopped landing refusal
+
+`candidates` SHALL refuse a pull request whose own landing records a phase outside the open landing phases, reporting the phase, the recorded error and the action that clears it, and SHALL NOT evaluate that pull request's landing gates or list it.
+
+#### Scenario: Own landing blocked by a rebase conflict
+
+- **WHEN** a pull request's own landing is in the `blocked` phase
+- **THEN** `candidates` does not list it and reports the recorded rebase conflict with the recovery of updating the branch so it contains `main` and running `prepare` again, or removing the label to give up
+
+#### Scenario: Own landing stopped before the merge
+
+- **WHEN** a pull request's own landing is in the `failed` phase
+- **THEN** `candidates` does not list it and reports that phase with its recorded error and the `abandon` recovery
+
+#### Scenario: Own landing whose merged tree differs
+
+- **WHEN** a pull request's own landing is in the `tree-mismatch` phase
+- **THEN** `candidates` does not list it and reports that phase with its recorded error and the `state --forget` recovery, and never advises `abandon`
+
+#### Scenario: Unnamed stopped phase
+
+- **WHEN** a pull request's own landing records a phase the listing does not know as open
+- **THEN** `candidates` does not list it and reports the recorded phase

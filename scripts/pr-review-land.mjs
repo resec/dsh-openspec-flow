@@ -352,6 +352,26 @@ function planLandingChecked({ root, number, gh: ghRunner, checkAhead, session, t
   return plan
 }
 
+/**
+ * Refusal reason for a recorded landing outside the open phases. Every such
+ * phase is a stopped landing, so the reason names the phase, the recorded error
+ * and the action that clears it instead of letting the run prepare it again.
+ */
+function stoppedLandingReason(n, entry) {
+  const error = String(entry.error ?? '').trim()
+  const detail = error === '' ? '' : `: ${error}`
+  if (entry.phase === 'blocked') {
+    return `PR #${n} landing is blocked${detail}; resolve the conflict and run prepare ${n} --apply again, or remove the ${LANDING_LABEL} label to give up`
+  }
+  if (entry.phase === 'tree-mismatch') {
+    return `PR #${n} landing is tree-mismatch${detail}; review the merged tree, then clear it with state --forget ${n} --apply`
+  }
+  if (entry.phase === 'pushed') {
+    return `PR #${n} landing is pushed${detail}; finish it with finish ${n} --apply, which retries the cleanup without pushing again, or clear a record whose pushed head is gone with state --forget ${n} --apply`
+  }
+  return `PR #${n} landing is ${String(entry.phase)}${detail}; inspect it with state and clear it with abandon ${n} --apply`
+}
+
 export function planLanding({ root = mainWorktree(), number, gh: ghRunner = gh, session, token } = {}) {
   return planLandingChecked({ root, number, gh: ghRunner, checkAhead: true, session, token })
 }
@@ -398,6 +418,10 @@ export function listLandingCandidates({ root = mainWorktree(), gh: ghRunner = gh
     }
     if (own !== undefined && OPEN_PHASES.has(own.phase)) {
       refused.push({ number: n, reason: `PR #${n} is already landing in phase ${own.phase}` })
+      continue
+    }
+    if (own !== undefined) {
+      refused.push({ number: n, reason: stoppedLandingReason(n, own) })
       continue
     }
     try {

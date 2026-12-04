@@ -262,6 +262,11 @@ test('landing documentation names the label, candidates, resume and every phase'
   assert.match(doc, /abandon <n> --apply to clear the landing/)
   assert.match(doc, new RegExp(`capped at ${PR_LIST_LIMIT}`), 'the documented listing cap is the constant')
   assert.match(doc, /pr-<n>-land/)
+  assert.match(doc, /`blocked` landing reports the rebase conflict/)
+  assert.doesNotMatch(doc, /rebases the head again/)
+  assert.match(doc, /creates `pr-land\/<n>` at the new head/)
+  assert.match(doc, /detaches the stale shared checkout in place/)
+  assert.doesNotMatch(doc, /removes the stale checkout/)
   assert.match(doc, /every five minutes/)
   assert.match(doc, /archive <n> --apply/)
   assert.match(doc, /body is empty/)
@@ -1604,6 +1609,60 @@ test('candidates reports a dirty main worktree once and lists nothing', () => {
   assert.match(result.blocked, /clean main worktree/)
 })
 
+test('candidates refuses a landing recorded blocked', () => {
+  const { root, remote } = makeRepo()
+  const { head } = addPullRequest(root, remote)
+  const fake = fakeGh({
+    pr: JSON.parse(prJson(head)),
+    list: [{ number: 12, labels: [{ name: LANDING_LABEL }] }],
+  })
+  const lands = loadLandings(root)
+  lands.lands['12'] = { number: 12, change: 'add-theme', phase: 'blocked', error: 'rebase conflict in feature.txt' }
+  saveLandings(root, lands)
+  const result = listLandingCandidates({ root, gh: fake })
+  assert.deepEqual(result.candidates, [])
+  assert.equal(result.refused.length, 1)
+  assert.equal(result.refused[0].number, 12)
+  assert.match(result.refused[0].reason, /blocked/)
+  assert.match(result.refused[0].reason, /rebase conflict/)
+  assert.match(result.refused[0].reason, /prepare 12 --apply/)
+  assert.match(result.refused[0].reason, /mergeable label/)
+})
+
+test('a tree-mismatch refusal names the forget recovery and never abandon', () => {
+  const { root, remote } = makeRepo()
+  const { head } = addPullRequest(root, remote)
+  const fake = fakeGh({
+    pr: JSON.parse(prJson(head)),
+    list: [{ number: 12, labels: [{ name: LANDING_LABEL }] }],
+  })
+  const lands = loadLandings(root)
+  lands.lands['12'] = { number: 12, change: 'add-theme', phase: 'tree-mismatch', error: 'merged tree differs' }
+  saveLandings(root, lands)
+  const result = listLandingCandidates({ root, gh: fake })
+  assert.deepEqual(result.candidates, [])
+  assert.equal(result.refused.length, 1)
+  assert.match(result.refused[0].reason, /tree-mismatch: merged tree differs/)
+  assert.match(result.refused[0].reason, /state --forget 12 --apply/)
+  assert.doesNotMatch(result.refused[0].reason, /abandon/)
+})
+
+test('a pushed refusal names finish and never abandon', () => {
+  const { root, remote } = makeRepo()
+  const { head } = addPullRequest(root, remote)
+  const fake = fakeGh({
+    pr: JSON.parse(prJson(head)),
+    list: [{ number: 12, labels: [{ name: LANDING_LABEL }] }],
+  })
+  saveLandings(root, { schemaVersion: 1, lands: { 12: { number: 12, change: 'add-theme', phase: 'pushed', error: 'checkout cleanup failed' } } })
+  const result = listLandingCandidates({ root, gh: fake })
+  assert.deepEqual(result.candidates, [])
+  assert.equal(result.refused.length, 1)
+  assert.match(result.refused[0].reason, /pushed: checkout cleanup failed/)
+  assert.match(result.refused[0].reason, /finish 12 --apply/)
+  assert.doesNotMatch(result.refused[0].reason, /abandon/)
+})
+
 test('candidates omits a review-failed landing and another unfinished landing', () => {
   const { root, remote } = makeRepo()
   const { head } = addPullRequest(root, remote)
@@ -1709,6 +1768,33 @@ test('clearing a review-failed landing unblocks another pull request prepare', (
   assert.equal(prepared.phase, 'prepared')
   assert.equal(prepared.change, 'gadget')
   assert.equal(loadLandings(root).lands['13'].phase, 'prepared')
+})
+
+test('candidates refuses every landing phase documented as stopped', () => {
+  const { root, remote } = makeRepo()
+  const { head } = addPullRequest(root, remote)
+  const fake = fakeGh({
+    pr: JSON.parse(prJson(head)),
+    list: [{ number: 12, labels: [{ name: LANDING_LABEL }] }],
+  })
+  const doc = readFileSync(new URL('../docs/pr-review.md', import.meta.url), 'utf8')
+  const sentence = doc.match(/Landing phases are ([^.]*)\./)
+  assert.ok(sentence, 'docs/pr-review.md names the landing phases')
+  const phases = [...sentence[1].matchAll(/`([a-z-]+)`/g)].map((match) => match[1])
+  assert.ok(phases.length >= 11, `documented phases: ${phases.join(', ')}`)
+  for (const phase of phases) {
+    saveLandings(root, { schemaVersion: 1, lands: { 12: { number: 12, phase, error: 'recorded failure' } } })
+    const result = listLandingCandidates({ root, gh: fake })
+    assert.deepEqual(result.candidates, [], `${phase} must not be a candidate`)
+    assert.equal(result.refused.length, 1, `${phase} must be refused once`)
+    assert.equal(result.refused[0].number, 12)
+    assert.match(result.refused[0].reason, new RegExp(`phase ${phase}|is ${phase}:`), `${phase} must be named`)
+  }
+  saveLandings(root, { schemaVersion: 1, lands: { 12: { number: 12, phase: 'mystery-phase', error: 'recorded failure' } } })
+  const unknown = listLandingCandidates({ root, gh: fake })
+  assert.deepEqual(unknown.candidates, [], 'an unknown phase must not be a candidate')
+  assert.equal(unknown.refused.length, 1, 'an unknown phase must be refused once')
+  assert.match(unknown.refused[0].reason, /mystery-phase/, 'an unknown phase must be named')
 })
 
 test('state --fail records review-failed, keeps the checkout and abandon clears it', () => {
