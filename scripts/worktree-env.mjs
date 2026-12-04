@@ -7,8 +7,8 @@
  * or writes plugin worktree state, review records, locks or landed manifests.
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { findBrowserExecutable } from './lab/core/doctor.mjs'
@@ -384,14 +384,113 @@ export function installChromium({ browsersPath, host, cwd = process.cwd(), spawn
   if (result.status !== 0) throw new Error(`playwright install chromium exited ${String(result.status ?? 'unknown')}`)
 }
 
+/** The directory, relative to a repository root, that a reset may delete below. */
+const CACHE_DIRECTORY = '.cache'
+
+/**
+ * Canonicalize a path whose tail may not exist yet.
+ *
+ * The nearest existing ancestor is resolved with `realpathSync`, so a symlinked
+ * parent cannot smuggle a target outside the cache the guard accepts, and the
+ * missing tail is appended unchanged.
+ * @param path - the path to canonicalize.
+ * @returns the canonical absolute path.
+ */
+function canonicalPath(path) {
+  const missing = []
+  let current = resolve(path)
+  while (!existsSync(current)) {
+    const parent = dirname(current)
+    if (parent === current) return current
+    missing.unshift(basename(current))
+    current = parent
+  }
+  return join(realpathSync(current), ...missing)
+}
+
+/**
+ * Report whether one canonical path lies strictly below another.
+ * @param target - the canonical target.
+ * @param root - the canonical directory that must contain it.
+ * @returns whether the target is a strict descendant.
+ */
+function isBelow(target, root) {
+  const relativePath = relative(root, target)
+  return relativePath !== '' && relativePath !== '..' && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath)
+}
+
+/**
+ * Report whether a canonical path lies strictly below one root's cache.
+ * @param target - the canonical target.
+ * @param root - the canonical repository root.
+ * @returns whether the target is inside `<root>/.cache`.
+ */
+function isBelowCache(target, root) {
+  return isBelow(target, canonicalPath(join(root, CACHE_DIRECTORY)))
+}
+
+/**
+ * Refuse a browser directory that a reset must not remove.
+ *
+ * `--reset-browsers` deletes the directory recursively, so it may only touch a
+ * browser cache this repository owns: a directory below the checkout's `.cache`,
+ * such as the default `.cache/lab/pw-browsers`, or below the resolved shared
+ * root, which carries the shared `browsers` bucket and any
+ * `OPENSPEC_FLOW_SHARED_ROOT` override. The whole repository is never accepted,
+ * and neither is the plugin's own cache: a plugin-created apply worktree lives at
+ * `<main>/.cache/openspec-flow/worktrees/<key>`, so allowing the whole of
+ * `<main>/.cache` - which is what `root` is when bootstrap runs in the main
+ * checkout - would accept that worktree's root, tracked files and
+ * `node_modules` too. `.cache/openspec-flow` and the `worktrees` tree below it
+ * are therefore refused, while the shared browser bucket below the same
+ * directory stays accepted through the shared-root check.
+ * `PLAYWRIGHT_BROWSERS_PATH` can name a cache shared with other projects or with
+ * the host, and removing that would delete browsers this repository does not
+ * own. Both the target and the accepted roots are canonicalized, so a symlinked
+ * parent cannot redirect the deletion, and a tracked directory such as `docs` is
+ * refused even though it is inside the repository.
+ * @param options - browser path, the checkout root and the resolved shared root.
+ * @returns the resolved browser path when a reset may remove it.
+ * @throws when the path is a root, a non-cache directory or outside the accepted caches.
+ */
+export function assertResettableBrowsersPath({ browsersPath, root, sharedRoot }) {
+  const target = canonicalPath(browsersPath)
+  const repository = canonicalPath(root)
+  const cache = join(repository, CACHE_DIRECTORY)
+  const shared = sharedRoot === undefined || sharedRoot === null ? undefined : canonicalPath(sharedRoot)
+  // Canonicalize the exclusions too: a symlinked `.cache` makes the textual
+  // paths differ from the canonical target, so the exclusion would silently
+  // stop matching and the apply worktree would be accepted.
+  const pluginCache = canonicalPath(join(cache, 'openspec-flow'))
+  const pluginWorktrees = canonicalPath(join(pluginCache, 'worktrees'))
+  const checkout = target === pluginCache || target === pluginWorktrees || isBelow(target, pluginWorktrees)
+  if (isBelowCache(target, repository) && !checkout) return target
+  if (shared !== undefined && isBelow(target, shared)) return target
+  const relativePath = relative(repository, target)
+  const outside = relativePath === '..' || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath)
+  const where = relativePath === ''
+    ? 'is the repository root itself'
+    : outside
+      ? `is outside the repository at ${repository} and the shared root`
+      : checkout
+        ? 'holds the plugin apply worktrees rather than a browser cache'
+        : `is repository content but not a browser cache below ${cache}`
+  const sharedNote = shared === undefined ? '' : ` or below the shared root ${shared}`
+  throw new Error(
+    `refusing to remove ${target}: --reset-browsers only removes a browser cache below ${cache}${sharedNote}, and ${target} ${where}. Remove that directory yourself, or run --reset-browsers with PLAYWRIGHT_BROWSERS_PATH unset to reset the repository's own browser bucket.`,
+  )
+}
+
 /**
  * Prepare Chromium under the shared lock.
- * @param options - browser path, reset flag, host, install seam and lock options.
+ * @param options - browser path, reset flag, repository roots, host, install seam and lock options.
  * @returns `{ installed, reused }`.
  */
 export function prepareChromium({
   browsersPath,
   reset = false,
+  root = process.cwd(),
+  sharedRoot,
   host,
   install = installChromium,
   cwd = process.cwd(),
@@ -401,6 +500,7 @@ export function prepareChromium({
   timeoutMs,
   pollMs,
 } = {}) {
+  if (reset) assertResettableBrowsersPath({ browsersPath, root, sharedRoot })
   const lockPath = installLockPath(browsersPath)
   const markerPath = join(browsersPath, '.complete.json')
   return withInstallLockSync(lockPath, 'chromium', () => {

@@ -13,7 +13,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { assertCurrentNode, readNodeRequirements } from './node-version.mjs'
 import { MIN_FREE_BYTES } from './bootstrap-lib.mjs'
-import { INSTALL_LOCK_NAME, installChromium, installLockPath, prepareChromium, resolveEnvironment, withInstallLockSync } from './worktree-env.mjs'
+import { INSTALL_LOCK_NAME, assertResettableBrowsersPath, installChromium, installLockPath, prepareChromium, resolveEnvironment, withInstallLockSync } from './worktree-env.mjs'
 import {
   PNPM_VERSION,
   buildRecord,
@@ -190,7 +190,7 @@ export function npmEnvFor({ cache = NPM_CACHE, registry } = {}) {
  * @param overrides - browser path, npm environment and install seam.
  * @returns `{ installed, reused }`.
  */
-export function runBrowserStep(options, { browsersPath: path = browsersPath(), npmEnv = {}, install, lockOptions = {} } = {}) {
+export function runBrowserStep(options, { browsersPath: path = browsersPath(), root = ROOT, sharedRoot = SHARED, npmEnv = {}, install, lockOptions = {} } = {}) {
   const prepare = install ?? (({ browsersPath: browser, host }) => installChromium({
     browsersPath: browser,
     host,
@@ -199,6 +199,8 @@ export function runBrowserStep(options, { browsersPath: path = browsersPath(), n
   return prepareChromium({
     browsersPath: path,
     reset: options.resetBrowsers,
+    root,
+    sharedRoot,
     host: options.playwrightHost,
     cwd: ROOT,
     install: prepare,
@@ -397,6 +399,8 @@ function main() {
     process.stdout.write(USAGE)
     return
   }
+
+  if (options.resetBrowsers) assertResettableBrowsersPath({ browsersPath: browsersPath(), root: ROOT, sharedRoot: SHARED })
 
   assertCurrentNode()
 
