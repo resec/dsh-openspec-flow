@@ -5,6 +5,7 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { apply } from '../index.js'
 import { resolveBundledCli } from '../lib/openspec.js'
+import { registerReviewerTool } from '../lib/review/reviewer-tool.js'
 import { assertBuiltinSchema, assertCreatedChangeSchema, assertNewChangeSchema } from '../lib/schema.js'
 import { createFakeContext } from './fake-context.mjs'
 import { CLI_COMMAND } from './cli-command.mjs'
@@ -49,6 +50,13 @@ function addSchema(root, name) {
 }
 
 /**
+ * Parameters the tool-surface requirement excepts from the uniformity rule. The
+ * requirement names them as exceptions rather than deriving them from a value or
+ * meaning difference, so each tool states what it accepts in its own words.
+ */
+const PER_TOOL_PARAMETERS = new Set(['action', 'scope', 'name', 'reason', 'approvedBy'])
+
+/**
  * Collect every description in a JSON Schema fragment.
  * @param node - schema node.
  * @param path - location used in a failure message.
@@ -85,19 +93,73 @@ test('no tool description names the CLI', () => {
   }
 })
 
-test('store parameter description is uniform', () => {
+test('shared parameter descriptions are uniform', () => {
   const fake = createFakeContext({ cwd: process.cwd() })
-  apply(fake.ctx, { timeoutMs: 30_000 })
+  apply(fake.ctx, { timeoutMs: 30_000, reviews: { draft: { enabled: true }, apply: { enabled: true } } })
+  registerReviewerTool(fake.ctx)
 
-  const exposed = []
+  // Collect every parameter name exposed by more than one tool. The walk is
+  // derived rather than named so a new tool cannot join with a divergent
+  // description, and the per-tool set below comes from the tool-surface
+  // requirement, which scopes uniformity to parameters that keep one meaning.
+  const exposed = new Map()
   for (const [name, tool] of fake.tools) {
-    const store = tool.parameters?.properties?.store
-    if (store === undefined) continue
-    exposed.push({ name, description: store.description })
+    for (const [param, schema] of Object.entries(tool.parameters?.properties ?? {})) {
+      if (!exposed.has(param)) exposed.set(param, new Map())
+      exposed.get(param).set(name, schema.description)
+    }
   }
-  assert.ok(exposed.length > 0, 'at least one tool accepts store')
-  for (const entry of exposed) {
-    assert.equal(entry.description, 'Registered store id.', `${entry.name}.parameters.store`)
+
+  const shared = [...exposed].filter(([param, tools]) => tools.size > 1 && !PER_TOOL_PARAMETERS.has(param))
+  const names = shared.map(([param]) => param)
+  assert.ok(names.includes('change'), 'change is a shared parameter')
+  assert.ok(names.includes('store'), 'store is a shared parameter')
+
+  for (const [param, tools] of shared) {
+    const [[firstTool, firstDescription]] = tools
+    for (const [toolName, description] of tools) {
+      assert.equal(typeof description, 'string', `${toolName}.parameters.${param} has no description`)
+      assert.notEqual(description.trim(), '', `${toolName}.parameters.${param} has an empty description`)
+      assert.equal(description, firstDescription, `${toolName}.parameters.${param} differs from ${firstTool}.parameters.${param}`)
+    }
+  }
+
+  assert.equal(exposed.get('store').values().next().value, 'Registered store id.')
+  assert.equal(exposed.get('change').values().next().value, 'Change name.')
+
+  // The requirement excepts these names from uniformity but still requires a
+  // description of its own on each tool, so the exclusions are guarded too: a
+  // name must stay in use, describe itself everywhere it is declared, and keep
+  // more than one wording so the list cannot quietly absorb a name that agreed
+  // everywhere and hide a drift behind the filter above.
+  for (const param of PER_TOOL_PARAMETERS) {
+    const tools = exposed.get(param)
+    assert.ok(tools !== undefined, `the tool surface still declares ${param}`)
+    for (const [toolName, description] of tools) {
+      assert.equal(typeof description, 'string', `${toolName}.parameters.${param} has no description`)
+      assert.notEqual(description.trim(), '', `${toolName}.parameters.${param} has an empty description`)
+    }
+    assert.ok(
+      new Set(tools.values()).size > 1,
+      `${param} is described per tool rather than with one shared sentence`,
+    )
+  }
+})
+
+test('no schema description repeats store usage guidance', () => {
+  const fake = createFakeContext({ cwd: process.cwd() })
+  apply(fake.ctx, { timeoutMs: 30_000, reviews: { draft: { enabled: true }, apply: { enabled: true } } })
+  registerReviewerTool(fake.ctx)
+  assert.ok(fake.tools.size > 0, 'the plugin registers tools')
+
+  for (const [name, tool] of fake.tools) {
+    const entries = [{ path: name, text: tool.description }]
+    entries.push(...collect(tool.parameters, `${name}.parameters`))
+    entries.push(...collect(tool.output, `${name}.output`))
+    for (const entry of entries) {
+      assert.doesNotMatch(entry.text, /Pass store/i, `${entry.path} must not repeat store usage`)
+      assert.doesNotMatch(entry.text, /Use it before asking for a store id/i, `${entry.path} must not repeat store usage`)
+    }
   }
 })
 
@@ -121,14 +183,34 @@ test('review and worktree schemas declare extra round and cleanup fields', () =>
   assert.deepEqual(cleanup.required, ['complete', 'worktreeRemoved', 'branchRemoved'])
 })
 
-test('the review action description names every accepted action', () => {
+test('every action description names each accepted action', () => {
   const fake = createFakeContext({ cwd: process.cwd() })
-  apply(fake.ctx, { timeoutMs: 30_000 })
-  const action = fake.tools.get('openspec_review').parameters.properties.action
-  assert.ok(Array.isArray(action.enum) && action.enum.length > 0, 'the action parameter enumerates its values')
-  const rendered = `${action.enum.slice(0, -1).join(', ')} or ${action.enum.at(-1)}`
+  apply(fake.ctx, { timeoutMs: 30_000, reviews: { draft: { enabled: true }, apply: { enabled: true } } })
+  registerReviewerTool(fake.ctx)
+
+  // The requirement excepts action from uniformity, so the guard here is that
+  // each tool names the values its own enum accepts.
+  const checked = []
+  for (const [name, tool] of fake.tools) {
+    const action = tool.parameters?.properties?.action
+    if (action === undefined) continue
+    assert.ok(Array.isArray(action.enum) && action.enum.length > 0, `${name}.parameters.action enumerates its values`)
+    for (const value of action.enum) {
+      assert.match(action.description, new RegExp(`\\b${value}\\b`), `${name}.parameters.action does not name ${value}`)
+    }
+    checked.push(name)
+  }
+  assert.deepEqual(
+    checked.sort(),
+    ['openspec_apply_worktree', 'openspec_inspect', 'openspec_review', 'openspec_reviewer'],
+    'the action enum scan covers every tool that declares one',
+  )
+
+  // openspec_review keeps the strict sentence form, so no extra value can hide.
+  const reviewAction = fake.tools.get('openspec_review').parameters.properties.action
+  const rendered = `${reviewAction.enum.slice(0, -1).join(', ')} or ${reviewAction.enum.at(-1)}`
   assert.equal(
-    action.description,
+    reviewAction.description,
     `Review step to perform: ${rendered}.`,
     'the action description names every value and nothing the parameter does not accept',
   )
