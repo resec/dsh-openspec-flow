@@ -15,7 +15,7 @@ import { resolvePaths } from './pr-review-watch.mjs'
 
 /** Landing phases that keep a PR unfinished. */
 export const OPEN_LANDING_PHASES = new Set([
-  'prepared', 'review-failed', 'reviewed', 'archive-pending', 'archive-failed', 'archived', 'push-pending',
+  'prepared', 'review-failed', 'reviewed', 'archive-pending', 'archive-failed', 'main-sync-failed', 'archived', 'push-pending',
 ])
 
 /** One full git object id. */

@@ -496,7 +496,7 @@ export function readLandingLock(root = process.cwd(), now = Date.now()) {
 
 /** List open landing phases from the landing state. */
 const OPEN_LANDING_PHASES = new Set([
-  'prepared', 'review-failed', 'reviewed', 'archive-pending', 'archive-failed', 'archived', 'push-pending', 'pushed',
+  'prepared', 'review-failed', 'reviewed', 'archive-pending', 'archive-failed', 'main-sync-failed', 'archived', 'push-pending', 'pushed',
 ])
 
 /** Phases a run must not resume; they need a human decision. */
