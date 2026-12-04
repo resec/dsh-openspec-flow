@@ -1226,6 +1226,25 @@ test('readiness reports abandoned, empty and deferred blockers', () => {
   const abandoned = draftReadiness({ state: 'abandoned', rounds: [], findings: [] }, 'hash')
   assert.equal(abandoned.ready, false)
   assert.match(abandoned.reasons.join(' '), /abandoned/)
+  assert.equal(abandoned.nextAction, 'openspec_new_change')
+  // An abandoned record is terminal, so the entry action of the attempt state
+  // never wins: neither an unreported latest round nor a blocked report may
+  // point the caller at wait, self-report, resume or dispose.
+  const abandonedUnreported = draftReadiness({
+    state: 'abandoned',
+    objectHash: 'hash',
+    rounds: [{ round: 1, objectHash: 'hash' }],
+    findings: [],
+  }, 'hash')
+  assert.equal(abandonedUnreported.nextAction, 'openspec_new_change')
+  const abandonedBlocked = draftReadiness({
+    state: 'abandoned',
+    objectHash: 'hash',
+    rounds: [{ round: 1, objectHash: 'hash', verdict: 'blocked', report: { path: 'report.json' } }],
+    findings: [],
+  }, 'hash')
+  assert.equal(abandonedBlocked.nextAction, 'openspec_new_change')
+  assert.doesNotMatch(abandonedBlocked.nextAction, /resume|dispose|wait/)
   const empty = draftReadiness({ state: 'in-review', rounds: [], findings: [] }, 'hash')
   assert.equal(empty.ready, false)
   assert.match(empty.reasons.join(' '), /no review report/)

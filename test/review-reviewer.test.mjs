@@ -938,6 +938,12 @@ test('an abandoned draft review refuses the reviewer submit and the reviewer rec
   assert.equal(readFileSync(file, 'utf8'), before)
   const status = await execute({ action: 'read', target: 'status', change: CHANGE, review: 'draft' })
   assert.equal(status.state, 'abandoned')
+  // The reviewer tool projects no next action, so read the changer-side status:
+  // an abandoned reviewer-mode record keeps naming a new change even though its
+  // latest attempt carries no report.
+  const projected = await call(fake, 'openspec_review', { action: 'status', change: CHANGE, review: 'draft' })
+  assert.equal(projected.state, 'abandoned')
+  assert.equal(projected.nextAction, 'openspec_new_change')
 })
 
 test('an abandoned apply review refuses the reviewer submit and a replace', async () => {
