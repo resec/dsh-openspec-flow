@@ -9,6 +9,7 @@ import { ghRead } from '../scripts/gh-exec.mjs'
 
 import {
   LANDING_LABEL,
+  OPEN_PHASES,
   PR_LIST_LIMIT,
   REVIEW_FAILED_PHASE,
   abandonLanding,
@@ -229,7 +230,7 @@ test('help and argument parsing are strict', () => {
   assert.match(help, /candidates/)
 })
 
-test('landing documentation names the label, candidates, resume and recovery', () => {
+test('landing documentation names the label, candidates, resume and every phase', () => {
   const doc = readFileSync(new URL('../docs/pr-review.md', import.meta.url), 'utf8')
   assert.match(doc, /`mergeable`/)
   assert.match(doc, /gh pr merge <n> --rebase/)
@@ -268,9 +269,32 @@ test('landing documentation names the label, candidates, resume and recovery', (
   assert.match(doc, /archive <n> --apply/)
   assert.match(doc, /body is empty/)
   assert.match(doc, /capability directories/)
+  assert.match(doc, /completes the remaining steps of that landing/)
   const agents = readFileSync(new URL('../AGENTS.md', import.meta.url), 'utf8')
   assert.match(agents, /tolerates other changes' uncommitted planning files/)
   assert.match(agents, /subject-only commit/)
+
+  const start = doc.indexOf('Run the PR review watch for this repository')
+  assert.notEqual(start, -1)
+  const prompt = doc.slice(start, doc.indexOf('\n```', start))
+  assert.match(prompt, /When the preflight's `terminal` list names a pull\s+request, report that\s+phase and stop/u,
+    'the prompt stops on the terminal failure phases it reads from the preflight')
+  const documented = [...prompt.matchAll(/^ {3}- ([a-z-]+):/gm)].map((match) => match[1])
+  assert.deepEqual(new Set(documented), OPEN_PHASES)
+  for (const phase of OPEN_PHASES) {
+    const at = prompt.indexOf(`   - ${phase}:`)
+    const next = prompt.indexOf('\n   - ', at + 1)
+    const instruction = prompt.slice(at, next === -1 ? undefined : next)
+    assert.match(instruction, /then stop/, `the ${phase} phase must stop the run`)
+  }
+  const archived = prompt.slice(prompt.indexOf('   - archived:'), prompt.indexOf('   - push-pending:'))
+  assert.match(archived, /git push origin main/, 'archived pushes main before recording the push')
+  assert.match(archived, /finish <n> --apply/, 'archived finishes the landing in the same run')
+  const pushPending = prompt.slice(prompt.indexOf('   - push-pending:'), prompt.indexOf('   - review-failed:'))
+  assert.match(pushPending, /finish <n> --apply/, 'push-pending finishes the landing in the same run')
+  const archiveFailed = prompt.slice(prompt.indexOf('   - archive-failed:'), prompt.indexOf('   - archived:'))
+  assert.match(archiveFailed, /archive <n> --apply/, 'archive-failed retries the archive command first')
+  assert.match(archiveFailed, /only when that\s+command reports the change is still active/u, 'archive-failed archives the change only while it is active')
 })
 
 test('the prerequisites name the main-worktree landing and the advisory label', () => {

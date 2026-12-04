@@ -1734,6 +1734,37 @@ test('preflight reports online, offline, unpushed main, landings and the lock', 
     assert.deepEqual(landing.landings, [{ number: 7, phase: 'prepared', mode: 'local' }])
     assert.equal(landing.reason, null)
 
+    writeFileSync(landingsFile, JSON.stringify({
+      schemaVersion: 1,
+      lands: { 7: { phase: 'prepared', mode: 'local' }, 9: { phase: 'pushed', mode: 'pr' } },
+    }))
+    const pushed = preflight({ root, gh: onlineGh })
+    assert.deepEqual(pushed.landings, [
+      { number: 7, phase: 'prepared', mode: 'local' },
+      { number: 9, phase: 'pushed', mode: 'pr' },
+    ], 'a pushed landing is still unfinished until finish runs')
+
+    writeFileSync(landingsFile, JSON.stringify({
+      schemaVersion: 1,
+      lands: {
+        7: { phase: 'prepared', mode: 'local' },
+        9: { phase: 'tree-mismatch' },
+        10: { phase: 'failed' },
+        11: { phase: 'blocked' },
+        12: { phase: 'pushed', mode: 'pr' },
+      },
+    }))
+    const terminal = preflight({ root, gh: onlineGh })
+    assert.deepEqual(terminal.landings, [
+      { number: 7, phase: 'prepared', mode: 'local' },
+      { number: 12, phase: 'pushed', mode: 'pr' },
+    ], 'a terminal failure phase is not a landing a run may advance')
+    assert.deepEqual(terminal.terminal, [
+      { number: 9, phase: 'tree-mismatch', mode: null },
+      { number: 10, phase: 'failed', mode: null },
+      { number: 11, phase: 'blocked', mode: null },
+    ], 'the preflight reports the phases the run must report and stop on')
+
     acquireLock({ root, session: 'owner-1', token: 'token-1', pr: 12 })
     const held = preflight({ root, gh: onlineGh })
     assert.equal(held.reason, 'landing-lock-held')
