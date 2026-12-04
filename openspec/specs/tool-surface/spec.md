@@ -444,9 +444,9 @@ The block SHALL close when the agent returns to idle after the turn it was opene
 
 The plugin SHALL expose exactly one read tool, `openspec_inspect`, in the core block. Its `action` parameter SHALL select one of `list`, `status`, `show`, `instructions`, `context`, `validate` or `worktree`. The plugin SHALL NOT register `openspec_list`, `openspec_status`, `openspec_show`, `openspec_instructions`, `openspec_context`, `openspec_validate` or a separate worktree status tool.
 
-#### Scenario: Six reads share one entry
+#### Scenario: Seven reads share one entry
 
-- **WHEN** an agent reads changes, a change status, a change or spec, an artifact instruction, the working context or validation findings
+- **WHEN** an agent reads changes (`list`), a change status (`status`), a change or spec (`show`), an artifact instruction (`instructions`), the working context (`context`), validation findings (`validate`) or an apply worktree state (`worktree`)
 - **THEN** every read is a call to `openspec_inspect` with the matching `action`
 
 #### Scenario: Old read tool names are absent
