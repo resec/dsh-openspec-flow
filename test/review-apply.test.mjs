@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import {
-  cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync,
+  cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,10 +9,12 @@ import test from 'node:test'
 import {
   CHANGE, fixture, setup, call, reviewDir, writePolicy, writeReviewConfig, report, majorFinding, minorFinding, gitFixture, passDraft, passDraftConstructing, captureSpawn, cleanupFixtures,
 } from './review-fixtures.mjs'
+import { initFixtureRepo } from './git-fixture.mjs'
 import { reviewDirectory } from '../lib/review/store.js'
-import { readApplyState } from '../lib/worktree/state.js'
+import { readApplyState, writeApplyState } from '../lib/worktree/state.js'
 import { buildSealCommit, pinSeal, sealBranchName, sealRefName } from '../lib/worktree/seal.js'
 import { prepareApplyWorktree } from '../lib/tools/apply.js'
+import { applyWorktreeBranch, applyWorktreePath } from '../lib/worktree/create.js'
 import { assertApplyReviewReady, assertDraftReviewReady } from '../lib/tools/review.js'
 
 test.after(cleanupFixtures)
@@ -2555,11 +2557,170 @@ test('a changed plan leaves no seal ref or branch', async () => {
 test('a resync tolerates a missing main planning copy', async () => {
   const { root } = gitFixture()
   const fake = sealWorktreeApply(root)
-  await passDraftConstructing(fake, root)
+  await call(fake, 'openspec_review', { action: 'start', change: CHANGE, intent: 'Add a theme selector.' })
+  await call(fake, 'openspec_review', { action: 'self-report', change: CHANGE, report: report() })
+  const inside = await call(fake, 'openspec_apply_next', { change: CHANGE })
   rmSync(join(root, 'openspec', 'changes', CHANGE), { recursive: true, force: true })
+  await fake.ctx.workingDirectory.set({ id: 'review-test' }, root)
   const resync = await call(fake, 'openspec_apply_next', { change: CHANGE })
   assert.equal(resync.change, CHANGE)
   assert.equal(typeof resync.state, 'string')
+  assert.deepEqual(resync.state, inside.state)
+  assert.deepEqual(resync.progress, inside.progress)
+  assert.deepEqual(resync.next, inside.next)
+  assert.deepEqual(resync.worktree, inside.worktree)
+  assert.equal(fake.ctx.workingDirectory.get({ id: 'review-test' }), join(root, resync.worktree.path))
+})
+
+test('a not-started resync still requires the main planning copy', async () => {
+  const { root } = gitFixture()
+  const fake = sealWorktreeApply(root)
+  await call(fake, 'openspec_review', { action: 'start', change: CHANGE, intent: 'Add a theme selector.' })
+  await call(fake, 'openspec_review', { action: 'self-report', change: CHANGE, report: report() })
+  rmSync(join(root, 'openspec', 'changes', CHANGE), { recursive: true, force: true })
+  await assert.rejects(
+    call(fake, 'openspec_apply_next', { change: CHANGE }),
+    new RegExp(`Change '${CHANGE}' not found`),
+  )
+  assert.equal(readApplyState(root, null, CHANGE), undefined)
+})
+
+test('a landing apply refuses the resync without reading the planning copy', async () => {
+  const { root } = gitFixture()
+  const fake = sealWorktreeApply(root)
+  await passDraftConstructing(fake, root)
+  const state = readApplyState(root, null, CHANGE)
+  writeApplyState(root, null, CHANGE, { ...state, status: 'landing' })
+  rmSync(join(root, 'openspec', 'changes', CHANGE), { recursive: true, force: true })
+  await fake.ctx.workingDirectory.set({ id: 'review-test' }, root)
+  await assert.rejects(
+    call(fake, 'openspec_apply_next', { change: CHANGE }),
+    /is landing; wait for land to finish/,
+  )
+})
+
+test('a resync with a missing worktree still checks readiness', async () => {
+  const { root } = gitFixture()
+  const fake = sealWorktreeApply(root)
+  await passDraftConstructing(fake, root)
+  const state = readApplyState(root, null, CHANGE)
+  rmSync(state.worktree, { recursive: true, force: true })
+  rmSync(join(root, 'openspec', 'changes', CHANGE), { recursive: true, force: true })
+  await fake.ctx.workingDirectory.set({ id: 'review-test' }, root)
+  await assert.rejects(
+    call(fake, 'openspec_apply_next', { change: CHANGE }),
+    new RegExp(`Change '${CHANGE}' not found`),
+  )
+})
+
+/** A registered git store and the registry home the CLI resolves it from. */
+function storeFixture() {
+  const home = mkdtempSync(join(tmpdir(), 'openspec-flow-store-home-'))
+  const root = fixture()
+  mkdirSync(join(root, '.openspec-store'), { recursive: true })
+  writeFileSync(join(root, '.openspec-store', 'store.yaml'), 'version: 1\nid: team\n')
+  mkdirSync(join(home, 'openspec', 'stores'), { recursive: true })
+  writeFileSync(
+    join(home, 'openspec', 'stores', 'registry.yaml'),
+    `version: 1\nstores:\n  team:\n    backend:\n      type: git\n      local_path: ${realpathSync(root)}\n`,
+  )
+  initFixtureRepo(root)
+  const run = (args) => {
+    const result = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' })
+    assert.equal(result.status, 0, result.stderr)
+    return result.stdout.trim()
+  }
+  run(['config', 'user.email', 'test@example.com'])
+  run(['config', 'user.name', 'Test'])
+  run(['add', '-A'])
+  run(['commit', '-q', '-m', 'store root'])
+  return { home, root, run }
+}
+
+/** Run one test body with the store registry redirected to a temporary home. */
+async function withStoreHome(home, body) {
+  const previous = process.env.XDG_DATA_HOME
+  process.env.XDG_DATA_HOME = home
+  try {
+    return await body()
+  } finally {
+    if (previous === undefined) delete process.env.XDG_DATA_HOME
+    else process.env.XDG_DATA_HOME = previous
+  }
+}
+
+test('a started store resync takes its store lock and refuses another project', async () => {
+  const store = storeFixture()
+  const { root, run } = gitFixture()
+  const other = gitFixture()
+  const lockPath = join(store.root, store.run(['rev-parse', '--git-dir']), 'openspec-flow', 'apply.lock.json')
+  try {
+    await withStoreHome(store.home, async () => {
+      // A store-backed worktree apply seals inside the store's repository, so the
+      // started state and its worktree are registered here directly.
+      run(['add', `openspec/changes/${CHANGE}`])
+      run(['commit', '-q', '-m', 'seal'])
+      const base = run(['rev-parse', 'HEAD'])
+      const worktree = applyWorktreePath(root, 'team', CHANGE)
+      const branch = applyWorktreeBranch('team', CHANGE)
+      run(['worktree', 'add', '-q', '-b', branch, worktree, base])
+      const now = new Date().toISOString()
+      writeApplyState(root, 'team', CHANGE, {
+        schemaVersion: 1,
+        change: CHANGE,
+        store: 'team',
+        mainRoot: root,
+        worktree,
+        branch,
+        baseCommit: base,
+        sealedCommit: base,
+        status: 'active',
+        lockToken: null,
+        lockPid: null,
+        createdAt: now,
+        lastUsedAt: now,
+      })
+      const fake = setup(root, undefined, { worktree: { enabled: true } })
+      rmSync(join(root, 'openspec', 'changes', CHANGE), { recursive: true, force: true })
+
+      // The resync from the main root, where the planning copy is gone, acquires
+      // the store lock the first apply held.
+      const resync = await call(fake, 'openspec_apply_next', { change: CHANGE, store: 'team' })
+      assert.equal(typeof resync.worktree, 'object')
+      assert.equal(existsSync(lockPath), true)
+      assert.equal(realpathSync(JSON.parse(readFileSync(lockPath, 'utf8')).implementationRoot), realpathSync(root))
+
+      // Another project holds that lock, so the next resync is refused and the
+      // holder's record survives.
+      writeFileSync(lockPath, `${JSON.stringify({
+        schemaVersion: 1,
+        change: CHANGE,
+        store: 'team',
+        changeRoot: join(store.root, 'openspec', 'changes', CHANGE),
+        implementationRoot: other.root,
+        startedAt: now,
+      }, null, 2)}\n`)
+      await fake.ctx.workingDirectory.set({ id: 'review-test' }, root)
+      await assert.rejects(
+        call(fake, 'openspec_apply_next', { change: CHANGE, store: 'team' }),
+        /store apply lock .* is held by team#add-dark-mode .*implementation root/,
+      )
+      assert.equal(realpathSync(JSON.parse(readFileSync(lockPath, 'utf8')).implementationRoot), realpathSync(other.root))
+
+      // An unregistered store id has no lock domain, so the resync refuses rather
+      // than skipping the lock it cannot resolve.
+      rmSync(lockPath)
+      writeApplyState(root, 'ghost', CHANGE, { ...readApplyState(root, 'team', CHANGE), store: 'ghost' })
+      await fake.ctx.workingDirectory.set({ id: 'review-test' }, root)
+      await assert.rejects(
+        call(fake, 'openspec_apply_next', { change: CHANGE, store: 'ghost' }),
+        /the store 'ghost' is not registered for this project/,
+      )
+      assert.equal(existsSync(lockPath), false)
+    })
+  } finally {
+    rmSync(store.home, { recursive: true, force: true })
+  }
 })
 
 test('a rebase without origin/main keeps the recorded base', async () => {
