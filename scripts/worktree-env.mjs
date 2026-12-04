@@ -458,8 +458,11 @@ export function assertResettableBrowsersPath({ browsersPath, root, sharedRoot })
   const repository = canonicalPath(root)
   const cache = join(repository, CACHE_DIRECTORY)
   const shared = sharedRoot === undefined || sharedRoot === null ? undefined : canonicalPath(sharedRoot)
-  const pluginCache = join(cache, 'openspec-flow')
-  const pluginWorktrees = join(pluginCache, 'worktrees')
+  // Canonicalize the exclusions too: a symlinked `.cache` makes the textual
+  // paths differ from the canonical target, so the exclusion would silently
+  // stop matching and the apply worktree would be accepted.
+  const pluginCache = canonicalPath(join(cache, 'openspec-flow'))
+  const pluginWorktrees = canonicalPath(join(pluginCache, 'worktrees'))
   const checkout = target === pluginCache || target === pluginWorktrees || isBelow(target, pluginWorktrees)
   if (isBelowCache(target, repository) && !checkout) return target
   if (shared !== undefined && isBelow(target, shared)) return target
