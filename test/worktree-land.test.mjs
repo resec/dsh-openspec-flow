@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { setTimeout as sleep } from 'node:timers/promises'
 import test from 'node:test'
 
 import { CHANGE, cleanupFixtures, gitFixture, passDraft, passDraftConstructing, report, reviewDir, setup, call } from './review-fixtures.mjs'
@@ -643,6 +644,11 @@ test('land rechecks main under the locks and preserves the moved head', async ()
   const current = readApplyState(root, null, CHANGE)
   assert.equal(current.status, 'active')
   assert.equal(typeof current.lockToken, 'string')
+  const changeLock = join(root, '.git', 'openspec-flow', 'changes', 'local#add-dark-mode.lock.d')
+  assert.equal(existsSync(changeLock), true, 'the fresh change lock must stay on disk')
+  const owner = JSON.parse(readFileSync(join(changeLock, 'owner'), 'utf8'))
+  assert.equal(owner.token, current.lockToken, 'the lock owner must be the active state token')
+  assert.equal(owner.pid, current.lockPid, 'the lock owner must be the active state pid')
   const record = JSON.parse(readFileSync(join(reviewDir(root), 'apply-review.json'), 'utf8'))
   assert.equal(record.rebaseReview.mainHead, after)
 })
@@ -664,6 +670,11 @@ test('a fast-forward race keeps the seal commit and records the marker', async (
   const current = readApplyState(root, null, CHANGE)
   assert.equal(current.status, 'active')
   assert.equal(typeof current.lockToken, 'string')
+  const changeLock = join(root, '.git', 'openspec-flow', 'changes', 'local#add-dark-mode.lock.d')
+  assert.equal(existsSync(changeLock), true, 'the fresh change lock must stay on disk')
+  const owner = JSON.parse(readFileSync(join(changeLock, 'owner'), 'utf8'))
+  assert.equal(owner.token, current.lockToken, 'the lock owner must be the active state token')
+  assert.equal(owner.pid, current.lockPid, 'the lock owner must be the active state pid')
   const record = JSON.parse(readFileSync(join(reviewDir(root), 'apply-review.json'), 'utf8'))
   assert.equal(record.rebaseReview.mainHead, after)
 })
@@ -954,6 +965,95 @@ test('land treats a missing change lock as free', async () => {
   const landed = await call(fake, 'openspec_apply_worktree', { action: 'land', change: CHANGE, approvedBy: 'user' })
   assert.equal(readApplyState(root, null, CHANGE).status, 'archived')
   assert.equal(landed.change, CHANGE)
+})
+
+/** Leave the lifecycle lock to a dead process, as an interrupted land or archive would. */
+function leaveDeadLifecycleLock(root) {
+  const path = join(root, '.git', 'openspec-flow', 'lifecycle.lock.d')
+  mkdirSync(path, { recursive: true })
+  writeFileSync(join(path, 'owner'), `${JSON.stringify({ schema: 1, token: 'dead', pid: 999999, at: new Date().toISOString() })}\n`)
+  return path
+}
+
+test('land puts the released change lock back when the lifecycle lock cannot be taken', async () => {
+  const { root, run, fake } = await readyLand()
+  const changeLock = join(root, '.git', 'openspec-flow', 'changes', 'local#add-dark-mode.lock.d')
+  const before = readApplyState(root, null, CHANGE)
+  assert.equal(existsSync(changeLock), true)
+  const mainHead = run(['rev-parse', 'HEAD'])
+  const lifecycle = leaveDeadLifecycleLock(root)
+  await assert.rejects(
+    call(fake, 'openspec_apply_worktree', { action: 'land', change: CHANGE, approvedBy: 'user' }),
+    /dead process|recover/,
+  )
+  assert.equal(run(['rev-parse', 'HEAD']), mainHead)
+  const after = readApplyState(root, null, CHANGE)
+  assert.equal(after.status, 'active')
+  assert.equal(after.lockToken, before.lockToken)
+  assert.equal(after.lockPid, before.lockPid)
+  assert.equal(existsSync(changeLock), true, 'the change lock is back on disk')
+  const owner = JSON.parse(readFileSync(join(changeLock, 'owner'), 'utf8'))
+  assert.equal(owner.token, after.lockToken)
+  assert.equal(owner.pid, after.lockPid)
+  rmSync(lifecycle, { recursive: true, force: true })
+  const landed = await call(fake, 'openspec_apply_worktree', { action: 'land', change: CHANGE, approvedBy: 'user' })
+  assert.equal(landed.change, CHANGE)
+  assert.equal(readApplyState(root, null, CHANGE).status, 'archived')
+})
+
+/** Write a lock owner file for the given token and process. */
+function writeLockOwner(path, token, pid) {
+  mkdirSync(path, { recursive: true })
+  writeFileSync(join(path, 'owner'), `${JSON.stringify({ schema: 1, token, pid, at: new Date().toISOString() })}\n`)
+}
+
+test('land keeps the pre-merge error when another owner took the released change lock', async () => {
+  const { root, fake } = await readyLand()
+  const changeLock = join(root, '.git', 'openspec-flow', 'changes', 'local#add-dark-mode.lock.d')
+  const lifecycle = join(root, '.git', 'openspec-flow', 'lifecycle.lock.d')
+  const before = readApplyState(root, null, CHANGE)
+  // A live lifecycle owner parks land in its poll loop after the handover
+  // released the change lock, so the test can take that lock first and then let
+  // the handover fail on a dead lifecycle owner.
+  writeLockOwner(lifecycle, 'live-lifecycle', process.pid)
+  const landing = call(fake, 'openspec_apply_worktree', { action: 'land', change: CHANGE, approvedBy: 'user' })
+  landing.catch(() => {})
+  try {
+    const deadline = Date.now() + 10_000
+    while (existsSync(changeLock) && Date.now() < deadline) await sleep(20)
+    assert.equal(existsSync(changeLock), false, 'the handover released the change lock')
+    writeLockOwner(changeLock, 'foreign-owner', process.pid)
+    writeLockOwner(lifecycle, 'dead-lifecycle', 999999)
+    const startedAt = Date.now()
+    await assert.rejects(landing, (error) => {
+      assert.match(error.message, /dead process/, 'the handover failure stays the reported error')
+      assert.match(error.message, /another operation holds the change lock/, 'the new owner is reported too')
+      assert.equal(error.cause?.message.includes('another operation holds the change lock'), true, 'the restore failure is the cause')
+      return true
+    })
+    assert.ok(Date.now() - startedAt < 2_000, 'land reported without waiting')
+    const owner = JSON.parse(readFileSync(join(changeLock, 'owner'), 'utf8'))
+    assert.equal(owner.token, 'foreign-owner', 'the foreign lock is untouched')
+    assert.deepEqual(readApplyState(root, null, CHANGE), before, 'the untouched state still names the apply owner')
+  } finally {
+    rmSync(lifecycle, { recursive: true, force: true })
+    rmSync(changeLock, { recursive: true, force: true })
+  }
+})
+
+test('land leaves a change lock that was missing before the handover missing', async () => {
+  const { root, fake } = await readyLand()
+  const changeLock = join(root, '.git', 'openspec-flow', 'changes', 'local#add-dark-mode.lock.d')
+  const before = readApplyState(root, null, CHANGE)
+  rmSync(changeLock, { recursive: true, force: true })
+  const lifecycle = leaveDeadLifecycleLock(root)
+  await assert.rejects(
+    call(fake, 'openspec_apply_worktree', { action: 'land', change: CHANGE, approvedBy: 'user' }),
+    /dead process|recover/,
+  )
+  assert.deepEqual(readApplyState(root, null, CHANGE), before)
+  assert.equal(existsSync(changeLock), false)
+  rmSync(lifecycle, { recursive: true, force: true })
 })
 
 test('land refuses when strict validation fails', async () => {

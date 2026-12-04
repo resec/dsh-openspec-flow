@@ -421,7 +421,7 @@ After the archive review gate, `openspec_archive` from any cwd SHALL refuse a pl
 
 ### Requirement: Land takes over the apply lock
 
-Land SHALL verify the state `lockPid` is its own process and `lockToken` matches the live change lock, release that lock as the owner, set `status: landing`, acquire the lifecycle lock, then a fresh change lock, and record the fresh lock's token/pid in the state. A pid/token mismatch SHALL refuse; a dead owner SHALL use `recover`. A failure before the merge SHALL restore `status: active` and reacquire the change lock and token.
+Land SHALL verify the state `lockPid` is its own process and `lockToken` matches the live change lock, release that lock as owner, set `status: landing`, acquire the lifecycle lock, then a fresh change lock, and record the fresh lock's token/pid in the state. A pid/token mismatch SHALL refuse; a dead owner SHALL use `recover`. When the handover fails before a fresh change lock is taken, land SHALL restore `status: active` and put the released change lock back under its token, without waiting.
 
 #### Scenario: The owner releases and land takes over
 
@@ -441,7 +441,9 @@ Land SHALL verify the state `lockPid` is its own process and `lockToken` matches
 #### Scenario: A failed handover restores active
 
 - **WHEN** the lifecycle or fresh change lock cannot be acquired
-- **THEN** the state returns to `active` and no merge starts
+- **THEN** land fails before the merge, the state stays `active` with its token, and the released change lock is back under that token
+- **AND** an owner that took the change lock meanwhile is reported instead
+- **AND** the handover failure stays the reported error, with the restore outcome appended
 
 ### Requirement: Land fast-forwards and archives in one critical section
 
@@ -963,3 +965,13 @@ A reader SHALL compare the state file's `change` with the change it was asked fo
 
 - **WHEN** the state file carries the requested `change`
 - **THEN** the plugin returns the state
+
+### Requirement: Land keeps the fresh change lock when the merge fails
+
+After the handover takes the lifecycle and the fresh change lock, a failure as main moves or as the fast-forward is refused SHALL leave `status: active` with the fresh lock's token and pid and SHALL keep that lock. Land SHALL NOT put a released lock back for this branch.
+
+#### Scenario: A failure after the handover keeps the fresh lock
+
+- **WHEN** main moved or the fast-forward failed after the fresh change lock was taken
+- **THEN** the state stays `active` with the fresh lock's token and pid
+- **AND** land keeps that fresh change lock instead of restoring a released one
