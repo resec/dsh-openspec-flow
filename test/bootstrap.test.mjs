@@ -380,7 +380,7 @@ test('the qualifies command still rejects a host outside the primary major', (t)
 })
 
 test('the qualifies command refuses a range node-version cannot parse', (t) => {
-  const fixture = shellFixture({ engines: '^24.9.0', hostVersion: '24.9.0' })
+  const fixture = shellFixture({ engines: '~24.9.0', hostVersion: '24.9.0' })
   t.after(() => rmSync(fixture.root, { recursive: true, force: true }))
   const result = fixture.qualify('v24.22.2')
   assert.equal(result.status, 2)
@@ -388,10 +388,10 @@ test('the qualifies command refuses a range node-version cannot parse', (t) => {
 })
 
 test('the shell stops on an unevaluable engines.node instead of downloading', (t) => {
-  // `^24.9.0` is not a range node-version.mjs can compare: no host candidate can
+  // `~24.9.0` is not a range node-version.mjs can compare: no host candidate can
   // satisfy it, so the probe's exit 2 has to reach the caller instead of the
   // shell rejecting every candidate and fetching the pinned tarball.
-  const fixture = shellFixture({ engines: '^24.9.0', hostVersion: '24.9.0' })
+  const fixture = shellFixture({ engines: '~24.9.0', hostVersion: '24.9.0' })
   t.after(() => rmSync(fixture.root, { recursive: true, force: true }))
   const result = fixture.shell(['--node-mirror', 'https://mirror.test/node'])
   assert.equal(result.status, 2, result.stderr)
