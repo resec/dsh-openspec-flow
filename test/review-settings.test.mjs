@@ -530,7 +530,14 @@ test('the route registers as one prefix and unregisters with the plugin', async 
     const registered = []
     const disposers = []
     const effects = []
+    const admitted = []
     const scope = {
+      connection: {
+        admit(request) {
+          admitted.push(request)
+          return {}
+        },
+      },
       webServer: {
         register(route) {
           registered.push(route)
@@ -550,7 +557,7 @@ test('the route registers as one prefix and unregisters with the plugin', async 
     }
     const ctx = {
       inject(dependencies, callback) {
-        assert.deepEqual(dependencies, ['connection', 'webServer'])
+        assert.deepEqual(dependencies, ['connection', 'connection.authentication', 'webServer'])
         callback(scope)
       },
     }
@@ -573,6 +580,12 @@ test('the route registers as one prefix and unregisters with the plugin', async 
     )
     assert.equal(answered.status, 200)
     assert.equal(JSON.parse(answered.body).result.ok, true)
+
+    // Admission receives the facts 0.3.0 reads from a carrier request.
+    assert.equal(admitted.length, 1)
+    assert.equal(admitted[0].method, 'POST')
+    assert.equal(admitted[0].transport, 'http')
+    assert.ok(admitted[0].url instanceof URL, 'the admission request carries a URL')
 
     // The registration is one effect: unloading it removes the route.
     assert.equal(effects.length, 1)
