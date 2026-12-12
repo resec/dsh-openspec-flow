@@ -2,26 +2,26 @@
   "version": 1,
   "node": {
     "version": "v24.22.3",
-    "range": ">=24.9.0"
+    "range": "^24.22.3 || >=26.13.1"
   },
-  "commit": "7cb4e99",
+  "commit": "c93d56db",
   "missing": [],
   "scopes": {
     "plugin": {
       "line": {
-        "pct": 95.942,
-        "hits": 3641,
-        "total": 3795
+        "pct": 98.7634,
+        "hits": 17651,
+        "total": 17872
       },
       "branch": {
-        "pct": 86.8248,
-        "hits": 659,
-        "total": 759
+        "pct": 94.122,
+        "hits": 5124,
+        "total": 5444
       },
       "function": {
-        "pct": 96.2567,
-        "hits": 180,
-        "total": 187
+        "pct": 99.4292,
+        "hits": 871,
+        "total": 876
       }
     }
   }

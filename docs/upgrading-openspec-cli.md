@@ -5,9 +5,9 @@
 当前基线（2026-11-26 工作树）：
 
 - CLI：`@fission-ai/openspec` 2.2.0（`package.json:69`）
-- Node：`>=24.9.0`（`package.json` 的 `engines.node`）
-- DSH：`=0.2.2-rc.2`（`package.json` 的 `engines.dsh`）
-- 插件版本：0.10.0（`package.json:3`）
+- Node：`^24.22.3 || >=26.13.1`（`package.json` 的 `engines.node`）
+- DSH：`=0.3.0-rc.1`（`package.json` 的 `engines.dsh`）
+- 插件版本：0.10.1（`package.json:3`）
 
 插件只运行自己安装树内的 CLI（`lib/openspec.js:106`），首次调用校验精确版本与 `schemaVersion: 1`（`lib/openspec.js:143`）。因此升级必须同时移动依赖、版本断言与文档，不能只改 `package.json`。
 
@@ -196,7 +196,7 @@ node node_modules/@fission-ai/openspec/bin/openspec.js version --json
 
 目标版本可能新增警告，例如更严的需求长度或场景步骤检查。新增警告属于升级改动的一部分：先修好受影响的工件，再让 `npm run openspec:check` 通过。
 
-测试入口只接受 PATH 上的 Node 24，且具体版本满足 `>=24.9.0`；它不会调用 fnm、nvm、volta，也不读 `.nvmrc`。本机默认 Node 可能是 26，需先激活 Node 24：
+测试入口只接受 PATH 上的 Node 24，且具体版本满足 `^24.22.3 || >=26.13.1`；它不会调用 fnm、nvm、volta，也不读 `.nvmrc`。本机默认 Node 可能是 26，需先激活 Node 24：
 
 ```bash
 export PATH="<Node 24 的 bin 目录>:$PATH"

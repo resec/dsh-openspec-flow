@@ -2,10 +2,10 @@
 
 本文档面向维护者，说明把 `dsh-openspec-flow` 的 `engines.dsh` 从一个精确 DSH 版本移到另一个版本时，需要核对什么、改哪些文件、如何验证候选运行时，以及如何发布和回滚。OpenSpec CLI 的升级是另一条流程，见 [升级 OpenSpec CLI](upgrading-openspec-cli.md)。
 
-当前基线（2026-11-12 工作树）：
+当前基线（2026-12-13 工作树）：
 
-- DSH：`=0.2.2-rc.2`（`package.json:10`）
-- Node：`>=24.9.0`（`package.json:9`）
+- DSH：`=0.3.0-rc.1`（`package.json:10`）
+- Node：`^24.22.3 || >=26.13.1`（`package.json:9`）
 - 测试主版本：24（`coverage.config.json:2`）
 - OpenSpec CLI：`@fission-ai/openspec` 2.2.0（`package.json` 的 `dependencies`）
 
@@ -39,7 +39,7 @@ DSH 在加载 profile 时逐个读取 bundle 的 `package.json`，用运行中�
 - 插件 manifest 有 `engines.dsh` 时，只用它决定；`peerDependencies` 中的 `@deepseek-ai/dsh` 与 `@deepseek-ai/dsh-*` 不再参与。
 - 没有 `engines.dsh` 时，逐个检查 `peerDependencies` 中的 DSH 包。
 - 比较使用 `semver.satisfies(runtimeVersion, range, { includePrerelease: true })`。`runtimeVersion` 取自 `dsh-app-boot` 自己的 `package.json` 版本；正常安装中它与 `dsh --version` 一致。
-- 预发布版本参与匹配。`=0.2.2-rc.2` 只接受该版本；`^0.2.2` 在 `includePrerelease` 下会接受后续预发布版本，例如 `0.2.3-rc.1`。manifest 必须写 `=<version>`，不能用 `^`、`~` 或 `>=`。
+- 预发布版本参与匹配。`=0.3.0-rc.1` 只接受该版本；`^0.3.0` 在 `includePrerelease` 下会接受后续预发布版本。manifest 必须写 `=<version>`，不能用 `^`、`~` 或 `>=`。
 
 ### 不匹配的后果
 
@@ -75,13 +75,13 @@ GitHub release 与 npm 发布不保证同步；registry 没有该版本时，不
 npm_config_cache="$(mktemp -d)" npm view @deepseek-ai/dsh@<version> version
 ```
 
-记录目标版本的 Node 下限：
+记录目标版本的 Node 范围：
 
 ```bash
 npm view @deepseek-ai/dsh@<version> engines.node --json
 ```
 
-`npm view` 返回单元素数组，例如 `[">=24.9.0"]`。下限提高时，插件的 `engines.node` 必须同步，测试入口也只接受满足新下限的版本。
+`npm view` 返回单元素数组，例如 `["^24.22.3 || >=26.13.1"]`。范围变化时，插件的 `engines.node` 必须同步，测试入口也只接受满足新范围的版本；支持 `>=`、`>`、`<=`、`<`、`=` 与 `^` 六种比较符。
 
 同时记录 Node 主版本。当前主版本 24 记录在 `coverage.config.json:2` 与 `openspec/specs/project-invariants/spec.md` 的 `Runtime baseline`。目标版本把主版本移走时，`engines.node`、`coverage.config.json`、覆盖基线、规格与测试入口的提示文本要一起改；只改 `engines.node` 不够。
 
@@ -99,7 +99,7 @@ gh api "repos/deepseek-ai/deepseek-harness/contents/package.json?ref=dsh-v<versi
 | 上游变化 | 对插件的影响 | 需要做的事 |
 | --- | --- | --- |
 | 仅应用层界面、模型或工具实现变化 | 无 | 移动 `engines.dsh`，按本文验证 |
-| `engines.node` 下界提高或主版本变化 | 测试入口与覆盖率基线可能不满足 | 同步 `engines.node`、`coverage.config.json`、基线文件与规格 |
+| `engines.node` 范围变化或主版本变化 | 测试入口与覆盖率基线可能不满足 | 同步 `engines.node`、基线文件与规格；范围移动主版本时再同步 `coverage.config.json` |
 | `inject` 的服务改名或删除 | 插件不完成挂载，工具与技能缺失 | 改 `index.js` 的 `inject` 与对应 `lib/*` 调用 |
 | `ToolDefinition`、`output` 或 `execute` 契约变化 | 工具注册失败、输出校验失败或取消语义变化 | 改 `lib/tools/*` 与 `test/fake-context.mjs` |
 | `subprocess` 的 spawn 规格或句柄变化 | 所有 CLI 调用失败或读不到输出 | 改 `lib/openspec.js` |
@@ -115,7 +115,7 @@ gh api "repos/deepseek-ai/deepseek-harness/contents/package.json?ref=dsh-v<versi
 
 | 位置 | 依赖的内容 | 升级检查 |
 | --- | --- | --- |
-| `package.json:8-10` | `engines.node` 与精确的 `engines.dsh` | 目标下限与精确版本 |
+| `package.json:8-10` | `engines.node` 与精确的 `engines.dsh` | 目标声明的范围与精确版本 |
 | `package.json` 的 `dependencies` | 仅 `@fission-ai/openspec` 2.2.0；插件不依赖 `@deepseek-ai/*` | 运行时只允许 Node built-ins 与相对模块 |
 | `package.json:18-21` | `dsh.bundle.patch` 指向 `cordis.patch.yml` | 目标 loader 仍接受该声明 |
 | `cordis.patch.yml:6-9` | 一行 `insert`，`id: openspec-flow`，`name: dsh-openspec-flow` | `--dump-config` 中仍有该行 |
@@ -125,8 +125,10 @@ gh api "repos/deepseek-ai/deepseek-harness/contents/package.json?ref=dsh-v<versi
 | `lib/review/settings.js`、`lib/client/channel.js` | `/openspec-review` 通道与 `reviewCards/get` 端点；卡片文件读取、turn 绑定与投递水位 | 端点名与客户端一致；卡片文件布局 `<sessionKey>-<kind>-<phase>-<round>.json`，旧的无 kind 名仍可读；隔离 DSH 自动检查 |
 | `client.js` 的 `ReviewCardTail` | `conversation.chat.turnTail` owner props 的 `turn: TurnLocation`；`TurnLocation.start`/`end` 是 `SessionEvent`，`SessionEvent.time` 为 Unix epoch 毫秒 | 字段名或单位变化时改客户端；`grep -n 'chat.turnTail' docs/upgrading-dsh-runtime.md` |
 | `index.js:86` | `apply(ctx, config)` | Cordis 插件入口约定 |
+| `lib/admin.js`、`lib/init.js`、`lib/tools/query.js` | 三个管理工具的按 agent 作用域注册与释放 | 0.3.0 的 `ctx.tools.register` 只接受工具定义一个参数，可见性由调用方 ctx 的作用域决定；`/opsx-admin` 打开时注册、关闭时释放 |
+| `lib/review/settings.js` 的 `webServer.register` | 评审频道路由 | 0.3.0 未声明 `auth` 时默认 `required`，本插件显式声明 `anonymous`，由处理函数调用 `connection.admit` |
 | `lib/tools/apply.js:35,117`、`lib/tools/query.js:630,694,913`、`lib/tools/write.js:27,125`、`lib/init.js:26` | `ctx.effect` 包裹的 `ctx.tools.register` | `ToolDefinition` 的 `name`、`description`、`parameters`、`output.schema`、`output.render`、`execute` 字段 |
-| `reviewer.js` | `ctx.tools.definitions()` 的全局视图、`ctx.tools.restrict({ deny })`、`tools/change` 事件 | `ToolRestriction` 的 deny 语义、scope 父链、禁用名集合；reviewer 目录是 preset 的七个工具，`read_image` 只在 Host 提供 `attachments` 时注册 |
+| `reviewer.js` | `ctx.tools.getAll()` 的全局视图、`ctx.tools.restrict({ deny })`、`tools/change` 事件 | `ToolRestriction` 的 deny 语义、scope 父链、禁用名集合；reviewer 目录是 preset 的七个工具，`read_image` 只在 Host 提供 `attachments` 时注册 |
 | `cordis.patch.yml:22-28` | preset 的 `tool-fs` 子行开启 `readImage`；`read_image` 依赖 Host `attachments` 服务与声明图片输入的模型路由 | `readImage` 键、`ctx.attachments` 服务名、模型图片模态；缺 `attachments` 时工具不注册 |
 | `lib/tools/shared.js:108,110` | `workingDirectory.ensure`、`defaultDirectory` | 方法名与返回类型 |
 | `lib/worktree/create.js` | `workingDirectory.set(agent, path, signal)` | 方法名、三参数签名与返回类型 |
@@ -214,10 +216,10 @@ DSH 侧对应的声明文件与符号：
 ### 修改 manifest 与 Node 基线
 
 6. 把 `package.json:10` 的 `engines.dsh` 改为 `=<target>`，保留 `=`。
-7. 目标下限与当前不同时，把 `package.json:9` 的 `engines.node` 改为目标下限。
+7. 目标声明的范围与当前不同时，把 `package.json:9` 的 `engines.node` 改为目标声明的完整范围。
 8. Node 主版本变化时，依次处理：
    - 改 `coverage.config.json:2` 的 `primaryNodeMajor`。
-   - 用满足新下限的 Node 重跑 `npm run coverage:baseline`，更新 `coverage.baseline.json` 的 `node.version` 与 `node.range`。
+   - 用满足新范围的 Node 重跑 `npm run coverage:baseline`，更新 `coverage.baseline.json` 的 `node.version` 与 `node.range`。
    - 在 change 的 delta spec 中更新 `project-invariants` 的 `Runtime baseline`；不要直接改主 spec，归档时由 `openspec_archive` 合并。
    - 核对 `scripts/node-version.mjs`、`scripts/run-tests.mjs`、`scripts/coverage.mjs`、`scripts/coverage-gate.mjs` 的提示文本与 Node 24 假设。
    - 更新 `AGENTS.md:47` 与 `README.md` 的「测试运行时」段落。
@@ -268,7 +270,7 @@ DSH 侧对应的声明文件与符号：
 15. 更新 `README.md` 的「版本兼容性」段落：`dsh` 与 `node` 的版本、跳过 bundle 的说明，以及指向本文档的链接。
 16. 更新本文档的基线与示例版本。
 17. 更新 `docs/upgrading-openspec-cli.md:9` 的 DSH 基线，保持两份指南一致。
-18. Node 主版本或下限变化时，在 change 的 delta spec 中更新 `project-invariants`，归档后由 `openspec_archive` 合并。
+18. Node 主版本或范围变化时，在 change 的 delta spec 中更新 `project-invariants`，归档后由 `openspec_archive` 合并。
 19. 若本次发布新插件版本，改 `package.json:3`，并同步五份 `skills/*/SKILL.md` 的 `metadata.generatedBy`；`test/skills.test.mjs` 会校验它与 `package.json` 一致。
 
 ## 测试矩阵
@@ -317,11 +319,11 @@ DSH 侧对应的声明文件与符号：
 - [ ] 目标 `engines.node` 与 Node 主版本已核对。
 - [ ] 目标 tag 的 `packageManager` 已记录，`scripts/toolchain.mjs` 的 pin、CI 与文档一致。
 - [ ] 服务声明 diff 已读，耦合面差异已判断。
-- [ ] `engines.dsh` 是 `=<target>`，`engines.node` 与目标下限一致。
+- [ ] `engines.dsh` 是 `=<target>`，`engines.node` 与目标声明的范围一致。
 - [ ] Node 主版本变化时，`coverage.config.json`、覆盖基线、`project-invariants` 与测试入口提示同步。
 - [ ] 隔离 profile 的 `--dump-config` 有插件行且无 `skipping profile bundle`。
 - [ ] 目标运行时实际启动无跳过诊断，工具、技能、策略与管理命令冒烟通过。
-- [ ] 满足新下限的 Node 上 `npm run verify`、`npm run openspec:check` 通过。
+- [ ] 满足新范围的 Node 上 `npm run verify`、`npm run openspec:check` 通过。
 - [ ] `README.md`、本文档与 CLI 指南的基线已更新。
 - [ ] 回滚步骤已演练或有明确记录。
 

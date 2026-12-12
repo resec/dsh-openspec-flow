@@ -145,8 +145,8 @@ npm run bundle:pack
 
 `package.json` 的 `engines` 声明两项：
 
-- `dsh`：`=0.2.2-rc.2`。只接受该 DSH 运行时；其他版本在安装或 profile 启动检查时被拒绝，除非 profile 的 `compatibility.json` 中有针对该精确版本的豁免。DSH 仍处 alpha，逐个版本验证后再调整。
-- `node`：`>=24.9.0`。与 DSH 0.2.2-rc.2 的 Node 下限一致；插件与 DSH 同进程运行，不单独支持更低的 Node。
+- `dsh`：`=0.3.0-rc.1`。只接受该 DSH 运行时；其他版本在安装或 profile 启动检查时被拒绝，除非 profile 的 `compatibility.json` 中有针对该精确版本的豁免。DSH 仍处 alpha，逐个版本验证后再调整。
+- `node`：`^24.22.3 || >=26.13.1`。与 DSH 0.3.0-rc.1 声明的 Node 范围一致，覆盖 24.22.3 起的 24.x 与 26.13.1 起的两条线；插件与 DSH 同进程运行，不单独支持更低的 Node。
 
 升级 `engines.dsh` 的检查、候选运行时验证与回滚步骤见 [docs/upgrading-dsh-runtime.md](docs/upgrading-dsh-runtime.md)。
 
@@ -154,9 +154,9 @@ npm run bundle:pack
 
 ### 测试运行时
 
-测试和覆盖率只允许运行在 Node 24 上，且具体版本必须满足 `engines.node`。大版本 24 对齐 DSH 0.2.2-rc.2 的 `PRIMARY_NODE_VERSION`。
+测试和覆盖率只允许运行在 Node 24 上，且具体版本必须满足 `engines.node`。大版本 24 对齐 DSH 0.3.0-rc.1 声明的第一条支持线。
 
-命令只检查当前 `PATH` 上的 `node`，不会调用 fnm、nvm、volta，也不读取 `.nvmrc`。如果当前 `node` 不是 24，或具体版本低于 `>=24.9.0`，命令会在测试启动前报错退出。本机默认 `node` 可能是 26，运行前需手动激活 Node 24。
+命令只检查当前 `PATH` 上的 `node`，不会调用 fnm、nvm、volta，也不读取 `.nvmrc`。如果当前 `node` 不是 24，或具体版本不满足 `^24.22.3 || >=26.13.1`，命令会在测试启动前报错退出。本机默认 `node` 可能是 26，运行前需手动激活 Node 24。
 
 ### DSH 场景测试
 
@@ -164,7 +164,7 @@ npm run bundle:pack
 
 ## 不变量
 
-跨 capability 的取值只在 `project-invariants` capability 中声明一次：Node 主版本与 `engines.node` 下界、OpenSpec CLI 精确版本与 schema 信封版本、覆盖率下限。归档后该 capability 位于 `openspec/specs/project-invariants/spec.md`。
+跨 capability 的取值只在 `project-invariants` capability 中声明一次：Node 主版本与 `engines.node` 声明范围、OpenSpec CLI 精确版本与 schema 信封版本、覆盖率下限。归档后该 capability 位于 `openspec/specs/project-invariants/spec.md`。
 
 其他 spec 只引用该 capability，不重复取值。这条规则由评审执行，没有测试会在复述时失败。
 

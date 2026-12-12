@@ -13,7 +13,7 @@ Using the plugin locally is allowed and can make the workflow faster. The requir
 ## Requirements
 
 - macOS or Linux.
-- Node 24 satisfying `engines.node >=24.9.0`. The bootstrap resolves it; you do not need a version manager.
+- Node 24 satisfying `engines.node ^24.22.3 || >=26.13.1`. The bootstrap resolves it; you do not need a version manager.
 - `git`, `curl` and a network connection to the Node distribution and npm registry.
 - Bootstrap prepares the pinned `pnpm` 11.28.5 bucket and records it; the lab, `--full`, the pre-push lab gate and CI use that same pin. A host pnpm is not required; see [Lab prerequisites](#lab-prerequisites).
 - About 3 GiB free for Chromium, the pinned DSH and a lab run.
