@@ -558,6 +558,7 @@ test('the route registers as one prefix and unregisters with the plugin', async 
     assert.equal(registered.length, 1)
     assert.equal(registered[0].kind, 'prefix')
     assert.equal(registered[0].path, REVIEW_CHANNEL)
+    assert.equal(registered[0].auth, 'anonymous', 'the handler performs its own admission')
     assert.equal(typeof registered[0].handler, 'function')
 
     // The registered handler answers through the same channel implementation.

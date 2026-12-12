@@ -54,7 +54,7 @@ function denyHostTools(ctx) {
 
   const refresh = () => {
     const names = []
-    for (const tool of ctx.tools.definitions()) {
+    for (const tool of ctx.tools.getAll()) {
       const name = tool?.name
       if (typeof name !== 'string' || name === '') continue
       if (PRESET_TOOL_NAMES.has(name) || denied.has(name)) continue
