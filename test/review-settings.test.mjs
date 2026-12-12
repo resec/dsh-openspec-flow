@@ -654,3 +654,47 @@ test('a legacy policy is listed once and migrated to the shared root', () => {
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('a malformed Host header still reaches the channel instead of throwing', async () => {
+  const dir = project()
+  try {
+    const registered = []
+    const scope = {
+      connection: {
+        admit() {
+          return {}
+        },
+      },
+      webServer: {
+        register(route) {
+          registered.push(route)
+          return () => {}
+        },
+      },
+      effect(fn) {
+        return fn()
+      },
+      get() {
+        return undefined
+      },
+    }
+    const ctx = {
+      inject(_dependencies, callback) {
+        callback(scope)
+      },
+    }
+    registerReviewChannel(ctx, { timeoutMs: 30_000, reviews: {} })
+    const answered = response()
+    await registered[0].handler(
+      request({
+        url: `${REVIEW_CHANNEL}/${REVIEW_ENDPOINTS.settings}`,
+        headers: { host: '[::1', 'content-type': 'application/json' },
+        body: envelope(REVIEW_ENDPOINTS.settings),
+      }),
+      answered,
+    )
+    assert.equal(answered.status, 200, 'the fixed admission base keeps a hostile Host value harmless')
+  } finally {
+    dir.dispose()
+  }
+})
