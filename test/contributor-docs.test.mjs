@@ -71,6 +71,38 @@ function captures(text, cues) {
   return cues.flatMap((cue) => [...text.matchAll(cue)].map((match) => match[1]))
 }
 
+/**
+ * Read the major the first alternative of an engines.node range declares.
+ * @param range - the manifest range.
+ * @returns the major, or undefined when the range does not start with a comparator and a version.
+ */
+function primaryMajorOf(range) {
+  const first = String(range).split('||')[0].trim()
+  const match = /^(?:>=|<=|>|<|=|\^)?\s*v?(\d+)\./.exec(first)
+  return match === null ? undefined : Number(match[1])
+}
+
+/**
+ * Collect comparator-and-version claims that sit outside an occurrence of the manifest range.
+ * @param text - document text with measured lines removed.
+ * @param range - the manifest range that must cover every claim.
+ * @returns the uncovered claims.
+ */
+function strayRangeClaims(text, range) {
+  const covered = []
+  let index = text.indexOf(range)
+  while (index !== -1) {
+    covered.push([index, index + range.length])
+    index = text.indexOf(range, index + 1)
+  }
+  const stray = []
+  for (const match of text.matchAll(/(?:>=|<=|>|<|=|\^)\s*v?\d+\.\d+\.\d+(?![-.\d])/g)) {
+    const start = match.index
+    if (!covered.some(([from, to]) => start >= from && start < to)) stray.push(match[0].trim())
+  }
+  return stray
+}
+
 
 const ROWS = {
   'Absolute floor': 'absolute',
@@ -300,12 +332,12 @@ function assertNodeMajors(docs, major) {
 
 test('README, AGENTS and CONTRIBUTING state the primary Node major', () => {
   const major = CONFIG.primaryNodeMajor
-  const rangeMajor = /^>=(\d+)\./.exec(MANIFEST.engines.node)
-  assert.ok(rangeMajor, 'package.json engines.node must be a >= range')
+  const rangeMajor = primaryMajorOf(MANIFEST.engines.node)
+  assert.notEqual(rangeMajor, undefined, 'package.json engines.node must start with a comparator and a major')
   assert.equal(
-    Number(rangeMajor[1]),
+    rangeMajor,
     major,
-    'coverage.config.json primaryNodeMajor must match the engines.node major',
+    'coverage.config.json primaryNodeMajor must match the engines.node first alternative',
   )
   assertNodeMajors(NODE_DOCS, major)
 })
@@ -319,15 +351,17 @@ test('a stale Node major fails on the document that states it', () => {
 
 test('README and CONTRIBUTING state the engines.node range', () => {
   for (const [name, markdown] of [['README.md', README], ['CONTRIBUTING.md', CONTRIBUTING]]) {
-    const stated = captures(versionClaims(markdown), [/>=\s*(\d+\.\d+\.\d+)/g])
-    assert.ok(stated.length > 0, `${name} must state the engines.node range`)
-    for (const range of stated) {
-      assert.equal(
-        `>=${range}`,
-        MANIFEST.engines.node,
-        `${name} states >=${range}; package.json requires ${MANIFEST.engines.node}`,
-      )
-    }
+    const text = versionClaims(markdown)
+    assert.ok(
+      text.includes(MANIFEST.engines.node),
+      `${name} must state the engines.node range ${MANIFEST.engines.node}`,
+    )
+    const stray = strayRangeClaims(text, MANIFEST.engines.node)
+    assert.deepEqual(
+      stray,
+      [],
+      `${name} states ${stray.join(', ')}; package.json requires ${MANIFEST.engines.node}`,
+    )
   }
 })
 

@@ -13,7 +13,7 @@ import { join } from 'node:path'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const VERSION_PATTERN = /^v?(\d+)\.(\d+)\.(\d+)$/
-const COMPARATOR_PATTERN = /^(>=|<=|>|<|=)?v?(\d+)\.(\d+)\.(\d+)$/
+const COMPARATOR_PATTERN = /^(>=|<=|>|<|=|\^)?v?(\d+)\.(\d+)\.(\d+)$/
 
 export class NodeRequirementError extends Error {
   constructor(message) {
@@ -71,13 +71,17 @@ function matchesComparator(version, comparator) {
     case '<=': return result <= 0
     case '<': return result < 0
     case '=': return result === 0
+    // Caret means "at or above, same major", which is the only caret branch the
+    // pinned runtime uses; a major-zero range is not part of this repository.
+    case '^': return result >= 0 && version.major === comparator.version.major
     default: throw new NodeRequirementError(`unsupported comparator: ${comparator.operator}`)
   }
 }
 
 /**
  * Test a concrete version against the comparator subset used by engines.node.
- * Supports full `x.y.z` comparators, space-separated AND, and `||` OR.
+ * Supports full `x.y.z` comparators, the `^` comparator, space-separated AND,
+ * and `||` OR.
  * @param version - concrete version or parsed version.
  * @param range - engines.node range.
  * @returns whether the version satisfies the range.
