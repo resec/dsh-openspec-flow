@@ -175,3 +175,23 @@ test('the review tool follows the global switch', () => {
   assert.equal(visibleTools(disabled, disabledAgent).includes('openspec_review'), false, 'the switch hides the tool')
   resetAdminState()
 })
+
+test('an agent without a scoped tools service warns once and keeps the block usable', () => {
+  const fake = setup()
+  const { agent } = fake.createAgent()
+  delete agent.ctx.tools
+  const command = fake.commands[0]
+  const missingScope = () => fake.warnings.filter((message) => String(message).includes('exposes no tools service'))
+
+  const opened = command.handler({ agent, rawInput: 'list the stores' })
+  assert.equal(opened.kind, 'success')
+  assert.equal(isAdminOpen(agent), true)
+  assert.equal(missingScope().length, 1, 'the missing scope is reported')
+
+  command.handler({ agent, rawInput: 'list the schemas' })
+  assert.equal(missingScope().length, 1, 'the diagnostic is written once')
+
+  closeAdmin(agent)
+  assert.equal(isAdminOpen(agent), false)
+  resetAdminState()
+})
