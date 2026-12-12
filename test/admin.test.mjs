@@ -5,8 +5,10 @@ import {
   ADMIN_COMMAND,
   ADMIN_TOOLS,
   closeAdmin,
+  disposeAdmin,
   isAdminOpen,
   openAdmin,
+  provideManagementTool,
   resetAdminState,
 } from '../lib/admin.js'
 import { createFakeContext } from './fake-context.mjs'
@@ -192,6 +194,24 @@ test('an agent without a scoped tools service warns once and keeps the block usa
   assert.equal(missingScope().length, 1, 'the diagnostic is written once')
 
   closeAdmin(agent)
+  assert.equal(isAdminOpen(agent), false)
+  resetAdminState()
+})
+
+test('the block disposes on teardown and tolerates a missing definition or agent', () => {
+  const fake = setup()
+  const { agent } = fake.createAgent()
+  const command = fake.commands[0]
+
+  provideManagementTool(fake.ctx, undefined)
+  closeAdmin(agent)
+
+  command.handler({ agent, rawInput: 'list the stores' })
+  command.handler({ agent, rawInput: 'list the schemas' })
+  assert.deepEqual(fake.agentToolNames(agent).sort(), [...ADMIN_TOOLS].sort(), 'a second open adds nothing twice')
+
+  disposeAdmin()
+  assert.deepEqual(fake.agentToolNames(agent), [], 'teardown disposes the scoped registrations')
   assert.equal(isAdminOpen(agent), false)
   resetAdminState()
 })
