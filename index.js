@@ -22,7 +22,7 @@
  * @module dsh-openspec-flow
  */
 
-import { registerAdminGate } from './lib/admin.js'
+import { disposeAdmin, registerAdminGate } from './lib/admin.js'
 import { Config } from './lib/config.js'
 import { registerPolicy } from './lib/policy.js'
 import { registerReviewChannel } from './lib/review/settings.js'
@@ -61,5 +61,6 @@ export function apply(ctx, config) {
   ctx.effect(() => () => {
     clearReviewDeadlines()
     clearRoundWatches()
+    disposeAdmin()
   })
 }

@@ -1166,10 +1166,7 @@ test('the management block keeps three tools out of a gated session', () => {
   const fake = createFakeContext({ cwd: process.cwd(), commands: true, spawnMode: 'process' })
   apply(fake.ctx, { timeoutMs: 30_000 })
   const { agent, steered } = fake.createAgent()
-  const visible = () => [...fake.tools.keys()].filter((name) => {
-    const options = fake.toolOptions.get(name)
-    return options?.when === undefined || options.when({ agent })
-  })
+  const visible = () => [...new Set([...fake.tools.keys(), ...fake.agentToolNames(agent)])]
   const management = ['openspec_init', 'openspec_schemas', 'openspec_store_list']
 
   assert.deepEqual(visible().sort(), TOOL_NAMES.filter((name) => !management.includes(name)).sort())

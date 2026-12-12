@@ -37,7 +37,6 @@ export function createFakeContext({
   spawnMode = 'inproc',
 } = {}) {
   const tools = new Map()
-  const toolOptions = new Map()
   const restrictions = []
   const warnings = []
   const hostToolNames = [...globalTools]
@@ -194,15 +193,13 @@ export function createFakeContext({
       },
     },
     tools: {
-      register(definition, options) {
+      register(definition) {
         tools.set(definition.name, definition)
-        toolOptions.set(definition.name, options)
         return () => {
-          tools.delete(definition.name)
-          toolOptions.delete(definition.name)
+          if (tools.get(definition.name) === definition) tools.delete(definition.name)
         }
       },
-      definitions(scope) {
+      getAll(scope) {
         if (scope !== undefined) return []
         return hostToolNames.map((name) => ({ name }))
       },
@@ -274,7 +271,19 @@ export function createFakeContext({
   function createAgent({ id = `session-${liveAgents.length + 1}`, directory, parentSession, status = 'idle' } = {}) {
     const sections = []
     const steered = []
+    const scopedTools = new Map()
     const agentContext = {
+      tools: {
+        register(definition) {
+          scopedTools.set(definition.name, definition)
+          return () => {
+            if (scopedTools.get(definition.name) === definition) scopedTools.delete(definition.name)
+          }
+        },
+        getAll() {
+          return [...scopedTools.values()]
+        },
+      },
       systemPrompt: {
         section(definition) {
           sections.push(definition)
@@ -288,6 +297,7 @@ export function createFakeContext({
         return fn()
       },
       get(name) {
+        if (name === 'tools') return agentContext.tools
         return name === 'systemPrompt' ? agentContext.systemPrompt : undefined
       },
     }
@@ -302,6 +312,7 @@ export function createFakeContext({
       id,
       session,
       ctx: agentContext,
+      scopedTools,
       status,
       model: {
         current() {
@@ -351,7 +362,6 @@ export function createFakeContext({
     models,
     agentDefaultModel,
     tools,
-    toolOptions,
     restrictions,
     warnings,
     globalTools: hostToolNames,
@@ -360,6 +370,9 @@ export function createFakeContext({
     commands,
     stats,
     createAgent,
+    agentToolNames(agent) {
+      return [...(agent?.scopedTools ?? new Map()).keys()]
+    },
     setCwd,
     setStatus,
     emit,

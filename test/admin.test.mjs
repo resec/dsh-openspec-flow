@@ -33,16 +33,14 @@ function setup() {
 }
 
 /**
- * Resolve the tools one agent would see, applying each registration's condition.
+ * Resolve the tools one agent would see: the global registrations plus the
+ * definitions the block registered on that agent's scoped context.
  * @param fake - fake context.
  * @param agent - viewing agent.
  * @returns visible tool names.
  */
 function visibleTools(fake, agent) {
-  return [...fake.tools.keys()].filter((name) => {
-    const options = fake.toolOptions.get(name)
-    return options?.when === undefined || options.when({ agent })
-  })
+  return [...new Set([...fake.tools.keys(), ...fake.agentToolNames(agent)])]
 }
 
 test('the block opens for one turn and closes when the agent returns to idle', () => {
@@ -69,6 +67,7 @@ test('the block opens for one turn and closes when the agent returns to idle', (
 
   assert.equal(isAdminOpen(agent), false)
   assert.deepEqual(visibleTools(fake, agent).sort(), CORE_TOOLS)
+  assert.deepEqual(fake.agentToolNames(agent), [], 'the idle close disposes the scoped registrations')
   resetAdminState()
 })
 
@@ -97,6 +96,7 @@ test('the off argument closes the block early', () => {
   assert.equal(closed.kind, 'success')
   assert.equal(isAdminOpen(agent), false)
   assert.deepEqual(visibleTools(fake, agent).sort(), CORE_TOOLS)
+  assert.deepEqual(fake.agentToolNames(agent), [], 'the early close disposes the scoped registrations')
   resetAdminState()
 })
 
@@ -120,7 +120,7 @@ test('a host without a command registry keeps every tool visible', () => {
 
   assert.equal(fake.commands.length, 0)
   const { agent } = fake.createAgent()
-  assert.equal(fake.toolOptions.get('openspec_init').when({ agent }), true)
+  assert.equal(fake.tools.has('openspec_init'), true)
   assert.equal(visibleTools(fake, agent).length, 10)
   resetAdminState()
 })
