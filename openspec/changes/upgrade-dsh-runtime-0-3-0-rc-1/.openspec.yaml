@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-13
+goal: The plugin loads and its tool, review, policy and admin surfaces work on
+  DSH 0.3.0-rc.1, verified by an isolated candidate runtime, with the manifest,
+  Node baseline, documentation and specs stating the new compatibility claim.
