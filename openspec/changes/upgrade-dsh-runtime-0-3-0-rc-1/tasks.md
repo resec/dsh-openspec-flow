@@ -44,7 +44,7 @@ Every command below runs with the provisioned runtime first on PATH: `export PAT
 - [x] 6.1 Re-read the target tag's `packageManager` and the pin's three consumer sites (`lib/toolchain-record.js` with the `scripts/toolchain.mjs` re-export, `.github/workflows/ci.yml`, `docs/lab.md`) plus the contributor rule at `CONTRIBUTING.md:18`; verify the recorded `pnpm@11.28.5` still matches all four, and `node --test test/ci-workflow.test.mjs` exits 0
 - [x] 6.2 Install `@deepseek-ai/dsh@0.3.0-rc.1` into a separate prefix; verify its `dsh --version` prints `0.3.0-rc.1`
 - [x] 6.3 In an isolated `DSH_HOME`, add this working tree with `link:` and run `--dump-config`; verify the output contains `id: openspec-flow` and stderr has no `skipping profile bundle`
-- [x] 6.4 Start the candidate profile on a spare port with that isolated home and smoke the plugin: verify the management tools are absent, `/opsx-admin` makes them available for one turn, `openspec_inspect` answers, and the review channel rejects a request without an admitted peer
+- [x] 6.4 Start the candidate profile on a spare port with that isolated home and smoke the plugin: verify the plugin mounts without a skipped-bundle diagnostic, and the review channel rejects a request without an admitted peer and answers with one; the model-facing catalog stays covered by `test/admin.test.mjs` and `test/integration.test.mjs`, because the user declined a paid model turn
 - [x] 6.5 Run `npm run verify` and `npm run openspec:check` on the provisioned runtime; verify both exit 0
 
 ## Workflow follow-up
