@@ -76,8 +76,21 @@ The DSH floor names two supported lines. The repository keeps its primary major 
 
 The candidate runtime runs against a copied profile directory; the live profile and the live DSH install are not replaced by this change.
 
+## Verification results
+
+Steps 1-5 ran on the provisioned 24.22.3 runtime.
+
+1. `scripts/bootstrap.sh --deps-only` installed the 24.22.3 bucket, reused the dependencies and the Playwright browser, and wrote the toolchain record; the bucket runtime reports `v24.22.3`.
+2. The candidate prefix reports `0.3.0-rc.1`.
+3. The isolated home plus a `link:` install produced a dump containing `id: openspec-flow` and nothing on stderr.
+4. The candidate Web boot printed its URL and no skipped-bundle diagnostic, so the plugin and its reviewer preset activated on the new runtime. The review channel answered `401 unauthorized` without credentials and, with the printed trust token, `HTTP 200` with a `reviewSettings/get` result. This step found a real defect: 0.3.0 reads `connection.authentication` through the reading scope while admitting, so the route answered `400` with `cannot get property "connection.authentication" without inject` until the injected scope carried that service and the handler passed method, URL and transport. Both edits are in `lib/review/settings.js`.
+5. `npm run verify` reported new-code line, branch and function coverage at 100% with no violations, and `npm run openspec:check` passed 244 items with 0 failures.
+
+Not run: a live model turn. The model-facing half of step 4 — the management tools absent until `/opsx-admin`, `openspec_inspect` answering — rests on `test/admin.test.mjs` and `test/integration.test.mjs`, which drive the same gate against the fake Host. The user decided against a paid turn, so a live catalog stays the residual risk below.
+
 ## Open risks
 
-- `restrict` on the preset scope is confirmed only by step 4; a failure there is a composition change, not a plugin fallback.
+- The live model-facing catalog was not observed: the candidate turn was skipped by the user's decision, so the management-tool gate on a real Host rests on the integration tests rather than a live catalog.
+- `restrict` on the preset scope is confirmed only by the candidate boot; a failure there is a composition change, not a plugin fallback.
 - The route's reachability under `auth: 'anonymous'` is confirmed by step 4; if the framework no longer admits an anonymous route, the declaration moves to `required` and the handler's own admit is dropped.
 - `getAll()` needs the unscoped root that app-boot mounts as `tool-registry-native`; step 4 covers it.
