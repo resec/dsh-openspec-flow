@@ -8,4 +8,4 @@
 
 ## 2. The lab scenario passes end to end
 
-- [ ] 2.1 Run `npm run test:lab -- --mock-only` on Node 24 and verify `install-smoke` passes, with `artifacts/web.png` showing the mounted application.
+- [x] 2.1 Run `npm run test:lab -- --mock-only` on Node 24 and verify `install-smoke` passes, with `artifacts/web.png` showing the mounted application.
