@@ -345,15 +345,25 @@ test('chooseWorkspace throws when the page does not adopt the workspace', async 
 })
 
 /**
+ * The error Playwright raises when a wait runs out, named as its TimeoutError.
+ * @returns the timeout error.
+ */
+function deadlineError() {
+  const error = new Error('page.waitForFunction: Timeout 30000ms exceeded.')
+  error.name = 'TimeoutError'
+  return error
+}
+
+/**
  * A page whose boot predicate and boot-screen read run against a document stub.
  *
  * The shell wait is the only page code under test, so the stub lets the tests
  * run the driver's real predicate and read: the boot-screen selector, the text
  * requirement and the deadline order all execute rather than being mimicked.
- * @param options - body text and the boot screen's text when the page shows one.
+ * @param options - body text, the boot screen's text, and the error a wait rejects with.
  * @returns `{ page, calls, restore }`.
  */
-function shellPage({ bodyText = '', bootText } = {}) {
+function shellPage({ bodyText = '', bootText, waitError } = {}) {
   const calls = []
   const screen = bootText === undefined ? null : { textContent: bootText }
   const previous = 'document' in globalThis ? globalThis.document : undefined
@@ -373,8 +383,9 @@ function shellPage({ bodyText = '', bootText } = {}) {
     page: {
       waitForFunction: async (predicate, options) => {
         calls.push(`timeout:${String(options?.timeout)}`)
+        if (waitError !== undefined) throw waitError
         if (predicate() === true) return
-        throw new Error('page.waitForFunction: Timeout exceeded.')
+        throw deadlineError()
       },
       evaluate: async (callback) => callback(),
     },
@@ -410,13 +421,21 @@ test('the shell wait names an empty body', async (t) => {
   await assert.rejects(waitForShell(page), /never showed a usable shell: the body stayed empty/)
 })
 
-test('the shell wait names the empty body when the boot-screen read fails', async (t) => {
+test('the shell wait names a page that went away instead of an empty body', async (t) => {
   const { page, restore } = shellPage()
   t.after(restore)
   page.evaluate = async () => {
     throw new Error('Target page, context or browser has been closed')
   }
-  await assert.rejects(waitForShell(page), /never showed a usable shell: the body stayed empty/)
+  await assert.rejects(waitForShell(page), /the page went away before the Web GUI showed a usable shell/)
+})
+
+test('the shell wait keeps a wait rejection that is not the deadline', async (t) => {
+  const waitError = new Error('Target page, context or browser has been closed')
+  const { page, calls, restore } = shellPage({ waitError })
+  t.after(restore)
+  await assert.rejects(waitForShell(page), /Target page, context or browser has been closed/)
+  assert.ok(!calls.includes('[data-dsh-boot]'))
 })
 
 test('browserPresent is true only when a Chromium executable is installed', () => {
