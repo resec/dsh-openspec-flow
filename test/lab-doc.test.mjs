@@ -26,6 +26,8 @@ test('the lab document states the commands, POC location and browser install', (
   assert.match(doc, /and so is `inspect --all`/)
   assert.match(doc, /There is no `--all` flag for `test:lab`/)
   assert.match(doc, /uncaught error fails the run/)
+  assert.match(doc, /waits until the body carries text and the client boot screen/)
+  assert.match(doc, /a boot screen still shown at the deadline fails the run/)
   assert.match(doc, /`screenshots`/)
   assert.match(doc, /`chooseWorkspace` names the scenario's absolute directory/)
   assert.match(doc, /workspace chip to show that directory's name/)

@@ -259,7 +259,7 @@ export async function createLab({
       url = parseStartupUrl(line)
       if (url === undefined) throw new Error('the web startup line carried no URL')
       opened = await openPage({ url, headless, browsersPath: labEnv.PLAYWRIGHT_BROWSERS_PATH, fontConfig: labEnv.FONTCONFIG_FILE })
-      await waitForShell(opened.page)
+      await waitForShell(opened.page, { pageErrors: opened.pageErrors })
       await confirmPageLoaded({
         page: opened.page,
         pageErrors: opened.pageErrors,
