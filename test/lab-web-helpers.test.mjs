@@ -410,6 +410,15 @@ test('the shell wait names an empty body', async (t) => {
   await assert.rejects(waitForShell(page), /never showed a usable shell: the body stayed empty/)
 })
 
+test('the shell wait names the empty body when the boot-screen read fails', async (t) => {
+  const { page, restore } = shellPage()
+  t.after(restore)
+  page.evaluate = async () => {
+    throw new Error('Target page, context or browser has been closed')
+  }
+  await assert.rejects(waitForShell(page), /never showed a usable shell: the body stayed empty/)
+})
+
 test('browserPresent is true only when a Chromium executable is installed', () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-lab-browser-'))
   const executable = process.platform === 'win32' ? 'chrome-headless-shell.exe' : 'chrome-headless-shell'
