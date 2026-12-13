@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-13
+goal: The lab web driver treats the Web GUI as open only after the client boot
+  screen is gone, so onboarding dismissal and workspace selection run against
+  the mounted application; a boot screen that stays or reports a failure fails
+  the run with that text named.
