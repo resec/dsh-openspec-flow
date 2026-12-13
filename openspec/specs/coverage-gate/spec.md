@@ -7,7 +7,7 @@ Defines how the repository measures and gates line, branch, and function coverag
 
 ### Requirement: Runtime preflight for tests and coverage
 
-Test and coverage commands SHALL start only when the `node` process running them has the major version and a concrete version satisfying the `engines.node` bound recorded in `project-invariants`. The check SHALL fail before any test starts and SHALL NOT invoke fnm, nvm, volta, or any other version manager.
+Test and coverage commands SHALL start only when the `node` process running them has the major version and a concrete version satisfying the `engines.node` range recorded in `project-invariants`, including the caret and alternative forms that range may declare. The check SHALL fail before any test starts and SHALL NOT invoke fnm, nvm, volta, or any other version manager.
 
 #### Scenario: Primary runtime is accepted
 
@@ -24,6 +24,17 @@ Test and coverage commands SHALL start only when the `node` process running them
 
 - **WHEN** the command runs on a release of the registry's major that is below its `engines.node` bound
 - **THEN** the preflight rejects the runtime and no test starts
+
+#### Scenario: A caret alternative is evaluated
+
+- **WHEN** the registry declares a caret range with a second alternative
+- **THEN** the preflight accepts the range's first floor and rejects the release immediately below it on the primary major
+
+#### Scenario: Unparsable range syntax fails closed
+
+- **WHEN** the declared `engines.node` uses a comparator the preflight does not implement
+- **THEN** the preflight reports the unsupported comparator and starts no test
+- **AND** it does not fall back to accepting the runtime
 
 #### Scenario: No version manager is required
 
