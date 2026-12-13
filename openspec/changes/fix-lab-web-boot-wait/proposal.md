@@ -4,7 +4,7 @@ The lab's Web GUI open check accepts any non-empty body text, and the client boo
 
 ## What Changes
 
-- The web driver's shell wait requires the application shell: the body carries text and the client boot screen is gone. A boot screen still present at the deadline fails the run with the uncaught page error recorded before the deadline when there is one, and otherwise with that screen's text.
+- The web driver's shell wait requires the application shell: the body carries text and the client boot screen is gone. A boot screen still present at the deadline fails the run with the uncaught page error recorded before the deadline when there is one, and otherwise with that screen's text; a page that went away and an empty body are each named as such.
 - The open check keeps its page-error check and its screenshot, which now show the mounted application rather than the boot screen.
 - The onboarding dismissal therefore runs against a mounted page, so the preview notice is dismissed before a scenario selects a workspace.
 - The `lab-harness` capability states the shell condition in its Web GUI scenarios, and `docs/lab.md` states it for contributors.

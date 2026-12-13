@@ -18,6 +18,7 @@ The lab SHALL drive `dsh --profile <name> --json` and parse its events, SHALL la
 - **THEN** the page loads without an uncaught page error
 - **AND** the driver waits until the body carries text and the client boot screen is gone, so the page a scenario reads is the mounted application
 - **AND** a boot screen still shown at the deadline fails the run with the uncaught page error recorded before the deadline when there is one, and otherwise with that screen's text
+- **AND** a page that went away before the deadline, or an empty body, is named as such
 - **AND** the report keeps a screenshot of the mounted application
 
 #### Scenario: The review channel answers
