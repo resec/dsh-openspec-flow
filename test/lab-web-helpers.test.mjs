@@ -12,6 +12,8 @@ import {
   openSession,
   send,
   screenshot,
+  SHELL_TIMEOUT_MS,
+  waitForShell,
   watchPage,
 } from '../scripts/lab/drivers/web.mjs'
 
@@ -340,6 +342,72 @@ test('chooseWorkspace throws when the picker stays open', async () => {
 test('chooseWorkspace throws when the page does not adopt the workspace', async () => {
   const { page } = pickerPage({ adopts: false })
   await assert.rejects(chooseWorkspace(page, TARGET), /does not show the workspace project after selection/)
+})
+
+/**
+ * A page whose boot predicate and boot-screen read run against a document stub.
+ *
+ * The shell wait is the only page code under test, so the stub lets the tests
+ * run the driver's real predicate and read: the boot-screen selector, the text
+ * requirement and the deadline order all execute rather than being mimicked.
+ * @param options - body text and the boot screen's text when the page shows one.
+ * @returns `{ page, calls, restore }`.
+ */
+function shellPage({ bodyText = '', bootText } = {}) {
+  const calls = []
+  const screen = bootText === undefined ? null : { textContent: bootText }
+  const previous = 'document' in globalThis ? globalThis.document : undefined
+  globalThis.document = {
+    body: { innerText: bodyText },
+    querySelector: (selector) => {
+      calls.push(selector)
+      return selector === '[data-dsh-boot]' ? screen : null
+    },
+  }
+  return {
+    calls,
+    restore() {
+      if (previous === undefined) delete globalThis.document
+      else globalThis.document = previous
+    },
+    page: {
+      waitForFunction: async (predicate, options) => {
+        calls.push(`timeout:${String(options?.timeout)}`)
+        if (predicate() === true) return
+        throw new Error('page.waitForFunction: Timeout exceeded.')
+      },
+      evaluate: async (callback) => callback(),
+    },
+  }
+}
+
+test('the shell wait accepts a page that replaced its boot screen', async (t) => {
+  const { page, calls, restore } = shellPage({ bodyText: 'Choose workspace' })
+  t.after(restore)
+  await waitForShell(page)
+  assert.ok(calls.includes('[data-dsh-boot]'))
+  assert.ok(calls.includes(`timeout:${String(SHELL_TIMEOUT_MS)}`))
+})
+
+test('the shell wait names the boot screen that never cleared', async (t) => {
+  const { page, restore } = shellPage({ bodyText: 'HARNESSLoading plugins…', bootText: 'HARNESS\nLoading plugins…' })
+  t.after(restore)
+  await assert.rejects(waitForShell(page), /stayed on its boot screen: HARNESS Loading plugins…/)
+})
+
+test('the shell wait names a recorded page error before the boot screen', async (t) => {
+  const { page, restore } = shellPage({ bodyText: 'HARNESSLoading plugins…', bootText: 'HARNESS\nLoading plugins…' })
+  t.after(restore)
+  await assert.rejects(
+    () => waitForShell(page, { pageErrors: ['Error: the plugin bundle threw'] }),
+    /uncaught error before the Web GUI finished loading: Error: the plugin bundle threw/,
+  )
+})
+
+test('the shell wait names an empty body', async (t) => {
+  const { page, restore } = shellPage()
+  t.after(restore)
+  await assert.rejects(waitForShell(page), /never showed a usable shell: the body stayed empty/)
 })
 
 test('browserPresent is true only when a Chromium executable is installed', () => {

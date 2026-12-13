@@ -225,13 +225,57 @@ export async function screenshot(page, path) {
   await page.screenshot({ path, fullPage: false })
 }
 
+/** Deadline for the application shell to replace the client boot screen. */
+export const SHELL_TIMEOUT_MS = 30_000
+
 /**
- * Wait until the page has a usable body.
+ * Read the client boot screen, if the page still shows it.
+ *
+ * The client mounts a boot screen carrying `data-dsh-boot` before the
+ * application and removes it at mount, so a page that only carries text is
+ * still booting. A read against a page that has gone away reports no screen,
+ * because the caller's deadline message must not become an evaluate error.
  * @param page - Playwright page.
+ * @returns `{ present, text }`.
+ */
+async function readBootScreen(page) {
+  try {
+    return await page.evaluate(() => {
+      const screen = document.querySelector('[data-dsh-boot]')
+      if (screen === null) return { present: false, text: '' }
+      return { present: true, text: (screen.textContent ?? '').replace(/\s+/gu, ' ').trim().slice(0, 300) }
+    })
+  } catch {
+    return { present: false, text: '' }
+  }
+}
+
+/**
+ * Wait until the client has replaced its boot screen with the application shell.
+ *
+ * The body must carry text and the boot screen must be gone: the boot screen's
+ * hint text is body text, so requiring text alone reports a booting page as
+ * open. On the deadline the recorded page error is named first, because a page
+ * error is what stops a boot from clearing; then the boot screen's text; the
+ * empty body is named only when the page shows no boot screen either.
+ * @param page - Playwright page.
+ * @param options - deadline and the page errors recorded while the page loaded.
  * @returns nothing.
  */
-export async function waitForShell(page) {
-  await page.waitForFunction(() => document.body !== null && document.body.innerText.trim() !== '', { timeout: 30_000 })
+export async function waitForShell(page, { timeout = SHELL_TIMEOUT_MS, pageErrors = [] } = {}) {
+  await page.waitForFunction(() => {
+    const body = document.body
+    return body !== null && body.innerText.trim() !== '' && document.querySelector('[data-dsh-boot]') === null
+  }, { timeout }).catch(async () => {
+    if (pageErrors.length > 0) {
+      throw new Error(`the page raised an uncaught error before the Web GUI finished loading: ${pageErrors.join('; ')}`)
+    }
+    const screen = await readBootScreen(page)
+    if (screen.present) {
+      throw new Error(`the Web GUI stayed on its boot screen: ${screen.text === '' ? 'no text' : screen.text}`)
+    }
+    throw new Error('the Web GUI never showed a usable shell: the body stayed empty')
+  })
 }
 
 /**
