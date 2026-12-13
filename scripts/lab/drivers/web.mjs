@@ -233,20 +233,21 @@ export const SHELL_TIMEOUT_MS = 30_000
  *
  * The client mounts a boot screen carrying `data-dsh-boot` before the
  * application and removes it at mount, so a page that only carries text is
- * still booting. A read against a page that has gone away reports no screen,
- * because the caller's deadline message must not become an evaluate error.
+ * still booting. A read against a page that has gone away reports `unreadable`
+ * instead of no screen, so the deadline names the page rather than an empty
+ * body it never observed.
  * @param page - Playwright page.
- * @returns `{ present, text }`.
+ * @returns `{ present, text, unreadable }`.
  */
 async function readBootScreen(page) {
   try {
     return await page.evaluate(() => {
       const screen = document.querySelector('[data-dsh-boot]')
-      if (screen === null) return { present: false, text: '' }
-      return { present: true, text: (screen.textContent ?? '').replace(/\s+/gu, ' ').trim().slice(0, 300) }
+      if (screen === null) return { present: false, text: '', unreadable: false }
+      return { present: true, text: (screen.textContent ?? '').replace(/\s+/gu, ' ').trim().slice(0, 300), unreadable: false }
     })
   } catch {
-    return { present: false, text: '' }
+    return { present: false, text: '', unreadable: true }
   }
 }
 
@@ -256,17 +257,24 @@ async function readBootScreen(page) {
  * The body must carry text and the boot screen must be gone: the boot screen's
  * hint text is body text, so requiring text alone reports a booting page as
  * open. On the deadline the recorded page error is named first, because a page
- * error is what stops a boot from clearing; then the boot screen's text; the
- * empty body is named only when the page shows no boot screen either.
+ * error is what stops a boot from clearing; then the boot screen's text; then
+ * the page that went away; the empty body is named only when the page shows no
+ * boot screen and the read succeeded. A rejection that is not the deadline
+ * keeps its own error, because a closed browser or a protocol failure explains
+ * itself better than a timeout message.
  * @param page - Playwright page.
  * @param options - deadline and the page errors recorded while the page loaded.
  * @returns nothing.
  */
 export async function waitForShell(page, { timeout = SHELL_TIMEOUT_MS, pageErrors = [] } = {}) {
-  await page.waitForFunction(() => {
-    const body = document.body
-    return body !== null && body.innerText.trim() !== '' && document.querySelector('[data-dsh-boot]') === null
-  }, { timeout }).catch(async () => {
+  try {
+    await page.waitForFunction(() => {
+      const body = document.body
+      return body !== null && body.innerText.trim() !== '' && document.querySelector('[data-dsh-boot]') === null
+    }, { timeout })
+    return
+  } catch (error) {
+    if (error?.name !== 'TimeoutError') throw error
     if (pageErrors.length > 0) {
       throw new Error(`the page raised an uncaught error before the Web GUI finished loading: ${pageErrors.join('; ')}`)
     }
@@ -274,8 +282,9 @@ export async function waitForShell(page, { timeout = SHELL_TIMEOUT_MS, pageError
     if (screen.present) {
       throw new Error(`the Web GUI stayed on its boot screen: ${screen.text === '' ? 'no text' : screen.text}`)
     }
+    if (screen.unreadable) throw new Error('the page went away before the Web GUI showed a usable shell')
     throw new Error('the Web GUI never showed a usable shell: the body stayed empty')
-  })
+  }
 }
 
 /**
