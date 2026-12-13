@@ -89,7 +89,10 @@ The lab SHALL drive `dsh --profile <name> --json` and parse its events, SHALL la
 
 - **WHEN** a web scenario opens the startup URL
 - **THEN** the page loads without an uncaught page error
-- **AND** the report keeps a screenshot
+- **AND** the driver waits until the body carries text and the client boot screen is gone, so the page a scenario reads is the mounted application
+- **AND** a boot screen still shown at the deadline fails the run with the uncaught page error recorded before the deadline when there is one, and otherwise with that screen's text
+- **AND** a page that went away before the deadline, or an empty body, is named as such
+- **AND** the report keeps a screenshot of the mounted application
 
 #### Scenario: The review channel answers
 
@@ -101,6 +104,7 @@ The lab SHALL drive `dsh --profile <name> --json` and parse its events, SHALL la
 
 - **WHEN** the page shows the preview notice or the get-started dialog
 - **THEN** the web driver dismisses it before the scenario reads the page
+- **AND** it dismisses the notice after the application shell has mounted, so the notice is not opened again behind the dismissal
 
 #### Scenario: A workspace is selected
 
